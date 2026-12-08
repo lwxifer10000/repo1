@@ -1,0 +1,54 @@
+name: Metal Prices 3.0 APK
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-v3.0.yml', 'v3.0/**']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Build and verify
+        run: |
+          unzip -q SpotPatru-surse.zip
+          python3 v1.3/upgrade.py
+          python3 v1.4/upgrade.py
+          python3 v1.5/upgrade.py
+          python3 v1.6/upgrade.py
+          python3 v1.7/upgrade.py
+          python3 v1.8/upgrade.py
+          python3 v1.9/upgrade.py
+          python3 v2.0/upgrade.py
+          python3 v2.1/upgrade.py
+          python3 v2.2/upgrade.py
+          python3 v2.3/upgrade.py
+          python3 v2.4/upgrade.py
+          python3 v2.5/upgrade.py
+          python3 v2.6/upgrade.py
+          python3 v2.7/upgrade.py
+          python3 v2.9/upgrade.py
+          python3 v3.0/upgrade.py
+          sed -i 's/"GoldAPI.dev","GoldPrice.dev"/"GoldAPI.dev (indisponibil)","GoldPrice.dev (indisponibil)"/' SpotPatru/app/src/main/java/ro/spotpatru/Spot.java
+          cd SpotPatru
+          bash gradlew --no-daemon :app:assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk ../Metal-Prices-3.0.apk
+          "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/apksigner" verify ../Metal-Prices-3.0.apk
+          cd ..
+          zip -qr Metal-Prices-3.0-source.zip SpotPatru -x '*/build/*' '*/.gradle/*'
+          sha256sum Metal-Prices-3.0.apk > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Metal-Prices-3.0
+          path: Metal-Prices-3.0.apk
+      - name: Publish preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v3.0-preview Metal-Prices-3.0.apk Metal-Prices-3.0-source.zip SHA256SUMS.txt --prerelease --target "$GITHUB_SHA" --title "Metal Prices 3.0 Preview" --notes "Reorganized source controls, calculator hint, metal typography and extended historical request. Debug signed; live APIs not tested."
