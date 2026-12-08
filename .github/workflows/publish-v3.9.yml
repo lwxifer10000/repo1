@@ -1,0 +1,62 @@
+name: Metal Prices 3.9 APK
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-v3.9.yml', 'v3.9/**']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Build and verify
+        run: |
+          unzip -q SpotPatru-surse.zip
+          python3 v1.3/upgrade.py
+          python3 v1.4/upgrade.py
+          python3 v1.5/upgrade.py
+          python3 v1.6/upgrade.py
+          python3 v1.7/upgrade.py
+          python3 v1.8/upgrade.py
+          python3 v1.9/upgrade.py
+          python3 v2.0/upgrade.py
+          python3 v2.1/upgrade.py
+          python3 v2.2/upgrade.py
+          python3 v2.3/upgrade.py
+          python3 v2.4/upgrade.py
+          python3 v2.5/upgrade.py
+          python3 v2.6/upgrade.py
+          python3 v2.7/upgrade.py
+          python3 v2.9/upgrade.py
+          python3 v3.0/upgrade.py
+          python3 v3.1/upgrade.py
+          python3 v3.2/upgrade.py
+          python3 v3.3/upgrade.py
+          python3 v3.4/upgrade.py
+          python3 v3.5/upgrade.py
+          python3 v3.6/upgrade.py
+          python3 v3.7/upgrade.py
+          python3 v3.8/upgrade.py
+          python3 v3.9/upgrade.py
+          cd SpotPatru
+          bash gradlew --no-daemon :app:assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk ../Metal-Prices-3.9.apk
+          "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/apksigner" verify ../Metal-Prices-3.9.apk
+          cd ..
+          zip -qr Metal-Prices-3.9-source.zip SpotPatru -x '*/build/*' '*/.gradle/*'
+          sha256sum Metal-Prices-3.9.apk > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Metal-Prices-3.9
+          path: Metal-Prices-3.9.apk
+      - name: Publish preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v3.9-preview Metal-Prices-3.9.apk Metal-Prices-3.9-source.zip SHA256SUMS.txt --prerelease --target "$GITHUB_SHA" --title "Metal Prices 3.9 Preview" --notes "Reorganized source controls, calculator hint, metal typography and extended historical request. Debug signed; live APIs not tested."
