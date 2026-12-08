@@ -24,3 +24,11 @@ t=t.replace('    int miniPeriod=7;', ''' boolean changing40=false,authenticating
 s.write_text(t)
 m=p/"src/main/AndroidManifest.xml"
 m.write_text(m.read_text().replace('<application','<uses-permission android:name="android.permission.USE_BIOMETRIC"/>\n<application',1))
+
+t=s.read_text()
+a=t.index(' if(flash.getParent() instanceof LinearLayout)')
+b=t.index('}},1000);',a)+len('}},1000);')
+b=t.index('}',b)+1
+t=t[:a]+''' if(flash.getParent() instanceof LinearLayout){LinearLayout parent=(LinearLayout)flash.getParent();int pos=parent.indexOfChild(flash);parent.removeView(flash);header35(parent);android.view.View shared=parent.getChildAt(parent.getChildCount()-1);parent.removeView(shared);parent.addView(shared,pos,new LinearLayout.LayoutParams(-1,-2));}'''+t[b:]
+t=t.replace('title.setLetterSpacing(.15f);','title.setLetterSpacing(.15f);title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);')
+s.write_text(t)
