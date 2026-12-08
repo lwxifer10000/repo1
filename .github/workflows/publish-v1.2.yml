@@ -1,0 +1,20 @@
+name: Publish verified Metal Prices 1.2 APK
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-v1.2.yml']
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Publish original signed APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 48104188292 -R "$GITHUB_REPOSITORY" -n SpotPatru-Android
+          mv SpotPatru.apk Metal-Prices-1.2.apk
+          echo '8ab7691a0226f19448e2cd96087e883b865e5a4a064fb59fc5153284bad79dda  Metal-Prices-1.2.apk' | sha256sum -c -
+          gh release upload v1.2 Metal-Prices-1.2.apk -R "$GITHUB_REPOSITORY"
