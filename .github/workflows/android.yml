@@ -1,0 +1,26 @@
+name: SpotPatru APK
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Build and verify APK
+        run: |
+          unzip -q SpotPatru-surse.zip
+          cd SpotPatru
+          bash gradlew --no-daemon :app:assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk ../SpotPatru.apk
+          "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/apksigner" verify ../SpotPatru.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SpotPatru-Android
+          path: SpotPatru.apk
+          if-no-files-found: error
