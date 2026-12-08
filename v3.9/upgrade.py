@@ -20,8 +20,3 @@ for f in [s,j/"History.java"]:
  src=re.sub(r'\(true\?(?=")', '(java.util.Locale.getDefault().getLanguage().equals("ro")?',src)
  src=src.replace('return true?ro:en;', 'return java.util.Locale.getDefault().getLanguage().equals("ro")?ro:en;')
  f.write_text(src)
-h=j/"History.java"
-src=h.read_text()
-if 'void attachBaseContext(' not in src:
- src=re.sub(r'(class History[^{]*\{)',r'\1\n @Override protected void attachBaseContext(android.content.Context base){String language=base.getSharedPreferences("language39",0).getString("lang","ro");java.util.Locale locale=new java.util.Locale(language);java.util.Locale.setDefault(locale);android.content.res.Configuration config=new android.content.res.Configuration(base.getResources().getConfiguration());config.setLocale(locale);super.attachBaseContext(base.createConfigurationContext(config));}',src,count=1)
-h.write_text(src)
