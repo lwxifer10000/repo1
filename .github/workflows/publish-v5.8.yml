@@ -65,11 +65,6 @@ jobs:
           python3 v5.2/upgrade.py
           python3 v5.3/upgrade.py
           python3 v5.4/upgrade.py
-          mkdir -p audit58
-          cp SpotPatru/app/src/main/java/ro/spotpatru/{Spot,Quotes,History,Trend}.java audit58/
-          git add -f audit58
-          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Snapshot generated source for copper integration'
-          git push origin HEAD:refs/heads/source-audit-58
           python3 v5.8/upgrade.py
           cd SpotPatru
           bash gradlew --no-daemon :app:assembleDebug
@@ -78,3 +73,12 @@ jobs:
           cd ..
           zip -qr Metal-Prices-5.8-source.zip SpotPatru -x '*/build/*' '*/.gradle/*'
           sha256sum Metal-Prices-5.8.apk > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Metal-Prices-5.8
+          path: Metal-Prices-5.8.apk
+      - name: Publish beta
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v5.8-beta Metal-Prices-5.8.apk Metal-Prices-5.8-source.zip SHA256SUMS.txt --prerelease --target "$GITHUB_SHA" --title "Metal Prices 5.8 Beta" --notes "Beta: copper metal, collapsible metal cards, gemstone calculator and swipe navigation. Copper spot limited to Metals.Dev; device testing pending."
