@@ -1,0 +1,85 @@
+name: Metal Prices 5.9 APK
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-v5.9.yml', 'v5.9/**']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Check Gold API live endpoints
+        continue-on-error: true
+        run: |
+          for metal in XAU XAG XPD XPT; do
+            curl --fail --max-time 15 -sS "https://api.gold-api.com/price/$metal" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert float(d["price"])>0; print(d.get("symbol"),d["price"],d.get("updatedAt"))' || exit 1
+          done
+      - name: Build and verify
+        run: |
+          unzip -q SpotPatru-surse.zip
+          python3 v1.3/upgrade.py
+          python3 v1.4/upgrade.py
+          python3 v1.5/upgrade.py
+          python3 v1.6/upgrade.py
+          python3 v1.7/upgrade.py
+          python3 v1.8/upgrade.py
+          python3 v1.9/upgrade.py
+          python3 v2.0/upgrade.py
+          python3 v2.1/upgrade.py
+          python3 v2.2/upgrade.py
+          python3 v2.3/upgrade.py
+          python3 v2.4/upgrade.py
+          python3 v2.5/upgrade.py
+          python3 v2.6/upgrade.py
+          python3 v2.7/upgrade.py
+          python3 v2.9/upgrade.py
+          python3 v3.0/upgrade.py
+          python3 v3.1/upgrade.py
+          python3 v3.2/upgrade.py
+          python3 v3.3/upgrade.py
+          python3 v3.4/upgrade.py
+          python3 v3.5/upgrade.py
+          python3 v3.6/upgrade.py
+          python3 v3.7/upgrade.py
+          python3 v3.8/upgrade.py
+          python3 v3.9/upgrade.py
+          python3 v4.0/upgrade.py
+          python3 v4.1/upgrade.py
+          python3 v4.2/upgrade.py
+          python3 v4.3/upgrade.py
+          python3 v4.4/upgrade.py
+          python3 v4.5/upgrade.py
+          python3 v4.6/upgrade.py
+          python3 v4.7/upgrade.py
+          python3 v4.8/upgrade.py
+          python3 v4.9/upgrade.py
+          python3 v5.0/upgrade.py
+          python3 v5.1/upgrade.py
+          python3 v5.2/upgrade.py
+          python3 v5.3/upgrade.py
+          python3 v5.4/upgrade.py
+          python3 v5.8/upgrade.py
+          python3 v5.9/upgrade.py
+          cd SpotPatru
+          bash gradlew --no-daemon :app:assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk ../Metal-Prices-5.9.apk
+          "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/apksigner" verify ../Metal-Prices-5.9.apk
+          cd ..
+          zip -qr Metal-Prices-5.9-source.zip SpotPatru -x '*/build/*' '*/.gradle/*'
+          sha256sum Metal-Prices-5.9.apk > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Metal-Prices-5.9
+          path: Metal-Prices-5.9.apk
+      - name: Publish beta
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v5.9-beta Metal-Prices-5.9.apk Metal-Prices-5.9-source.zip SHA256SUMS.txt --prerelease --target "$GITHUB_SHA" --title "Metal Prices 5.9 Beta" --notes "Beta: CaratAtlas diamond benchmark and half-width copper card. Colored gemstones remain manual; device testing pending."
