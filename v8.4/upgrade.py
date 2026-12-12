@@ -1,0 +1,27 @@
+from pathlib import Path
+import re
+p=Path("SpotPatru/app")
+g=p/"build.gradle"
+g.write_text(re.sub(r"versionCode\s+\d+;\s*versionName\s+'[^']+'","versionCode 73; versionName '8.4-beta'",g.read_text()))
+s=p/"src/main/java/ro/spotpatru/Spot.java";t=s.read_text()
+a=t.index(' android.graphics.drawable.Drawable badge77(')
+b=t.index('void setMetalText(',a)
+t=t[:a]+''' android.graphics.drawable.Drawable badge77(final int metal){android.graphics.drawable.Drawable d=new android.graphics.drawable.Drawable(){final android.graphics.Paint p=new android.graphics.Paint(3);public void draw(android.graphics.Canvas c){android.graphics.Rect b=getBounds();float l=b.left,top=b.top,r=b.right,bot=b.bottom,w=b.width(),h=b.height();int[] light={0xFFE8D6B5,0xFFDDE1E5,0xFFC5C0CC,0xFFC5D2DF},dark={0xFF96713F,0xFF818992,0xFF777180,0xFF75889D};p.setStyle(android.graphics.Paint.Style.FILL);p.setShader(new android.graphics.LinearGradient(l,top,r,bot,new int[]{0xFFFFFFFF,light[metal],dark[metal],light[metal]},new float[]{0,.22f,.65f,1},android.graphics.Shader.TileMode.CLAMP));c.drawRoundRect(l,top,r,bot,w*.2f,w*.2f,p);p.setShader(null);p.setColor(0x99FFFFFF);p.setStyle(android.graphics.Paint.Style.STROKE);p.setStrokeWidth(1);c.drawRoundRect(l+w*.07f,top+h*.07f,r-w*.07f,bot-h*.07f,w*.14f,w*.14f,p);p.setColor(0x18FFFFFF);for(int i=0;i<22;i++){float y=top+h*(.15f+i*.032f);c.drawLine(l+w*.13f,y,r-w*.13f,y,p);}p.setStyle(android.graphics.Paint.Style.FILL);p.setColor(0xFF29251F);p.setTypeface(android.graphics.Typeface.create("serif",0));p.setTextAlign(android.graphics.Paint.Align.CENTER);p.setTextSize(w*.43f);c.drawText(new String[]{"Au","Ag","Pd","Pt"}[metal],b.exactCenterX(),top+h*.59f,p);p.setTypeface(android.graphics.Typeface.DEFAULT);p.setTextSize(w*.14f);c.drawText(codes[metal],b.exactCenterX(),top+h*.81f,p);}public void setAlpha(int a){p.setAlpha(a);}public void setColorFilter(android.graphics.ColorFilter f){p.setColorFilter(f);}public int getOpacity(){return android.graphics.PixelFormat.TRANSLUCENT;}};d.setBounds(0,0,dp(48),dp(48));return d;}
+ '''+t[b:]
+a=t.index('for(Button choice:new Button[]{currency31,source})')
+b=t.index('}',a)+1
+# First brace belongs to array initializer, locate actual loop end.
+b=t.index('choice.setPadding(',a);b=t.index('}',b)+1
+t=t[:a]+'''selectors31.setBackground(frame84(0xFF101010,0xFF39332A,18));selectors31.setGravity(android.view.Gravity.CENTER_VERTICAL);selectors31.setPadding(dp(6),0,dp(6),0);
+ for(Button choice:new Button[]{currency31,source}){if(choice==source){android.view.View sep=new android.view.View(this);sep.setBackgroundColor(0xFF39332A);selectors31.addView(sep,new LinearLayout.LayoutParams(dp(1),dp(26)));}LinearLayout.LayoutParams lp31=new LinearLayout.LayoutParams(0,dp(56),choice==source?1.4f:1f);selectors31.addView(choice,lp31);choice.setBackgroundColor(Color.TRANSPARENT);choice.setTextColor(Color.WHITE);choice.setTextSize(15);choice.setAllCaps(false);choice.setPadding(dp(8),0,dp(8),0);choice.setCompoundDrawablePadding(dp(6));choice.setCompoundDrawables(icon84(choice==source),null,null,null);}
+ '''+t[b:]
+t=t.replace('calcResult83[m]=label33(d,"—",24,0xFFE8D6B5);','''LinearLayout result84=new LinearLayout(this);result84.setOrientation(1);result84.setPadding(dp(12),dp(12),dp(12),dp(12));result84.setBackground(frame84(0xFF0A0A0A,0xFF39332A,16));d.addView(result84,new LinearLayout.LayoutParams(-1,-2));label33(result84,tr36("VALOARE ESTIMATĂ","ESTIMATED VALUE"),11,0xFFAAAAAA);calcResult83[m]=label33(result84,"—",30,0xFFE8D6B5);calcResult83[m].setGravity(android.view.Gravity.CENTER);calcResult83[m].setTypeface(android.graphics.Typeface.create("serif",0));calcInfo84[m]=label33(result84,"—",13,0xFFAAAAAA);''')
+t=t.replace('double value=w*q*purityValues32[m][k]/1000;','double value=w*q*purityValues32[m][k]/1000;if(calcInfo84[m]!=null)calcInfo84[m].setText(String.format(java.util.Locale.getDefault(),"%s: %.3f g   ·   %.2f %s/g",tr36("Metal pur","Pure metal"),w*purityValues32[m][k]/1000,q*purityValues32[m][k]/1000,currency));')
+t=t.replace('catch(Exception e){calcResult83[m].setText("—");}','catch(Exception e){calcResult83[m].setText("—");if(calcInfo84[m]!=null)calcInfo84[m].setText("—");}')
+a=t.rfind('}')
+t=t[:a]+'''
+ TextView[] calcInfo84=new TextView[4];
+ android.graphics.drawable.GradientDrawable frame84(int bg,int stroke,int radius){android.graphics.drawable.GradientDrawable d=new android.graphics.drawable.GradientDrawable();d.setColor(bg);d.setStroke(dp(1),stroke);d.setCornerRadius(dp(radius));return d;}
+ android.graphics.drawable.Drawable icon84(final boolean database){android.graphics.drawable.Drawable d=new android.graphics.drawable.Drawable(){android.graphics.Paint p=new android.graphics.Paint(3);public void draw(android.graphics.Canvas c){c.save();c.translate(getBounds().left,getBounds().top);c.scale(getBounds().width()/24f,getBounds().height()/24f);p.setColor(0xFFC6A575);p.setStyle(android.graphics.Paint.Style.STROKE);p.setStrokeWidth(1.6f);if(database){c.drawOval(3,2,21,8,p);c.drawLine(3,5,3,19,p);c.drawLine(21,5,21,19,p);for(int y:new int[]{7,13,16})c.drawArc(3,y,21,y+6,0,180,false,p);}else{c.drawRoundRect(2,5,22,21,3,3,p);c.drawLine(4,5,17,2,p);c.drawRoundRect(15,10,23,16,2,2,p);c.drawCircle(18,13,.6f,p);}c.restore();}public void setAlpha(int a){p.setAlpha(a);}public void setColorFilter(android.graphics.ColorFilter f){p.setColorFilter(f);}public int getOpacity(){return android.graphics.PixelFormat.TRANSLUCENT;}};d.setBounds(0,0,dp(20),dp(20));return d;}
+'''+t[a:]
+s.write_text(t)
