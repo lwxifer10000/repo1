@@ -20,3 +20,23 @@ assert anchor in t
 t=t.replace(anchor,anchor+'''if(view.getParent() instanceof LinearLayout){LinearLayout tile80=(LinearLayout)view.getParent();if(tile80.getChildCount()>0&&tile80.getChildAt(0) instanceof Button){for(int m=0;m<rows.length;m++)if(rows[m]==view&&!prefs.getBoolean("open58:"+m,true))((Button)tile80.getChildAt(0)).setText(metalName54(m)+"  · "+compact80(m)+"  ▾");}}''',1)
 t=t.replace('v.setTextSize(size);v.setTextColor(color);','v.setTextSize(size);v.setTextColor(color);if(size>=28)v.setTypeface(android.graphics.Typeface.create("serif",android.graphics.Typeface.NORMAL));')
 s.write_text(t)
+
+t=s.read_text()
+# Refine all native cards, buttons, form controls and calculator surfaces.
+for a,b in [('0xFF252832','0xFF141414'),('0xFFF7D077','0xFFE8D6B5'),('0xFF655334','0xFF55452F'),('0xFF24211B','0xFF17140F'),('0xFF121315','0xFF101010'),('0xFF171717','0xFF141414'),('0xFF8B7441','0xFF55452F'),('0xFF101214','0xFF100E0B')]:
+ t=t.replace(a,b)
+t=t.replace('bg.setStroke(dp(1),0xFFE8D6B5)','bg.setStroke(dp(1),0xFF55452F)')
+t=t.replace('c.setPadding(dp(12),dp(12),dp(12),dp(12))','c.setPadding(dp(16),dp(16),dp(16),dp(16))')
+t=t.replace('bg.setCornerRadius(dp(22))','bg.setCornerRadius(dp(24))')
+t=t.replace('view.setTextSize(16);view.setMinHeight(dp(190))','view.setTextSize(17);view.setMinHeight(dp(130))')
+t=t.replace('view.setPadding(dp(12),dp(18),dp(12),dp(18))','view.setPadding(dp(16),dp(12),dp(16),dp(12))')
+t=t.replace('new android.text.style.RelativeSizeSpan(1.16f)','new android.text.style.RelativeSizeSpan(1.35f)')
+t=t.replace('label33(c,money50(i==0?q:target,unit50(x))+"/g",18','label33(c,money50(i==0?q:target,unit50(x))+"/g",28')
+t=t.replace('moneyPortfolio42(known?total:Double.NaN),28','moneyPortfolio42(known?total:Double.NaN),36')
+# Centered emblem and title, same brand view on biometric shield.
+t=t.replace('float size=dp(large?130:48);float x=large?w/2:w/2-dp(94),y=large?h*.28f:h/2','float size=dp(large?110:42);float x=w/2,y=large?h*.28f:dp(25)')
+t=t.replace('float tx=large?w/2:w/2+dp(28),ty=large?y+size/2+dp(30):y+dp(7)','float tx=w/2,ty=large?y+size/2+dp(34):dp(76)')
+t=t.replace('parent.addView(logo,new LinearLayout.LayoutParams(-1,dp(72)))','parent.addView(logo,new LinearLayout.LayoutParams(-1,dp(88)))')
+t=t.replace('parent.addView(logo,0,new LinearLayout.LayoutParams(-1,dp(72)))','parent.addView(logo,0,new LinearLayout.LayoutParams(-1,dp(88)))')
+t=t.replace('if(large&&isShown())postInvalidateDelayed(40);','if(large){p.setColor(0xFFAAAAAA);p.setTextSize(dp(14));p.setTypeface(android.graphics.Typeface.DEFAULT);c.drawText(tr36("Protecție biometrică","Biometric protection"),w/2,ty+dp(34),p);}')
+s.write_text(t)
