@@ -30,4 +30,5 @@ t=t[:a]+'''
 '''+t[a:]
 s.write_text(t)
 res=p/"src/main/res/values/purchase_calendar115.xml"
+res.parent.mkdir(parents=True, exist_ok=True)
 res.write_text("""<resources><style name="PurchaseCalendar115" parent="android:style/Theme.Material.Dialog.Alert"><item name="android:colorAccent">#C6A575</item><item name="android:colorBackground">#141518</item><item name="android:colorPrimary">#211C14</item><item name="android:textColorPrimary">#E8D6B5</item></style></resources>""")
