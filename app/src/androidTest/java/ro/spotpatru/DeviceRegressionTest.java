@@ -348,4 +348,17 @@ public class DeviceRegressionTest {
         assertFalse(PortfolioHistory.record(context,prefs,now));assertEquals(1,ledger.visible("history37").length());
         assertEquals(now+1000,ledger.visible("history37").getJSONObject(0).getLong("time"));
     }
+    @Test public void streamingBackupWritesAndVerifiesRealDestination()throws Exception{
+        byte[] image=new byte[512*1024];new java.util.Random(37).nextBytes(image);
+        String uri=AttachmentProvider.store(context,image,"image/png");
+        ledger.write("hold33",new JSONArray().put(holding(0).put("photo45",uri)));
+        JSONObject archive=PortableBackup.create(context,prefs);java.io.File output=new java.io.File(context.getCacheDir(),"fixture-1113.json");
+        char[] password="fixture-only".toCharArray();
+        try{
+            PortableBackup.writeVerified(context,Uri.fromFile(output),archive,password);
+            JSONObject root=BackupCodec.decode(new JSONObject(new String(PortableBackup.read(new java.io.FileInputStream(output),PortableBackup.MAX_ARCHIVE_BYTES),java.nio.charset.StandardCharsets.UTF_8)),password);
+            PortableBackup.restore(context,prefs,root);
+            assertArrayEquals(image,AttachmentProvider.readVerified(context,Uri.parse(ledger.visible("hold33").getJSONObject(0).getString("photo45")),image.length));
+        }finally{output.delete();java.util.Arrays.fill(password,'\0');}
+    }
 }
