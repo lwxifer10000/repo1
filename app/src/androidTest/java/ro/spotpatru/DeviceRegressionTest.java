@@ -105,6 +105,11 @@ public class DeviceRegressionTest {
         try{PortableBackup.restore(context,prefs,bad);fail("Invalid backup");}catch(JSONException expected){}
         assertEquals(0,ledger.visible("hold33").getJSONObject(0).getInt("m"));
     }
+    private static boolean hasText(android.view.View view,String... values){
+        if(view instanceof android.widget.TextView)for(String val:values)if(val.contentEquals(((android.widget.TextView)view).getText()))return true;
+        if(view instanceof android.view.ViewGroup){android.view.ViewGroup group=(android.view.ViewGroup)view;for(int n=0;n<group.getChildCount();n++)if(hasText(group.getChildAt(n),values))return true;}
+        return false;
+    }
     private void waitReady(android.app.Instrumentation i,Spot screen)throws Exception{
         for(int n=0;n<150;n++){java.util.concurrent.atomic.AtomicBoolean ready=new java.util.concurrent.atomic.AtomicBoolean();i.runOnMainSync(()->ready.set(screen.nav33!=null));if(ready.get())return;android.os.SystemClock.sleep(100);}
         fail("UI initialization timed out");
@@ -140,7 +145,10 @@ public class DeviceRegressionTest {
                 });
             }
             assertTrue((screen.getWindow().getAttributes().flags & android.view.WindowManager.LayoutParams.FLAG_SECURE)!=0);
-            i.runOnMainSync(()->{screen.show33(1);screen.show33(2);screen.show33(3);screen.show33(0);});
+            i.runOnMainSync(()->screen.show33(1));
+            boolean rendered=false;for(int n=0;n<100;n++){java.util.concurrent.atomic.AtomicBoolean loaded=new java.util.concurrent.atomic.AtomicBoolean();i.runOnMainSync(()->loaded.set(hasText(screen.extra33,"Portofoliul meu","My portfolio")));if(loaded.get()){rendered=true;break;}android.os.SystemClock.sleep(100);}
+            assertTrue("Asynchronous portfolio must render",rendered);
+            i.runOnMainSync(()->{screen.show33(2);screen.show33(3);screen.show33(0);});
             i.waitForIdleSync();
             JobScheduler scheduler=context.getSystemService(JobScheduler.class);
             assertTrue("Persisted background job expected",scheduler.getAllPendingJobs().stream().anyMatch(j->j.getService().getClassName().equals(Refresh47.class.getName())&&j.isPersisted()));
@@ -275,5 +283,20 @@ public class DeviceRegressionTest {
     @Test public void pausedCacheDoesNotRepopulate()throws Exception{
         ledger.setCacheEnabled(true);ledger.read("hold33");ledger.clearCache();ledger.read("hold33");
         assertEquals(0,ledger.cachedCollectionsForTest());
+    }
+    @Test public void pendingAlertRecoveryDoesNotPostDuplicate()throws Exception{
+        android.app.Instrumentation i=InstrumentationRegistry.getInstrumentation();
+        if(android.os.Build.VERSION.SDK_INT>=33)i.getUiAutomation().grantRuntimePermission(context.getPackageName(),"android.permission.POST_NOTIFICATIONS");
+        android.app.NotificationManager nm=context.getSystemService(android.app.NotificationManager.class);nm.cancelAll();
+        JSONObject alert=new JSONObject().put("m",0).put("v",50).put("unit47","USD").put("native50",true).put("on",true).put("above",true);
+        ledger.write("alerts33",new JSONArray().put(alert));setQuotes(3100,QuoteEngine.now());AlertEngine.evaluate(context,prefs);
+        for(int n=0;n<20&&nm.getActiveNotifications().length<1;n++)android.os.SystemClock.sleep(100);
+        assertEquals(1,nm.getActiveNotifications().length);
+        String tag=nm.getActiveNotifications()[0].getTag();assertNotNull(tag);
+        JSONArray pending=ledger.visible("alerts33");pending.getJSONObject(0).put("fired",false).put("pending1112",true);ledger.write("alerts33",pending);
+        ledger.close();AlertEngine.evaluate(context,prefs);
+        assertEquals(1,nm.getActiveNotifications().length);assertEquals(tag,nm.getActiveNotifications()[0].getTag());
+        assertTrue(ledger.visible("alerts33").getJSONObject(0).optBoolean("fired"));assertFalse(ledger.visible("alerts33").getJSONObject(0).optBoolean("pending1112"));
+        nm.cancelAll();
     }
 }

@@ -20,12 +20,15 @@ final class Ledger extends SQLiteOpenHelper {
     final SharedPreferences legacy;
     // Bounded process-only serialized cache. Every caller receives a detached JSONArray.
     private final java.util.LinkedHashMap<String,String> cache=new java.util.LinkedHashMap<>(8,0.75f,true);
+    private final Object cacheLock=new Object();
     private boolean cacheEnabled;
-    synchronized void setCacheEnabled(boolean enabled){cacheEnabled=enabled;if(!enabled)cache.clear();}
-    private void remember(String name,String value){if(!cacheEnabled)return;cache.remove(name);if(value.length()<=524288)cache.put(name,value);while(cache.size()>4)cache.remove(cache.keySet().iterator().next());}
-    synchronized int cachedCollectionsForTest(){return cache.size();}
-    synchronized void clearCache(){cacheEnabled=false;cache.clear();}
-    @Override public synchronized void close(){cache.clear();super.close();}
+    void setCacheEnabled(boolean enabled){synchronized(cacheLock){cacheEnabled=enabled;if(!enabled)cache.clear();}}
+    private void remember(String name,String value){synchronized(cacheLock){if(!cacheEnabled)return;cache.remove(name);if(value.length()<=524288)cache.put(name,value);while(cache.size()>4)cache.remove(cache.keySet().iterator().next());}}
+    private String cached(String name){synchronized(cacheLock){return cacheEnabled?cache.get(name):null;}}
+    private void invalidate(String... names){synchronized(cacheLock){if(names.length==0)cache.clear();else for(String name:names)cache.remove(name);}}
+    int cachedCollectionsForTest(){synchronized(cacheLock){return cache.size();}}
+    void clearCache(){setCacheEnabled(false);}
+    @Override public synchronized void close(){clearCache();super.close();}
 
     static synchronized Ledger get(Context c){if(instance==null)instance=new Ledger(c.getApplicationContext());return instance;}
     private Ledger(Context c){super(c,"metal-ledger.db",null,1);legacy=c.getSharedPreferences("quotes",0);}
@@ -52,7 +55,7 @@ final class Ledger extends SQLiteOpenHelper {
     void put(SQLiteDatabase db,String name,JSONArray a)throws Exception{ContentValues v=new ContentValues();v.put("name",name);v.put("payload",seal(name,normalize(a).toString()));if(db.insertWithOnConflict("state",null,v,SQLiteDatabase.CONFLICT_REPLACE)==-1)throw new SQLiteException("Ledger insert failed");}
     // commit() is intentional: migration must confirm durable storage before clearing legacy data.
     synchronized JSONArray read(String name){
-        try{String saved=cache.get(name);if(saved!=null&&!legacy.contains(name))return new JSONArray(saved);SQLiteDatabase db=getWritableDatabase();String encrypted=raw(db,name);
+        try{String saved=cached(name);if(saved!=null&&!legacy.contains(name))return new JSONArray(saved);SQLiteDatabase db=getWritableDatabase();String encrypted=raw(db,name);
             if(encrypted!=null){String decoded=open(name,encrypted);JSONArray result=new JSONArray(decoded);if(legacy.contains(name))clearLegacy(name);remember(name,decoded);return result;}
             JSONArray incoming=normalize(new JSONArray(legacy.getString(name,"[]")));put(db,name,incoming);if(legacy.contains(name))clearLegacy(name);remember(name,incoming.toString());return incoming;
         }catch(Exception e){throw new IllegalStateException("Ledger unavailable; original data not overwritten",e);}
@@ -67,7 +70,7 @@ final class Ledger extends SQLiteOpenHelper {
     synchronized JSONArray visible(String name){JSONArray all=read(name),v=new JSONArray();for(int i=0;i<all.length();i++){JSONObject x=all.optJSONObject(i);if(x!=null&&x.optInt("m",-1)!=4)v.put(x);}return v;}
     JSONArray preserve(String name,JSONArray next){JSONArray original=read(name);for(int i=0;i<original.length();i++){JSONObject x=original.optJSONObject(i);if(x!=null&&x.optInt("m",-1)==4)next.put(x);}return next;}
     synchronized void write(String name,JSONArray a){try{JSONArray next=preserve(name,a);put(getWritableDatabase(),name,next);remember(name,next.toString());}catch(Exception e){throw new IllegalStateException("Ledger write failed",e);}}
-    synchronized void pair(String first,JSONArray a,String second,JSONArray b){SQLiteDatabase db=getWritableDatabase();JSONArray aa=preserve(first,a),bb=preserve(second,b);db.beginTransaction();try{put(db,first,aa);put(db,second,bb);db.setTransactionSuccessful();}catch(Exception e){throw new IllegalStateException("Ledger write failed",e);}finally{db.endTransaction();cache.remove(first);cache.remove(second);}}
+    synchronized void pair(String first,JSONArray a,String second,JSONArray b){SQLiteDatabase db=getWritableDatabase();JSONArray aa=preserve(first,a),bb=preserve(second,b);db.beginTransaction();try{put(db,first,aa);put(db,second,bb);db.setTransactionSuccessful();}catch(Exception e){throw new IllegalStateException("Ledger write failed",e);}finally{db.endTransaction();invalidate(first,second);}}
     synchronized JSONObject backup()throws JSONException{JSONObject root=new JSONObject().put("schema",2);for(String collection:COLLECTIONS)root.put(collection,read(collection));return root;}
     synchronized void restore(JSONObject root)throws Exception{
         restore(root,null);
@@ -79,7 +82,7 @@ final class Ledger extends SQLiteOpenHelper {
             if(settings!=null){ContentValues v=new ContentValues();v.put("name",RESTORE_SETTINGS);v.put("payload",seal(RESTORE_SETTINGS,settings.toString()));
                 if(db.insertWithOnConflict("state",null,v,SQLiteDatabase.CONFLICT_REPLACE)==-1)throw new SQLiteException("Restore journal write failed");}
             db.setTransactionSuccessful();
-        }finally{db.endTransaction();cache.clear();}
+        }finally{db.endTransaction();invalidate();}
     }
     synchronized void recoverSettings(SharedPreferences prefs)throws Exception{
         SQLiteDatabase db=getWritableDatabase();String encrypted=raw(db,RESTORE_SETTINGS);if(encrypted==null)return;

@@ -12,7 +12,7 @@ jobs:
       matrix:
         api: [36, 37]
     runs-on: ubuntu-latest
-    timeout-minutes: 22
+    timeout-minutes: 28
     env:
       DEVICE_API: ${{ matrix.api }}
     steps:
@@ -78,6 +78,7 @@ jobs:
           adb shell settings put global transition_animation_scale 0
           adb shell settings put global animator_duration_scale 0
           bash gradlew --no-daemon :app:connectedDebugAndroidTest :app:assembleRelease
+          bash scripts/verify-background-emulator.sh
           bash scripts/verify-upgrade-emulator.sh
       - name: Upload device test reports
         if: always()

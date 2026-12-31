@@ -23,12 +23,17 @@ final class PortableBackup {
         }finally{Arrays.fill(expected,(byte)0);}
     }
     static JSONObject create(Context c,SharedPreferences p)throws Exception{
-        Ledger ledger=Ledger.get(c);synchronized(ledger){ledger.recoverSettings(p);return createLocked(c,p,ledger);}}
-    private static JSONObject createLocked(Context c,SharedPreferences p,Ledger ledger)throws Exception{
-        JSONObject root=ledger.backup(),settings=new JSONObject(),files=new JSONObject();int size=0;
-        Map<String,?> all=p.getAll();for(String k:SETTINGS)if(all.containsKey(k))settings.put(k,all.get(k));root.put("settings",settings);
+        Ledger ledger=Ledger.get(c);JSONObject root,settings=new JSONObject(),files=new JSONObject();int size=0;Set<String> pinned=new HashSet<>();
+        synchronized(ledger){
+            ledger.recoverSettings(p);root=ledger.backup();
+            Map<String,?> all=p.getAll();for(String k:SETTINGS)if(all.containsKey(k))settings.put(k,all.get(k));root.put("settings",settings);
+            for(String name:new String[]{"hold33","sales38"}){JSONArray rows=root.getJSONArray(name);for(int i=0;i<rows.length();i++){JSONObject x=rows.getJSONObject(i);for(String field:new String[]{"photo45","invoice45"}){String uri=x.optString(field);if(!uri.isEmpty())pinned.add(uri);}}}
+            AttachmentProvider.pin(pinned);
+        }
+        try{
         for(String name:new String[]{"hold33","sales38"}){JSONArray records=root.getJSONArray(name);for(int i=0;i<records.length();i++){JSONObject x=records.getJSONObject(i);for(String key:new String[]{"photo45","invoice45"})if(x.has(key)){Uri uri=Uri.parse(x.getString(key));String id=UUID.randomUUID().toString();byte[] bytes=read(c.getContentResolver().openInputStream(uri),MAX_BYTES-size);try{size+=bytes.length;files.put(id,new JSONObject().put("mime",c.getContentResolver().getType(uri)).put("data",Base64.getEncoder().encodeToString(bytes)).put("sha256",digest(bytes)));x.put(key,"backup119:"+id);}finally{Arrays.fill(bytes,(byte)0);}}}}
         root.put("attachments",files);return root;
+        }finally{AttachmentProvider.unpin(pinned);}
     }
     static String digest(byte[] bytes)throws Exception{return Base64.getEncoder().encodeToString(java.security.MessageDigest.getInstance("SHA-256").digest(bytes));}
     static void verifyAttachment(JSONObject entry,byte[] data)throws Exception{

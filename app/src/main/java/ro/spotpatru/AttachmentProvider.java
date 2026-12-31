@@ -29,15 +29,21 @@ public class AttachmentProvider extends ContentProvider {
     }
     static final long ORPHAN_GRACE=7*24*QuoteEngine.HOUR;
     static void sweep(Context c,long now){
+        File[] files=new File(c.getFilesDir(),DIR).listFiles();if(files==null)return;
+        java.util.List<File> candidates=new java.util.ArrayList<>();
+        for(File f:files)if(f.getName().matches("[0-9a-f-]{36}")&&f.isFile()&&f.lastModified()>0&&now-f.lastModified()>=ORPHAN_GRACE)candidates.add(f);
+        if(candidates.isEmpty())return;
         Ledger ledger=Ledger.get(c);synchronized(ledger){try{
             java.util.Set<String> references=ledger.attachmentUris();
-            File[] files=new File(c.getFilesDir(),DIR).listFiles();if(files==null)return;
-            for(File f:files){String id=f.getName();if(!id.matches("[0-9a-f-]{36}")||!f.isFile()||f.lastModified()<=0||now-f.lastModified()<ORPHAN_GRACE)continue;
-                String uri="content://"+c.getPackageName()+".attachments119/"+id;
-                if(!references.contains(uri))discardStaged(c,uri);
+            for(File f:candidates){String uri="content://"+c.getPackageName()+".attachments119/"+f.getName();
+                if(!references.contains(uri)&&!isPinned(uri))discardStaged(c,uri);
             }
         }catch(Exception e){android.util.Log.w("MetalPrices","Attachment cleanup deferred");}}
     }
+    private static final java.util.Map<String,Integer> pins=new java.util.HashMap<>();
+    static synchronized void pin(java.util.Set<String> uris){for(String uri:uris)pins.merge(uri,1,Integer::sum);}
+    static synchronized void unpin(java.util.Set<String> uris){for(String uri:uris){Integer n=pins.get(uri);if(n==null||n<=1)pins.remove(uri);else pins.put(uri,n-1);}}
+    private static synchronized boolean isPinned(String uri){return pins.containsKey(uri);}
     File file(Uri uri)throws FileNotFoundException{String id=uri.getLastPathSegment();if(id==null||!id.matches("[0-9a-f-]{36}"))throw new FileNotFoundException();File f=new File(new File(getContext().getFilesDir(),DIR),id);if(!f.isFile())throw new FileNotFoundException();return f;}
     @Override public ParcelFileDescriptor openFile(Uri uri,String mode)throws FileNotFoundException{
         if(!"r".equals(mode))throw new FileNotFoundException();File file=file(uri);String id=uri.getLastPathSegment();

@@ -5,11 +5,21 @@ import org.json.*;
 
 /** Detached view model: complete reads and aggregates happen off the UI thread. */
 final class PortfolioViewData {
-    final JSONArray holdings,sales,history;
+    final JSONArray holdings,sales;
+    final HistoryGraph historyGraph;
     final PortfolioMetrics metrics;
     final double realized,fx;
     private PortfolioViewData(JSONArray holdings,JSONArray sales,JSONArray history,PortfolioMetrics metrics,double realized,double fx){
-        this.holdings=holdings;this.sales=sales;this.history=history;this.metrics=metrics;this.realized=realized;this.fx=fx;
+        this.holdings=holdings;this.sales=sales;this.historyGraph=new HistoryGraph(history);this.metrics=metrics;this.realized=realized;this.fx=fx;
+    }
+    static final class HistoryGraph{
+        final double[] values,costs;
+        final double min,max;
+        HistoryGraph(JSONArray rows){values=new double[rows.length()];costs=new double[rows.length()];double lo=Double.MAX_VALUE,hi=0;
+            for(int i=0;i<rows.length();i++){JSONObject x=rows.optJSONObject(i);double value=x==null?0:x.optDouble("value",0),cost=x==null?0:x.optDouble("cost",0);
+                values[i]=Double.isFinite(value)?value:0;costs[i]=Double.isFinite(cost)?cost:0;lo=Math.min(lo,Math.min(values[i],costs[i]));hi=Math.max(hi,Math.max(values[i],costs[i]));}
+            min=values.length==0?0:lo;max=hi;
+        }
     }
     static PortfolioViewData load(Ledger ledger,SharedPreferences prefs,String unit){
         synchronized(ledger){
