@@ -165,8 +165,9 @@ public class DeviceRegressionTest {
             assertNotNull("Persisted job remains available in the background",scheduler.getPendingJob(4701));
         }finally{i.runOnMainSync(screen::finish);i.waitForIdleSync();context.getSystemService(JobScheduler.class).cancelAll();}
     }
-    void setQuotes(double usd,long market)throws Exception {
-        long now=QuoteEngine.now();JSONObject metals=new JSONObject();
+    void setQuotes(double usd,long market)throws Exception {setQuotes(usd,market,QuoteEngine.now());}
+    void setQuotes(double usd,long market,long now)throws Exception {
+        JSONObject metals=new JSONObject();
         for(String code:QuoteEngine.METALS)metals.put(code,new JSONObject().put("source",1).put("market",market).put("fetched",now).put("usd",usd));
         QuoteEngine.merge(prefs,new JSONObject().put("metals",metals).put("fx",new JSONObject().put("RON",4.5).put("EUR",.9).put("market",now).put("fetched",now)));
     }
@@ -343,7 +344,7 @@ public class DeviceRegressionTest {
         assertEquals(1,ledger.visible("sales38").length());
     }
     @Test public void historySharesWriterAndRejectsClockRollback()throws Exception{
-        ledger.write("hold33",new JSONArray().put(holding(0)));long now=QuoteEngine.now()/QuoteEngine.HOUR*QuoteEngine.HOUR+1000;setQuotes(3100,now);
+        ledger.write("hold33",new JSONArray().put(holding(0)));long now=1700000000000L;setQuotes(3100,now,now);
         assertTrue(PortfolioHistory.record(context,prefs,now));assertTrue(PortfolioHistory.record(context,prefs,now+1000));
         assertFalse(PortfolioHistory.record(context,prefs,now));assertEquals(1,ledger.visible("history37").length());
         assertEquals(now+1000,ledger.visible("history37").getJSONObject(0).getLong("time"));
@@ -401,5 +402,12 @@ public class DeviceRegressionTest {
         JSONArray imported=CsvPortfolio.parse(new java.io.ByteArrayInputStream(csv.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)),QuoteEngine.METALS);
         LedgerActions.appendHoldings(ledger,imported);ledger.clearCache();JSONArray rows=ledger.visible("hold33");assertEquals(12001,rows.length());assertEquals(1250.25,rows.getJSONObject(12000).getDouble("cost"),0);
         assertNotEquals(rows.getJSONObject(0).getString("id119"),rows.getJSONObject(12000).getString("id119"));
+    }
+
+    @Test public void existingExternalDocumentStillOpensAboveBackupLimit()throws Exception{
+        java.io.File file=new java.io.File(context.getCacheDir(),"legacy-view-fixture.pdf");
+        try{try(java.io.RandomAccessFile out=new java.io.RandomAccessFile(file,"rw")){out.setLength(PortableBackup.MAX_BYTES+4096L);out.seek(0);out.write(37);}
+            AttachmentProvider.verifyForView(context,Uri.fromFile(file));
+        }finally{file.delete();}
     }
 }

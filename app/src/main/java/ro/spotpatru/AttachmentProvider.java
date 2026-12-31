@@ -46,6 +46,12 @@ public class AttachmentProvider extends ContentProvider {
     private static synchronized boolean isPinned(String uri){return pins.containsKey(uri);}
     File file(Uri uri)throws FileNotFoundException{String id=uri.getLastPathSegment();if(id==null||!id.matches("[0-9a-f-]{36}"))throw new FileNotFoundException();File f=new File(new File(getContext().getFilesDir(),DIR),id);if(!f.isFile())throw new FileNotFoundException();return f;}
     static boolean owned(Context c,Uri uri){return "content".equals(uri.getScheme())&&(c.getPackageName()+".attachments119").equals(uri.getAuthority());}
+    static void verifyForView(Context c,Uri uri)throws Exception{
+        if(owned(c,uri)){byte[] bytes=readVerified(c,uri,PortableBackup.MAX_BYTES);try{if(bytes.length==0)throw new IOException("Empty attachment");}finally{java.util.Arrays.fill(bytes,(byte)0);}}
+        else{ // Older external references are opened in-place, not copied into a bounded portable backup.
+            try(InputStream in=c.getContentResolver().openInputStream(uri)){if(in==null||in.read()==-1)throw new IOException("External document unavailable");}
+        }
+    }
     // An authenticated direct read must fail, not turn corruption into a successful empty backup.
     static byte[] readVerified(Context c,Uri uri,int max)throws Exception{
         if(max<0)throw new IOException("Attachment limit");
