@@ -10,6 +10,10 @@ jobs:
   certificate-check:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
+        with:
+          distribution: temurin
+          java-version: '17'
       - name: Compare authorized signing candidates against the last published APK
         env:
           GH_TOKEN: ${{ github.token }}
@@ -28,9 +32,9 @@ jobs:
           (cd "$work" && sha256sum -c SHA256SUMS.txt)
           signer="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)"
           test -x "$signer"
-          "$signer" verify --print-certs "$work/Metal-Prices-11.8.apk" > "$work/old-cert.txt"
-          old="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$work/old-cert.txt")"
-          test -n "$old"
+          "$signer" verify --print-certs "$work/Metal-Prices-11.8.apk" | tee "$work/old-cert.txt"
+          old="$(sed -nE 's/^.*[Cc]ertificate SHA-256 digest: ([0-9a-fA-F]{64})[[:space:]]*$/\1/p' "$work/old-cert.txt" | tr '[:upper:]' '[:lower:]' | sort -u)"
+          test "${#old}" -eq 64
           echo "Published v11.8 certificate SHA-256: $old"
           check_key() {
             local key="$1" alias="$2" pass_env="$3" label="$4" digest
