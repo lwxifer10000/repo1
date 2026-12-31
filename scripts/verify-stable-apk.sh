@@ -10,6 +10,7 @@ grep -F "package: name='ro.spotpatru' versionCode='$code' versionName='$version'
 grep -F "targetSdkVersion:'37'" <<< "$manifest"
 ! grep -Fq 'application-debuggable' <<< "$manifest"
 cert="$("$tools/apksigner" verify --print-certs "$apk")"
-grep -Fx 'Signer #1 certificate SHA-256 digest: 708bbc01407206bfe5d936fb77f836a825fe1d550aedc599b4cb892409d26a0f' <<< "$cert"
-[[ "$(grep -c 'certificate SHA-256 digest:' <<< "$cert")" = 1 ]]
+actual="$(awk '/^Signer #[0-9]+ certificate SHA-256 digest:|^V[0-9.]+ Signer: certificate SHA-256 digest:/ {print $NF}' <<< "$cert" | sort -u)"
+[[ "$actual" = 708bbc01407206bfe5d936fb77f836a825fe1d550aedc599b4cb892409d26a0f ]]
+echo "Verified original certificate: $actual"
 sha256sum "$apk"

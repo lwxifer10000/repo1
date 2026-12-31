@@ -28,7 +28,9 @@ PY_HASH
 )"
 gh release download "$previous" --repo "$GITHUB_REPOSITORY" --pattern "$asset" --dir "$work"
 echo "$expected_sha  $work/$asset" | sha256sum -c -
-"$signer" verify --print-certs "$work/$asset" | grep -F 'Signer #1 certificate SHA-256 digest: 708bbc01407206bfe5d936fb77f836a825fe1d550aedc599b4cb892409d26a0f'
+certificate="$("$signer" verify --print-certs "$work/$asset" | awk '/^Signer #[0-9]+ certificate SHA-256 digest:|^V[0-9.]+ Signer: certificate SHA-256 digest:/ {print $NF}' | sort -u)"
+test "$certificate" = 708bbc01407206bfe5d936fb77f836a825fe1d550aedc599b4cb892409d26a0f
+echo "Previous Stable certificate verified: $certificate"
 
 # Both test APKs share a transient, disposable certificate. It is not the previous release certificate.
 export FIXTURE_PASSWORD="$(openssl rand -hex 24)"
