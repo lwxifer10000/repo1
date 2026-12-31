@@ -84,7 +84,11 @@ jobs:
           jq -e '.prerelease == true and .draft == false and .tag_name == "v11.10-beta" and ([.assets[] | select(.name | endswith(".apk")) | .name] == ["Metal-Prices-11.10.apk"])' "$RUNNER_TEMP/published-beta/metadata.json"
           gh release download v11.10-beta --repo "$GITHUB_REPOSITORY" --pattern Metal-Prices-11.10.apk --pattern Metal-Prices-11.10.apk.sha256 --dir "$RUNNER_TEMP/published-beta"
           (cd "$RUNNER_TEMP/published-beta" && sha256sum -c Metal-Prices-11.10.apk.sha256)
-          bash postrelease/verify-published-1110.sh "$RUNNER_TEMP/published-beta/Metal-Prices-11.10.apk"
+          apk="$RUNNER_TEMP/published-beta/Metal-Prices-11.10.apk"
+          result=0
+          bash postrelease/verify-background-1110.sh "$apk" || result=1
+          bash postrelease/verify-published-1110.sh "$apk" || result=1
+          exit "$result"
       - name: Upload emulator logs (synthetic environment only)
         if: always()
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4

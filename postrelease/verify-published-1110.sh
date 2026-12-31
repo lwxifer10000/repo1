@@ -167,3 +167,84 @@ enter_pin
 wait_node '^Quotes$' nav >/dev/null
 wait_node '^RON$' >/dev/null
 echo 'PIN REOPEN PASS: protected app reopened with system PIN.'
+
+# Exercise synthetic fingerprint enrollment on the disposable emulator.
+# No fingerprint image or actual biometric data is collected or transferred.
+adb shell pm list features | grep 'android.hardware.fingerprint'
+adb shell input keyevent 3
+adb shell cmd statusbar collapse || true
+if adb shell cmd package resolve-activity --brief -a android.settings.FINGERPRINT_ENROLL | grep -qi 'settings/'; then
+  adb shell am start -W -a android.settings.FINGERPRINT_ENROLL
+else
+  adb shell am start -W -a android.settings.BIOMETRIC_ENROLL --ei android.provider.extra.BIOMETRIC_AUTHENTICATORS_ALLOWED 15
+fi
+finger_touch() {
+  adb emu finger touch "$1"
+  sleep 0.6
+  adb emu finger remove
+  sleep 0.45
+}
+enrollment_state() {
+  dump_ui && python3 - "$work/ui.xml" <<'PY_FINGER'
+import re,sys,xml.etree.ElementTree as ET
+nodes=[n for n in ET.parse(sys.argv[1]).iter('node') if n.get('package','').startswith(('com.android.settings','com.android.systemui'))]
+def title(n): return ' '.join((n.get('text',''),n.get('content-desc',''))).strip()
+def coords(n):
+    b=list(map(int,re.findall(r'\d+',n.get('bounds',''))))
+    return f"{(b[0]+b[2])//2} {(b[1]+b[3])//2}" if len(b)==4 and b[2]>b[0] and b[3]>b[1] else None
+for n in nodes:
+    t=title(n)
+    if n.get('class')=='android.widget.EditText' and (n.get('password')=='true' or re.search(r'pin|password',n.get('resource-id',''),re.I)):
+        print('pin');sys.exit(0)
+    if re.fullmatch(r'(Done|All done|Finish)',t,re.I) and coords(n):
+        print('done',coords(n));sys.exit(0)
+for n in nodes:
+    t=title(n)
+    if re.fullmatch(r'(More|Next|Continue|Start|Get started|Set up|Enroll|Add fingerprint|I agree|Agree)',t,re.I) and coords(n):
+        print('tap',coords(n));sys.exit(0)
+labels=' '.join(title(n) for n in nodes)
+if re.search(r'(fingerprint added|fingerprint enrolled|all set|enrollment complete)',labels,re.I):
+    print('complete');sys.exit(0)
+if re.search(r'(touch|lift|sensor|fingerprint|finger)',labels,re.I) and nodes:
+    print('touch');sys.exit(0)
+print('unknown')
+PY_FINGER
+}
+pin_entered=false
+enrolled=false
+for attempt in $(seq 1 36); do
+  state="$(enrollment_state || echo unknown)"
+  echo "Enrollment state: $state"
+  case "$state" in
+    pin)
+      if [ "$pin_entered" = false ]; then
+        adb shell input text "$pin"
+        adb shell input keyevent 66
+        pin_entered=true
+      fi
+      ;;
+    done\ *) adb shell input tap ${state#done }; enrolled=true; break ;;
+    complete) enrolled=true; break ;;
+    tap\ *) adb shell input tap ${state#tap } ;;
+    touch) finger_touch 1; finger_touch 1 ;;
+    *) sleep 1 ;;
+  esac
+  sleep 0.5
+done
+if [ "$enrolled" != true ]; then
+  echo 'Synthetic enrollment did not reach a verified completion state.' >&2
+  adb shell dumpsys fingerprint | tail -80 || true
+  exit 1
+fi
+echo 'FINGERPRINT ENROLL PASS: disposable Android Settings enrollment completed.'
+adb shell am force-stop ro.spotpatru
+adb shell am start -W -n ro.spotpatru/.Spot
+wait_credential
+# The app must remain gated after a non-enrolled virtual finger; then accept the enrolled one.
+finger_touch 9
+wait_credential
+echo 'FINGERPRINT REJECT PASS: the unregistered virtual finger did not dismiss the gate.'
+finger_touch 1
+wait_node '^Quotes$' nav >/dev/null
+wait_node '^RON$' >/dev/null
+echo 'FINGERPRINT PASS: actual signed app reopened using only enrolled simulated fingerprint, not PIN.'
