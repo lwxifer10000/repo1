@@ -30,14 +30,28 @@ jobs:
           mkdir -p "$ANDROID_AVD_HOME" "$ANDROID_USER_HOME"
           manager="$(find "${ANDROID_HOME}" -type f -name sdkmanager -print -quit)"
           test -n "$manager"
-          "${manager}" "platforms;android-36" "platform-tools" "emulator" "system-images;android-${DEVICE_API};google_apis;x86_64"
+          image="system-images;android-${DEVICE_API};google_apis;x86_64"
+          target="android-${DEVICE_API}"
+          if [ "$DEVICE_API" = 37 ]; then
+            target="android-37.0"
+            list="$RUNNER_TEMP/metal-sdk-packages.txt"
+            "$manager" --list > "$list"
+            image=""
+            for tag in default google_apis google_apis_ps16k; do
+              candidate="system-images;${target};${tag};x86_64"
+              if grep -F "$candidate " "$list" >/dev/null; then image="$candidate"; break; fi
+            done
+            if [ -z "$image" ]; then echo "::error::No Android 17 x86_64 system image found"; grep -F "system-images;android-37" "$list" || true; exit 1; fi
+          fi
+          echo "Selected system image: $image"
+          "${manager}" "platforms;android-36" "platform-tools" "emulator" "$image"
           avd="$(dirname "$manager")/avdmanager"
           mkdir -p "$ANDROID_AVD_HOME" "$ANDROID_USER_HOME"
           avd_path="$ANDROID_AVD_HOME/metal-validation.avd"
-          echo no | "$avd" create avd --force --name metal-validation --path "$avd_path" --package "system-images;android-${DEVICE_API};google_apis;x86_64"
+          echo no | "$avd" create avd --force --name metal-validation --path "$avd_path" --package "$image"
           test -f "$avd_path/config.ini"
           if [ ! -f "$ANDROID_AVD_HOME/metal-validation.ini" ]; then
-            printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-%s\n' "$avd_path" "$DEVICE_API" > "$ANDROID_AVD_HOME/metal-validation.ini"
+            printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=%s\n' "$avd_path" "$target" > "$ANDROID_AVD_HOME/metal-validation.ini"
           fi
           "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx metal-validation
           test -e /dev/kvm
