@@ -1,26 +1,37 @@
-name: SpotPatru APK
-on: [push, workflow_dispatch]
+name: Metal Prices validation
+on:
+  push:
+    branches: [main, metal-prices-11.9-beta]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  apk:
+  verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-      - name: Build and verify APK
-        run: |
-          unzip -q SpotPatru-surse.zip
-          cd SpotPatru
-          bash gradlew --no-daemon :app:assembleDebug
-          cp app/build/outputs/apk/debug/app-debug.apk ../SpotPatru.apk
-          "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/apksigner" verify ../SpotPatru.apk
-      - uses: actions/upload-artifact@v4
+      - name: Install Android SDK
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      - name: Test, lint and compile release
+        run: bash gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleRelease :app:assembleDebug
+      - name: Upload verification reports
+        if: always()
+        uses: actions/upload-artifact@v4
         with:
-          name: SpotPatru-Android
-          path: SpotPatru.apk
-          if-no-files-found: error
+          name: metal-prices-validation
+          path: |
+            app/build/reports/tests/
+            app/build/reports/lint-results-debug.*
+          if-no-files-found: warn
+      - name: Upload internal artifacts only
+        uses: actions/upload-artifact@v4
+        with:
+          name: metal-prices-builds-not-for-distribution
+          path: app/build/outputs/apk/

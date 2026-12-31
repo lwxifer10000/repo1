@@ -1,0 +1,36 @@
+package ro.spotpatru;
+
+import android.content.*;
+import android.net.Uri;
+import org.json.*;
+import java.io.*;
+import java.util.*;
+
+final class PortableBackup {
+    static final int MAX_BYTES=24*1024*1024;
+    static final String[] SETTINGS={"currency","provider","auto44","interval47","bg47","portfolio42","privacy38","hide45"};
+    static byte[] read(InputStream in,int max)throws Exception{try(InputStream src=in;ByteArrayOutputStream out=new ByteArrayOutputStream()){if(src==null)throw new IOException("Missing input");byte[] b=new byte[8192];int n;while((n=src.read(b))!=-1){if(out.size()+n>max)throw new IOException("Backup limit");out.write(b,0,n);}return out.toByteArray();}}
+    static JSONObject create(Context c,SharedPreferences p)throws Exception{
+        JSONObject root=Ledger.get(c).backup(),settings=new JSONObject(),files=new JSONObject();int size=0;
+        Map<String,?> all=p.getAll();for(String k:SETTINGS)if(all.containsKey(k))settings.put(k,all.get(k));root.put("settings",settings);
+        for(String name:new String[]{"hold33","sales38"}){JSONArray records=root.getJSONArray(name);for(int i=0;i<records.length();i++){JSONObject x=records.getJSONObject(i);for(String key:new String[]{"photo45","invoice45"})if(x.has(key)){Uri uri=Uri.parse(x.getString(key));String id=UUID.randomUUID().toString();byte[] bytes=read(c.getContentResolver().openInputStream(uri),MAX_BYTES-size);size+=bytes.length;files.put(id,new JSONObject().put("mime",c.getContentResolver().getType(uri)).put("data",Base64.getEncoder().encodeToString(bytes)));x.put(key,"backup119:"+id);}}}
+        root.put("attachments",files);return root;
+    }
+    static void validate(JSONObject root)throws Exception{
+        if(root.has("holdings")){root.put("hold33",root.getJSONArray("holdings"));root.put("alerts33",root.getJSONArray("alerts"));}
+        if(!root.has("hold33")||!root.has("alerts33"))throw new JSONException("Incomplete backup");
+        if(root.has("schema")&&root.getInt("schema")!=2)throw new JSONException("Unsupported backup");
+        for(String type:Ledger.COLLECTIONS){JSONArray a=root.optJSONArray(type);if(a==null){if(root.has(type))throw new JSONException("Invalid collection");continue;}if(a.length()>10000)throw new JSONException("Too many records");for(int i=0;i<a.length();i++){JSONObject x=a.getJSONObject(i);
+            if(type.equals("history37")){if(x.optLong("time")<=0||!Double.isFinite(x.optDouble("value"))||!Double.isFinite(x.optDouble("cost")))throw new JSONException("Invalid history");continue;}
+            if(type.equals("alerts38"))continue;int m=x.optInt("m",-1);if(m<0||m>4)throw new JSONException("Invalid metal");
+            if(type.equals("alerts33")){if(!QuoteEngine.positive(x.optDouble("v")))throw new JSONException("Invalid target");x.put("fired",false);}
+            else if(!QuoteEngine.positive(x.optDouble("g"))||!QuoteEngine.positive(x.optDouble("p"))||x.optDouble("p")>1000||!Double.isFinite(x.optDouble("cost"))||x.optDouble("cost")<0)throw new JSONException("Invalid holding");}}
+    }
+    static void restore(Context c,SharedPreferences p,JSONObject root)throws Exception{
+        validate(root);JSONObject files=root.optJSONObject("attachments");if(files!=null){File dir=new File(c.getFilesDir(),"attachments119");if(!dir.exists()&&!dir.mkdirs())throw new IOException("Attachment storage");Map<String,String> mapped=new HashMap<>();int size=0;
+            Iterator<String> ids=files.keys();while(ids.hasNext()){String id=ids.next();JSONObject x=files.getJSONObject(id);byte[] bytes=Base64.getDecoder().decode(x.getString("data"));size+=bytes.length;if(size>MAX_BYTES)throw new IOException("Attachment limit");String safe=UUID.randomUUID().toString();try(FileOutputStream out=new FileOutputStream(new File(dir,safe))){out.write(bytes);}c.getSharedPreferences("attachments119",0).edit().putString(safe,x.optString("mime","application/octet-stream")).apply();mapped.put(id,"content://"+c.getPackageName()+".attachments119/"+safe);}
+            for(String type:new String[]{"hold33","sales38"}){JSONArray records=root.optJSONArray(type);if(records==null)continue;for(int i=0;i<records.length();i++){JSONObject x=records.getJSONObject(i);for(String key:new String[]{"photo45","invoice45"}){String v=x.optString(key);if(v.startsWith("backup119:")){String uri=mapped.get(v.substring(10));if(uri==null)throw new IOException("Missing attachment");x.put(key,uri);}}}}
+        }
+        Ledger.get(c).restore(root);JSONObject settings=root.optJSONObject("settings");if(settings!=null){SharedPreferences.Editor edit=p.edit();for(String k:SETTINGS){Object v=settings.opt(k);if(v instanceof Boolean)edit.putBoolean(k,(Boolean)v);else if(v instanceof Integer&&k.equals("provider"))edit.putInt(k,Math.max(0,Math.min(5,(Integer)v)));else if(v instanceof Integer&&k.equals("interval47")&&Arrays.asList(15,30,60).contains(v))edit.putInt(k,(Integer)v);else if(v instanceof String&&(Arrays.asList("currency","portfolio42").contains(k))&&Arrays.asList(QuoteEngine.UNITS).contains(v))edit.putString(k,(String)v);}edit.apply();}
+    }
+}
