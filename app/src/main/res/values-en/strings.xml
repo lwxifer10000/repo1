@@ -1,0 +1,9 @@
+<resources>
+    <string name="ounce_conversion">1 oz = 31.1034768 g</string>
+    <string name="quote_time_status">Quote time: %1$s\n%2$s</string>
+    <string name="cached_fx_status">%1$s · Cached FX</string>
+    <string name="daily_futures_label">Futures · last 7 sessions · %1$s/g</string>
+    <string name="fresh_count">Fresh: %1$d/4</string>
+    <string name="futures_caption">Yahoo Finance · futures contracts · %1$s/g</string>
+    <string name="futures_caption_note">Yahoo Finance · futures contracts · %1$s/g · %2$s</string>
+</resources>

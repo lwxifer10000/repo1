@@ -1,0 +1,26 @@
+<resources>
+    <string name="license_footer" translatable="false">Metal Prices · GPL-3.0</string>
+    <string name="wordmark" translatable="false">METAL PRICES</string>
+    <string name="about_version" translatable="false">Metal Prices 11.9 Beta · GPL-3.0</string>
+    <string name="checked_prefix" translatable="false">✓  %1$s</string>
+    <string name="checked_suffix" translatable="false">%1$s   ✓</string>
+    <string name="dropdown_label" translatable="false">%1$s ▾</string>
+    <string name="navigation_label" translatable="false">%1$s  ›</string>
+    <string name="expanded_label" translatable="false">%1$s  ▴</string>
+    <string name="collapsed_label" translatable="false">%1$s  ▾</string>
+    <string name="metal_purity_dropdown" translatable="false">%1$s · %2$s ▾</string>
+    <string name="metal_summary_dropdown" translatable="false">%1$s  · %2$s  ▾</string>
+    <string name="interval_minutes" translatable="false">%1$d min ▾</string>
+    <string name="permille_label" translatable="false">%1$s ‰</string>
+    <string name="percent_label" translatable="false">%1$s%%</string>
+    <string name="signed_change" translatable="false">%1$s%2$+.2f%%</string>
+    <string name="quote_amount" translatable="false">%1$.2f %2$s</string>
+    <string name="futures_dropdown" translatable="false">%1$s · %2$s=F  ▾</string>
+    <string name="ounce_conversion">1 oz = 31,1034768 g</string>
+    <string name="quote_time_status">Ora cotației: %1$s\n%2$s</string>
+    <string name="cached_fx_status">%1$s · FX salvat</string>
+    <string name="daily_futures_label">Futures · ultimele 7 sesiuni · %1$s/g</string>
+    <string name="fresh_count">Actuale: %1$d/4</string>
+    <string name="futures_caption">Yahoo Finance · contracte futures · %1$s/g</string>
+    <string name="futures_caption_note">Yahoo Finance · contracte futures · %1$s/g · %2$s</string>
+</resources>
