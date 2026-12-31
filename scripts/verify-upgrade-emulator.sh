@@ -13,7 +13,7 @@ gh release download v11.8-beta --repo "$GITHUB_REPOSITORY" --pattern Metal-Price
 (cd "$work" && sha256sum -c SHA256SUMS.txt)
 "$signer" verify "$work/Metal-Prices-11.8.apk"
 # Previous published Stable (real APK, re-signed only for the isolated migration fixture).
-previous="${METAL_PREVIOUS_STABLE:-v11.12}"
+previous="${METAL_PREVIOUS_STABLE:-v11.13}"
 [[ "$previous" =~ ^v[0-9]+\.[0-9]+$ ]]
 version_prev="${previous#v}"
 asset="Metal-Prices-$version_prev.apk"
