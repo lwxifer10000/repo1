@@ -14,13 +14,17 @@ import java.nio.charset.StandardCharsets;
 /** Encrypted, versioned ledger. Original preferences are removed only after successful migration. */
 final class Ledger extends SQLiteOpenHelper {
     static final String[] COLLECTIONS={"hold33","alerts33","sales38","history37","alerts38"};
+    static final String RESTORE_SETTINGS="restore-settings-1112";
     static final String ALIAS="metal-prices-ledger-119";
     static Ledger instance;
     final SharedPreferences legacy;
     // Bounded process-only serialized cache. Every caller receives a detached JSONArray.
     private final java.util.LinkedHashMap<String,String> cache=new java.util.LinkedHashMap<>(8,0.75f,true);
-    private void remember(String name,String value){cache.remove(name);if(value.length()<=524288)cache.put(name,value);while(cache.size()>4)cache.remove(cache.keySet().iterator().next());}
-    synchronized void clearCache(){cache.clear();}
+    private boolean cacheEnabled;
+    synchronized void setCacheEnabled(boolean enabled){cacheEnabled=enabled;if(!enabled)cache.clear();}
+    private void remember(String name,String value){if(!cacheEnabled)return;cache.remove(name);if(value.length()<=524288)cache.put(name,value);while(cache.size()>4)cache.remove(cache.keySet().iterator().next());}
+    synchronized int cachedCollectionsForTest(){return cache.size();}
+    synchronized void clearCache(){cacheEnabled=false;cache.clear();}
     @Override public synchronized void close(){cache.clear();super.close();}
 
     static synchronized Ledger get(Context c){if(instance==null)instance=new Ledger(c.getApplicationContext());return instance;}
@@ -66,8 +70,29 @@ final class Ledger extends SQLiteOpenHelper {
     synchronized void pair(String first,JSONArray a,String second,JSONArray b){SQLiteDatabase db=getWritableDatabase();JSONArray aa=preserve(first,a),bb=preserve(second,b);db.beginTransaction();try{put(db,first,aa);put(db,second,bb);db.setTransactionSuccessful();}catch(Exception e){throw new IllegalStateException("Ledger write failed",e);}finally{db.endTransaction();cache.remove(first);cache.remove(second);}}
     synchronized JSONObject backup()throws JSONException{JSONObject root=new JSONObject().put("schema",2);for(String collection:COLLECTIONS)root.put(collection,read(collection));return root;}
     synchronized void restore(JSONObject root)throws Exception{
-        SQLiteDatabase db=getWritableDatabase();db.beginTransaction();try{for(String collection:COLLECTIONS)if(root.has(collection))put(db,collection,root.getJSONArray(collection));db.setTransactionSuccessful();}finally{db.endTransaction();cache.clear();}
+        restore(root,null);
     }
-    synchronized void migrate(){for(String collection:COLLECTIONS)read(collection);}
+    // A settings journal is encrypted and committed in the SAME transaction as restored records.
+    synchronized void restore(JSONObject root,JSONObject settings)throws Exception{
+        SQLiteDatabase db=getWritableDatabase();db.beginTransaction();try{
+            for(String collection:COLLECTIONS)if(root.has(collection))put(db,collection,root.getJSONArray(collection));
+            if(settings!=null){ContentValues v=new ContentValues();v.put("name",RESTORE_SETTINGS);v.put("payload",seal(RESTORE_SETTINGS,settings.toString()));
+                if(db.insertWithOnConflict("state",null,v,SQLiteDatabase.CONFLICT_REPLACE)==-1)throw new SQLiteException("Restore journal write failed");}
+            db.setTransactionSuccessful();
+        }finally{db.endTransaction();cache.clear();}
+    }
+    synchronized void recoverSettings(SharedPreferences prefs)throws Exception{
+        SQLiteDatabase db=getWritableDatabase();String encrypted=raw(db,RESTORE_SETTINGS);if(encrypted==null)return;
+        JSONObject settings=new JSONObject(open(RESTORE_SETTINGS,encrypted));
+        PortableBackup.applySettings(prefs,settings); // durable before deleting journal; replay is idempotent.
+        db.delete("state","name=?",new String[]{RESTORE_SETTINGS});
+    }
+    synchronized void migrate(){try{recoverSettings(legacy);}catch(Exception e){throw new IllegalStateException("Restore settings recovery pending",e);}for(String collection:COLLECTIONS)read(collection);}
+    synchronized java.util.Set<String> attachmentUris()throws JSONException{
+        java.util.Set<String> references=new java.util.HashSet<>();
+        for(String name:new String[]{"hold33","sales38"}){JSONArray rows=read(name);for(int i=0;i<rows.length();i++){JSONObject x=rows.getJSONObject(i);
+            for(String field:new String[]{"photo45","invoice45"}){String uri=x.optString(field);if(!uri.isEmpty())references.add(uri);}}}
+        return references;
+    }
     static boolean sensitive(String name){for(String c:COLLECTIONS)if(c.equals(name))return true;return false;}
 }

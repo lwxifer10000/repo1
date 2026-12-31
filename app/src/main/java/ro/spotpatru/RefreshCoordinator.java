@@ -9,7 +9,7 @@ import java.util.concurrent.locks.ReentrantLock;
 
 /** A single refresh lane per process, shared by the foreground and JobService. */
 final class RefreshCoordinator {
-    enum State { COMPLETE, PARTIAL, UNAVAILABLE, CACHED }
+    enum State { COMPLETE, PARTIAL, STALE, UNAVAILABLE, CACHED }
     static final class Result {
         final State state;
         final long delay;
@@ -52,10 +52,9 @@ final class RefreshCoordinator {
             try{incoming=bounded(loader,MAX_REQUEST);QuoteEngine.merge(p,incoming);}
             catch(InterruptedException e){throw e;}
             catch(Exception e){/* preserve last valid snapshot; no provider URLs or secrets in diagnostics */}
-            int count=incoming==null?0:QuoteEngine.obj(incoming,"metals").length();
-            last=count==4?State.COMPLETE:count>0?State.PARTIAL:State.UNAVAILABLE;
+            last=QuoteEngine.classify(incoming,QuoteEngine.now());
             if(attemptedFx)fxAttempt=clock.millis();
-            failures=last==State.COMPLETE?0:Math.min(6,failures+1);completed=clock.millis();
+            failures=(last==State.COMPLETE||last==State.STALE)?0:Math.min(6,failures+1);completed=clock.millis();
             return new Result(last,delay(failures,minutes));
         }finally{lane.unlock();}
     }
@@ -64,7 +63,7 @@ final class RefreshCoordinator {
         lane.lockInterruptibly();try{
             if(!QuoteEngine.fxDue(p,QuoteEngine.now()))return false;
             long now=clock.millis();if(fxAttempt>=0&&now-fxAttempt<120_000)return false;fxAttempt=now;
-            JSONObject fx=bounded(budget->QuoteEngine.fx(budget),20_000);
+            JSONObject fx=bounded(budget->QuoteEngine.coordinatedFx(budget),20_000);
             QuoteEngine.merge(p,new JSONObject().put("fx",fx));return true;
         }finally{lane.unlock();}
     }
@@ -72,7 +71,7 @@ final class RefreshCoordinator {
         Quotes.Budget budget=new Quotes.Budget(Math.max(1,millis-1000));Future<JSONObject> f;
         try{f=network.submit(()->loader.load(budget));}catch(RejectedExecutionException e){throw new IOException("Previous connection still closing");}
         try{return f.get(millis,TimeUnit.MILLISECONDS);}
-        catch(TimeoutException e){budget.cancel();f.cancel(true);network.purge();throw new IOException("Refresh deadline reached");}
+        catch(TimeoutException e){budget.cancel();f.cancel(true);network.purge();JSONObject partial=budget.partial();if(partial!=null)return partial;throw new IOException("Refresh deadline reached");}
         catch(InterruptedException e){budget.cancel();f.cancel(true);network.purge();throw e;}
         catch(ExecutionException e){throw new IOException("Refresh unavailable");}
     }

@@ -23,10 +23,16 @@ final class PortableBackup {
         }finally{Arrays.fill(expected,(byte)0);}
     }
     static JSONObject create(Context c,SharedPreferences p)throws Exception{
-        JSONObject root=Ledger.get(c).backup(),settings=new JSONObject(),files=new JSONObject();int size=0;
+        Ledger ledger=Ledger.get(c);synchronized(ledger){ledger.recoverSettings(p);return createLocked(c,p,ledger);}}
+    private static JSONObject createLocked(Context c,SharedPreferences p,Ledger ledger)throws Exception{
+        JSONObject root=ledger.backup(),settings=new JSONObject(),files=new JSONObject();int size=0;
         Map<String,?> all=p.getAll();for(String k:SETTINGS)if(all.containsKey(k))settings.put(k,all.get(k));root.put("settings",settings);
-        for(String name:new String[]{"hold33","sales38"}){JSONArray records=root.getJSONArray(name);for(int i=0;i<records.length();i++){JSONObject x=records.getJSONObject(i);for(String key:new String[]{"photo45","invoice45"})if(x.has(key)){Uri uri=Uri.parse(x.getString(key));String id=UUID.randomUUID().toString();byte[] bytes=read(c.getContentResolver().openInputStream(uri),MAX_BYTES-size);size+=bytes.length;files.put(id,new JSONObject().put("mime",c.getContentResolver().getType(uri)).put("data",Base64.getEncoder().encodeToString(bytes)));x.put(key,"backup119:"+id);}}}
+        for(String name:new String[]{"hold33","sales38"}){JSONArray records=root.getJSONArray(name);for(int i=0;i<records.length();i++){JSONObject x=records.getJSONObject(i);for(String key:new String[]{"photo45","invoice45"})if(x.has(key)){Uri uri=Uri.parse(x.getString(key));String id=UUID.randomUUID().toString();byte[] bytes=read(c.getContentResolver().openInputStream(uri),MAX_BYTES-size);try{size+=bytes.length;files.put(id,new JSONObject().put("mime",c.getContentResolver().getType(uri)).put("data",Base64.getEncoder().encodeToString(bytes)).put("sha256",digest(bytes)));x.put(key,"backup119:"+id);}finally{Arrays.fill(bytes,(byte)0);}}}}
         root.put("attachments",files);return root;
+    }
+    static String digest(byte[] bytes)throws Exception{return Base64.getEncoder().encodeToString(java.security.MessageDigest.getInstance("SHA-256").digest(bytes));}
+    static void verifyAttachment(JSONObject entry,byte[] data)throws Exception{
+        if(entry.has("sha256")&&!java.security.MessageDigest.isEqual(entry.getString("sha256").getBytes(java.nio.charset.StandardCharsets.US_ASCII),digest(data).getBytes(java.nio.charset.StandardCharsets.US_ASCII)))throw new IOException("Attachment checksum mismatch");
     }
     static void validate(JSONObject root)throws Exception{
         if(root.has("holdings")){root.put("hold33",root.getJSONArray("holdings"));root.put("alerts33",root.getJSONArray("alerts"));}
@@ -36,7 +42,7 @@ final class PortableBackup {
             if(type.equals("sales38")&&(!Double.isFinite(x.optDouble("sale"))||x.optDouble("sale")<0||x.optLong("sold")<=0))throw new JSONException("Invalid sale");
             if(type.equals("history37")){if(x.optLong("time")<=0||!Double.isFinite(x.optDouble("value"))||!Double.isFinite(x.optDouble("cost")))throw new JSONException("Invalid history");continue;}
             if(type.equals("alerts38"))continue;int m=x.optInt("m",-1);if(m<0||m>4)throw new JSONException("Invalid metal");
-            if(type.equals("alerts33")){if(!QuoteEngine.positive(x.optDouble("v")))throw new JSONException("Invalid target");x.put("fired",false);}
+            if(type.equals("alerts33")){if(!QuoteEngine.positive(x.optDouble("v")))throw new JSONException("Invalid target");x.put("fired",false);x.remove("pending1112");}
             else if(!QuoteEngine.positive(x.optDouble("g"))||!QuoteEngine.positive(x.optDouble("p"))||x.optDouble("p")>1000||!Double.isFinite(x.optDouble("cost"))||x.optDouble("cost")<0)throw new JSONException("Invalid holding");}}
     }
     static void restore(Context c,SharedPreferences p,JSONObject incoming)throws Exception{
@@ -61,7 +67,7 @@ final class PortableBackup {
                 Iterator<String> ids=files.keys();int size=0;
                 while(ids.hasNext()){
                     String id=ids.next();JSONObject x=files.getJSONObject(id);byte[] bytes=Base64.getDecoder().decode(x.getString("data"));
-                    try{size+=bytes.length;if(size>MAX_BYTES)throw new IOException("Attachment limit");mapped.put(id,AttachmentProvider.store(c,bytes,x.optString("mime","application/octet-stream")));}
+                    try{verifyAttachment(x,bytes);size+=bytes.length;if(size>MAX_BYTES)throw new IOException("Attachment limit");mapped.put(id,AttachmentProvider.store(c,bytes,x.optString("mime","application/octet-stream")));}
                     finally{Arrays.fill(bytes,(byte)0);}
                 }
                 for(String type:new String[]{"hold33","sales38"}){
@@ -79,8 +85,24 @@ final class PortableBackup {
                     for(int i=0;i<records.length();i++){JSONObject x=records.getJSONObject(i);if(!x.optString("photo45").isEmpty()||!x.optString("invoice45").isEmpty())throw new IOException("Missing attachment archive");}
                 }
             }
-            Ledger.get(c).restore(root);committed=true;
+            Ledger ledger=Ledger.get(c);synchronized(ledger){
+                ledger.recoverSettings(p);
+                ledger.restore(root,root.optJSONObject("settings"));committed=true;
+                ledger.recoverSettings(p);
+            }
         }finally{if(!committed)for(String uri:mapped.values())AttachmentProvider.discardStaged(c,uri);}
-        JSONObject settings=root.optJSONObject("settings");if(settings!=null){SharedPreferences.Editor edit=p.edit();for(String k:SETTINGS){Object v=settings.opt(k);if(v instanceof Boolean&&Arrays.asList("auto44","bg47","privacy38","hide45").contains(k))edit.putBoolean(k,(Boolean)v);else if(v instanceof Integer&&k.equals("provider"))edit.putInt(k,Math.max(0,Math.min(5,(Integer)v)));else if(v instanceof Integer&&k.equals("interval47")&&Arrays.asList(15,30,60).contains(v))edit.putInt(k,(Integer)v);else if(v instanceof String&&(Arrays.asList("currency","portfolio42").contains(k))&&Arrays.asList(QuoteEngine.UNITS).contains(v))edit.putString(k,(String)v);}edit.apply();}
+        // A delayed sweep only removes old, unreferenced private files, never legacy external documents.
+        AttachmentProvider.sweep(c,QuoteEngine.now());
+    }
+    @android.annotation.SuppressLint("ApplySharedPref")
+    static void applySettings(SharedPreferences p,JSONObject settings)throws IOException{
+        SharedPreferences.Editor edit=p.edit();
+        for(String k:SETTINGS){Object v=settings.opt(k);
+            if(v instanceof Boolean&&Arrays.asList("auto44","bg47","privacy38","hide45").contains(k))edit.putBoolean(k,(Boolean)v);
+            else if(v instanceof Integer&&k.equals("provider"))edit.putInt(k,Math.max(0,Math.min(5,(Integer)v)));
+            else if(v instanceof Integer&&k.equals("interval47")&&Arrays.asList(15,30,60).contains(v))edit.putInt(k,(Integer)v);
+            else if(v instanceof String&&(Arrays.asList("currency","portfolio42").contains(k))&&Arrays.asList(QuoteEngine.UNITS).contains(v))edit.putString(k,(String)v);
+        }
+        if(!edit.commit())throw new IOException("Restore settings pending");
     }
 }

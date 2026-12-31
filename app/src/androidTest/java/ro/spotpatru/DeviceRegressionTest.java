@@ -105,6 +105,10 @@ public class DeviceRegressionTest {
         try{PortableBackup.restore(context,prefs,bad);fail("Invalid backup");}catch(JSONException expected){}
         assertEquals(0,ledger.visible("hold33").getJSONObject(0).getInt("m"));
     }
+    private void waitReady(android.app.Instrumentation i,Spot screen)throws Exception{
+        for(int n=0;n<150;n++){java.util.concurrent.atomic.AtomicBoolean ready=new java.util.concurrent.atomic.AtomicBoolean();i.runOnMainSync(()->ready.set(screen.nav33!=null));if(ready.get())return;android.os.SystemClock.sleep(100);}
+        fail("UI initialization timed out");
+    }
     @Test public void appScreenAndScheduler() throws Exception {
         // Cached fixtures avoid any need for a live API or user credentials.
         long now=QuoteEngine.now();
@@ -115,7 +119,7 @@ public class DeviceRegressionTest {
         androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().runOnMainSync(()->{});
         android.app.Instrumentation i=InstrumentationRegistry.getInstrumentation();
         Intent launch=new Intent(context,Spot.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        Spot screen=(Spot)i.startActivitySync(launch);i.waitForIdleSync();
+        Spot screen=(Spot)i.startActivitySync(launch);waitReady(i,screen);i.waitForIdleSync();
         try{
             assertNotNull(screen.findViewById(android.R.id.content));
             if(android.os.Build.VERSION.SDK_INT>=35){
@@ -189,7 +193,7 @@ public class DeviceRegressionTest {
         org.junit.Assume.assumeFalse("Fresh emulator without configured system credential",km.isDeviceSecure());
         android.app.Instrumentation i=InstrumentationRegistry.getInstrumentation();
         Spot screen=(Spot)i.startActivitySync(new Intent(context,Spot.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-        i.waitForIdleSync();
+        waitReady(i,screen);i.waitForIdleSync();
         java.util.concurrent.atomic.AtomicBoolean ok=new java.util.concurrent.atomic.AtomicBoolean(),denied=new java.util.concurrent.atomic.AtomicBoolean();
         try{
             i.runOnMainSync(()->screen.authenticate40(()->ok.set(true),()->denied.set(true)));
@@ -236,5 +240,40 @@ public class DeviceRegressionTest {
     @Test public void verifiedBackupRejectsCorruptReadBack()throws Exception{
         byte[] expected={4,5,6};PortableBackup.verifyBytes(expected,expected.clone());
         try{PortableBackup.verifyBytes(expected,new byte[]{4,5,7});fail("Corrupt export accepted");}catch(java.io.IOException ok){}
+    }
+    @Test public void interruptedRestoreSettingsReplayed()throws Exception{
+        prefs.edit().putString("currency","RON").commit();
+        ledger.restore(new JSONObject().put("hold33",new JSONArray().put(holding(0))),new JSONObject().put("currency","EUR").put("interval47",30));
+        assertEquals("RON",prefs.getString("currency",""));
+        ledger.close();
+        ledger.migrate();assertEquals("EUR",prefs.getString("currency",""));assertEquals(30,prefs.getInt("interval47",0));assertEquals(1,ledger.visible("hold33").length());
+        assertNull(ledger.raw(ledger.getReadableDatabase(),Ledger.RESTORE_SETTINGS));
+        prefs.edit().putString("currency","USD").commit();ledger.migrate();assertEquals("USD",prefs.getString("currency",""));
+    }
+    @Test public void orphanSweepKeepsReferencesAndFreshFiles()throws Exception{
+        String kept=AttachmentProvider.store(context,new byte[]{1},"image/png");
+        String orphan=AttachmentProvider.store(context,new byte[]{2},"image/png");
+        String staged=AttachmentProvider.store(context,new byte[]{3},"image/png");
+        java.io.File dir=new java.io.File(context.getFilesDir(),AttachmentProvider.DIR);
+        java.io.File old=new java.io.File(dir,Uri.parse(orphan).getLastPathSegment());
+        java.io.File referenced=new java.io.File(dir,Uri.parse(kept).getLastPathSegment());
+        long now=QuoteEngine.now();
+        assertTrue(old.setLastModified(now-AttachmentProvider.ORPHAN_GRACE-60000));
+        assertTrue(referenced.setLastModified(now-AttachmentProvider.ORPHAN_GRACE-60000));
+        ledger.write("hold33",new JSONArray().put(holding(0).put("photo45",kept)));
+        AttachmentProvider.sweep(context,now);assertFalse(old.exists());assertTrue(referenced.exists());
+        assertTrue(new java.io.File(dir,Uri.parse(staged).getLastPathSegment()).exists());
+    }
+    @Test public void largePortfolioViewModelUsesAllHoldings()throws Exception{
+        JSONArray data=new JSONArray();for(int n=0;n<5000;n++)data.put(holding(n%4));
+        ledger.restore(new JSONObject().put("hold33",data));
+        setQuotes(3100,QuoteEngine.now());long before=android.os.SystemClock.elapsedRealtime();
+        PortfolioViewData model=PortfolioViewData.load(ledger,prefs,"RON");long elapsed=android.os.SystemClock.elapsedRealtime()-before;
+        assertEquals(5000,model.holdings.length());assertEquals(6250000,model.metrics.cost,0.01);assertTrue(model.metrics.known);
+        android.util.Log.i("MetalPrices","5000-record detached portfolio preparation ms="+elapsed);
+    }
+    @Test public void pausedCacheDoesNotRepopulate()throws Exception{
+        ledger.setCacheEnabled(true);ledger.read("hold33");ledger.clearCache();ledger.read("hold33");
+        assertEquals(0,ledger.cachedCollectionsForTest());
     }
 }

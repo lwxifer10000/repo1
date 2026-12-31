@@ -22,10 +22,21 @@ public class AttachmentProvider extends ContentProvider {
         return "content://"+c.getPackageName()+".attachments119/"+id;
     }
     static void discardStaged(Context c,String uri){
-        String id=Uri.parse(uri).getLastPathSegment();
-        if(id==null||!id.matches("[0-9a-f-]{36}"))return;
+        Uri parsed=Uri.parse(uri);String id=parsed.getLastPathSegment();
+        if(!"content".equals(parsed.getScheme())||!(c.getPackageName()+".attachments119").equals(parsed.getAuthority())||parsed.getPathSegments().size()!=1||id==null||!id.matches("[0-9a-f-]{36}"))return;
         new File(new File(c.getFilesDir(),DIR),id).delete();
         c.getSharedPreferences(META,0).edit().remove(id).remove(id+":size").apply();
+    }
+    static final long ORPHAN_GRACE=7*24*QuoteEngine.HOUR;
+    static void sweep(Context c,long now){
+        Ledger ledger=Ledger.get(c);synchronized(ledger){try{
+            java.util.Set<String> references=ledger.attachmentUris();
+            File[] files=new File(c.getFilesDir(),DIR).listFiles();if(files==null)return;
+            for(File f:files){String id=f.getName();if(!id.matches("[0-9a-f-]{36}")||!f.isFile()||f.lastModified()<=0||now-f.lastModified()<ORPHAN_GRACE)continue;
+                String uri="content://"+c.getPackageName()+".attachments119/"+id;
+                if(!references.contains(uri))discardStaged(c,uri);
+            }
+        }catch(Exception e){android.util.Log.w("MetalPrices","Attachment cleanup deferred");}}
     }
     File file(Uri uri)throws FileNotFoundException{String id=uri.getLastPathSegment();if(id==null||!id.matches("[0-9a-f-]{36}"))throw new FileNotFoundException();File f=new File(new File(getContext().getFilesDir(),DIR),id);if(!f.isFile())throw new FileNotFoundException();return f;}
     @Override public ParcelFileDescriptor openFile(Uri uri,String mode)throws FileNotFoundException{

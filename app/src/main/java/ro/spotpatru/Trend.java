@@ -11,11 +11,7 @@ final class Trend {
  static String fetch(int source,String base,String code,String key)throws Exception{
  LocalDate today=LocalDate.now(ZoneOffset.UTC),start=today.minusDays(365);
  String symbol=code.equals("XAU")?"GC=F":code.equals("XAG")?"SI=F":code.equals("XPD")?"PA=F":"PL=F";
- JSONObject r=null;
- for(String host:new String[]{"query1.finance.yahoo.com","query2.finance.yahoo.com"})try{
- r=historyRequest("https://"+host+"/v8/finance/chart/"+java.net.URLEncoder.encode(symbol,"UTF-8")+"?range=1y&interval=1d").getJSONObject("chart").getJSONArray("result").getJSONObject(0);break;
- }catch(Exception ignored){}
- if(r==null)throw new java.io.IOException("Yahoo indisponibil");
+ JSONObject r=dailyRaw(symbol,today);
  JSONArray ts=r.getJSONArray("timestamp"),cl=r.getJSONObject("indicators").getJSONArray("quote").getJSONObject(0).getJSONArray("close");
  TreeMap<LocalDate,Double> values=new TreeMap<>();
  for(int i=0;i<ts.length();i++){double v=cl.optDouble(i,Double.NaN);if(v>0&&Double.isFinite(v))values.put(Instant.ofEpochSecond(ts.getLong(i)).atZone(ZoneOffset.UTC).toLocalDate(),v);}
@@ -29,15 +25,30 @@ final class Trend {
  }
  return remember(base,code,values,"Yahoo futures");
  }
+ private static final Map<String,JSONObject> DAILY_RAW=new java.util.concurrent.ConcurrentHashMap<>();
+ private static final Map<String,Object> DAILY_LOCKS=new java.util.concurrent.ConcurrentHashMap<>();
+ private static final Map<String,LocalDate> DAILY_DATE=new java.util.concurrent.ConcurrentHashMap<>();
+ static final java.util.concurrent.ExecutorService dailyWorker=java.util.concurrent.Executors.newFixedThreadPool(2,r->{Thread t=new Thread(r,"metal-daily-history");t.setDaemon(true);return t;});
+ static JSONObject dailyRaw(String symbol,LocalDate date)throws Exception{
+     synchronized(DAILY_LOCKS.computeIfAbsent(symbol,k->new Object())){JSONObject saved=DAILY_RAW.get(symbol);if(saved!=null&&date.equals(DAILY_DATE.get(symbol)))return saved;
+         for(String host:new String[]{"query1.finance.yahoo.com","query2.finance.yahoo.com"})try{
+             JSONObject r=historyRequest("https://"+host+"/v8/finance/chart/"+java.net.URLEncoder.encode(symbol,"UTF-8")+"?range=1y&interval=1d").getJSONObject("chart").getJSONArray("result").getJSONObject(0);
+             if(r.optJSONArray("timestamp")==null||r.getJSONArray("timestamp").length()<2)continue;
+             DAILY_RAW.put(symbol,r);DAILY_DATE.put(symbol,date);return r;
+         }catch(Exception ignored){}
+         throw new java.io.IOException("Yahoo unavailable");
+     }
+ }
  // One immutable daily historical FX response shared across all four metals and both currencies.
  private static final Object fxLock=new Object();private static LocalDate fxFrom,fxTo;
  private static Map<String,NavigableMap<LocalDate,Double>> fxHistory=Collections.emptyMap();
  static NavigableMap<LocalDate,Double> historicalFx(LocalDate from,LocalDate to,String unit)throws Exception{
- synchronized(fxLock){if(!from.equals(fxFrom)||!to.equals(fxTo)||!fxHistory.containsKey(unit)){
+ synchronized(fxLock){if(fxFrom==null||from.isBefore(fxFrom)||!to.equals(fxTo)||!fxHistory.containsKey(unit)){
+ if(fxFrom!=null&&fxFrom.isBefore(from))from=fxFrom;
  JSONObject root=Quotes.get("https://api.frankfurter.dev/v1/"+from+".."+to+"?base=USD&symbols=RON,EUR").getJSONObject("rates");Map<String,NavigableMap<LocalDate,Double>> next=new HashMap<>();
  for(String currency:new String[]{"RON","EUR"}){TreeMap<LocalDate,Double> rates=new TreeMap<>();Iterator<String> it=root.keys();while(it.hasNext()){String date=it.next();double rate=root.getJSONObject(date).optDouble(currency);if(QuoteEngine.positive(rate))rates.put(LocalDate.parse(date),rate);}if(rates.isEmpty())throw new java.io.IOException("Insufficient FX");next.put(currency,Collections.unmodifiableNavigableMap(rates));}
  fxHistory=next;fxFrom=from;fxTo=to;
- }NavigableMap<LocalDate,Double> result=fxHistory.get(unit);if(result==null)throw new java.io.IOException("Unsupported FX");return result;}
+ }NavigableMap<LocalDate,Double> result=fxHistory.get(unit);if(result==null)throw new java.io.IOException("Unsupported FX");return result.subMap(from,true,to,true);}
  }
  static JSONObject historyRequest(String url)throws Exception{
  javax.net.ssl.HttpsURLConnection c=(javax.net.ssl.HttpsURLConnection)new java.net.URL(url).openConnection();

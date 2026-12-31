@@ -11,7 +11,7 @@ public class Refresh47 extends JobService {
     @Override public boolean onStartJob(JobParameters params){
         final int run=++generation;
         task=worker.submit(()->{boolean retry=false;
-            try{SharedPreferences p=getSharedPreferences("quotes",0);if(!p.getBoolean("bg47",false))return;
+            try{SharedPreferences p=getSharedPreferences("quotes",0);Ledger.get(this).recoverSettings(p);if(!p.getBoolean("bg47",false))return;
                 QuoteEngine.migrate(p);
                 String[] keys=new String[6];for(int i=0;i<keys.length;i++)keys[i]=KeyVault.read(p,i);
                 RefreshCoordinator.refresh(p,Math.max(0,Math.min(5,p.getInt("provider",0))),keys,p.getBoolean("auto44",true),p.getInt("interval47",60),false,true);
