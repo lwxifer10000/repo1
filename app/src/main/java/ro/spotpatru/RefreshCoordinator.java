@@ -58,7 +58,8 @@ final class RefreshCoordinator {
             if(!valid.getAsBoolean())return new Result(State.CACHED,1000);
             long now=clock.millis();boolean same=requested.equals(config);
             if(same&&completed>=0){long age=Math.max(0,now-completed),wait=delay(failures,minutes)-age;
-                if((completed>=arrived&&!(online&&force&&last==State.UNAVAILABLE))||(age<MANUAL_COOLDOWN&&last!=State.UNAVAILABLE)||(!force&&wait>0))return new Result(last,Math.max(1000,wait),lastReason);
+                boolean reconnect=online&&force&&lastReason==Reason.OFFLINE;
+                if((!reconnect&&(completed>=arrived||age<MANUAL_COOLDOWN))||(!force&&wait>0))return new Result(last,Math.max(1000,wait),lastReason);
             }
             if(!force&&(!same&&completed<0||same&&failures==0)&&!QuoteEngine.needs(p,minutes)&&!QuoteEngine.fxDue(p,QuoteEngine.now()))return new Result(State.CACHED,Math.max(1000,QuoteEngine.dueIn(p,minutes,QuoteEngine.now())));
             if(!same){config=requested;failures=0;}

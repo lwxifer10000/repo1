@@ -395,4 +395,11 @@ public class DeviceRegressionTest {
             try{fd.checkError();fail("Corrupt attachment reported as success");}catch(java.io.IOException expected){}
         }
     }
+
+    @Test public void largeCsvActuallyPersistsAndReadsThroughEncryptedLedger()throws Exception{
+        StringBuilder csv=new StringBuilder(CsvPortfolio.HEADER).append('\n');for(int i=0;i<12001;i++)csv.append("XAU,1.1,999,1250.25\n");
+        JSONArray imported=CsvPortfolio.parse(new java.io.ByteArrayInputStream(csv.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)),QuoteEngine.METALS);
+        LedgerActions.appendHoldings(ledger,imported);ledger.clearCache();JSONArray rows=ledger.visible("hold33");assertEquals(12001,rows.length());assertEquals(1250.25,rows.getJSONObject(12000).getDouble("cost"),0);
+        assertNotEquals(rows.getJSONObject(0).getString("id119"),rows.getJSONObject(12000).getString("id119"));
+    }
 }

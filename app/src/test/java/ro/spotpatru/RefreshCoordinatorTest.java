@@ -47,4 +47,15 @@ public class RefreshCoordinatorTest {
         SharedPreferences p=prefs();QuoteEngine.merge(p,response(4));long t=QuoteEngine.now();assertFalse(QuoteEngine.fxDue(p,t));assertTrue(QuoteEngine.fxDue(p,t+7*QuoteEngine.HOUR));assertTrue(QuoteEngine.dueIn(p,15,t+10*60_000)<=300000);assertEquals(0,QuoteEngine.dueIn(p,15,t+16*60_000));
     }
     @Test public void readBackDigestDetectsTruncation()throws Exception{byte[] bytes={1,2,3};PortableBackup.verifyBytes(bytes,bytes.clone());try{PortableBackup.verifyBytes(bytes,new byte[]{1,2});fail();}catch(java.io.IOException expected){}}
+
+    @Test public void manualCooldownDistinguishesProviderFailureAndReconnect()throws Exception{
+        AtomicLong clock=new AtomicLong(1000);RefreshCoordinator c=new RefreshCoordinator(clock::get);SharedPreferences p=prefs();AtomicInteger calls=new AtomicInteger();
+        try{RefreshCoordinator.Loader unavailable=b->{calls.incrementAndGet();throw new java.io.IOException("Unavailable");};
+            assertEquals(RefreshCoordinator.Reason.PROVIDERS,c.run(p,"a",15,true,true,unavailable).reason);
+            clock.addAndGet(1000);assertEquals(RefreshCoordinator.Reason.PROVIDERS,c.run(p,"a",15,true,true,unavailable).reason);assertEquals(1,calls.get());
+            clock.addAndGet(RefreshCoordinator.MANUAL_COOLDOWN);assertEquals(RefreshCoordinator.Reason.FX_ONLY,c.run(p,"a",15,true,true,b->response(0)).reason);
+            clock.addAndGet(RefreshCoordinator.MANUAL_COOLDOWN);assertEquals(RefreshCoordinator.Reason.OFFLINE,c.run(p,"a",15,true,false,unavailable).reason);
+            assertEquals(RefreshCoordinator.State.COMPLETE,c.run(p,"a",15,true,true,b->response(4)).state);
+        }finally{c.closeForTest();}
+    }
 }

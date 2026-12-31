@@ -117,7 +117,7 @@ final class PortableBackup {
             }
             Ledger ledger=Ledger.get(c);synchronized(ledger){
                 ledger.recoverSettings(p);
-                if(!preserveMissing)for(String name:missingCollections(root))if(ledger.visible(name).length()>0)throw new IOException("Partial restore requires explicit consent");
+                if(!preserveMissing)for(String name:missingCollections(root))if(ledger.read(name).length()>0)throw new IOException("Partial restore requires explicit consent");
                 ledger.restore(root,root.optJSONObject("settings"));committed=true;
                 ledger.recoverSettings(p);
             }
