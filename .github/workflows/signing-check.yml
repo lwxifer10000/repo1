@@ -6,6 +6,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 jobs:
   certificate-check:
     runs-on: ubuntu-latest
@@ -36,6 +37,30 @@ jobs:
           old="$(sed -nE 's/^.*[Cc]ertificate SHA-256 digest: ([0-9a-fA-F]{64})[[:space:]]*$/\1/p' "$work/old-cert.txt" | tr '[:upper:]' '[:lower:]' | sort -u)"
           test "${#old}" -eq 64
           echo "Published v11.8 certificate SHA-256: $old"
+          test "$old" = b64704b01e931c1e22b49040ab294cf03fba1b7a36fd756c8663f5aa7e2e3ad7
+          # Inspect only authorized archives of this project's original public build.
+          gh release download v11.8-beta --repo "$GITHUB_REPOSITORY" --pattern Metal-Prices-11.8-source.zip --dir "$work"
+          python3 - "$work/Metal-Prices-11.8-source.zip" <<'PY_ARCHIVE'
+          import sys, zipfile, re
+          with zipfile.ZipFile(sys.argv[1]) as z:
+              candidates = [n for n in z.namelist() if re.search(r"(?i)(keystore|signing|\.(?:jks|p12|pfx|pem|key)$)", n)]
+              print("Original source archive:",len(z.namelist()),"entries,",len(candidates),"possible signing-key paths")
+          PY_ARCHIVE
+          mkdir -p "$work/build-artifact"
+          gh run download 49116860594 --repo "$GITHUB_REPOSITORY" --name Metal-Prices-11.8 --dir "$work/build-artifact"
+          python3 - "$work/build-artifact" <<'PY_ARTIFACT'
+          from pathlib import Path
+          import sys
+          files = [p for p in Path(sys.argv[1]).rglob("*") if p.is_file()]
+          print("Original build artifact:",len(files),"files,",sum(p.suffix.lower()==".apk" for p in files),"APK files")
+          PY_ARTIFACT
+          if gh release download v11.7-beta --repo "$GITHUB_REPOSITORY" --pattern Metal-Prices-11.7.apk --dir "$work"; then
+            previous="$("$signer" verify --print-certs "$work/Metal-Prices-11.7.apk" | sed -nE 's/^.*[Cc]ertificate SHA-256 digest: ([0-9a-fA-F]{64})[[:space:]]*$/\1/p' | tr '[:upper:]' '[:lower:]' | sort -u)"
+            if [ "${#previous}" = 64 ]; then
+              echo "Published v11.7 certificate SHA-256: $previous"
+              if [ "$previous" != "$old" ]; then echo "Previous release has a different certificate; debug signing was not persistent."; fi
+            fi
+          fi
           check_key() {
             local key="$1" alias="$2" pass_env="$3" label="$4" digest
             if ! keytool -exportcert -keystore "$key" -alias "$alias" -storepass:env "$pass_env" > "$work/cert.der" 2>/dev/null; then
@@ -68,3 +93,4 @@ jobs:
             echo "::error::Original signing certificate not matched; do not publish an incompatible APK."
             exit 1
           fi
+

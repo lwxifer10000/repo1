@@ -2,7 +2,6 @@ name: Metal Prices verified Beta publication
 on:
   push:
     branches: [metal-prices-11.9-beta]
-    paths: ['.github/workflows/publish-beta.yml']
   workflow_dispatch:
 permissions:
   contents: write
@@ -51,13 +50,14 @@ jobs:
             "$signer" verify --print-certs "$1" | sed -nE 's/^.*[Cc]ertificate SHA-256 digest: ([0-9a-fA-F]{64})[[:space:]]*$/\1/p' | tr '[:upper:]' '[:lower:]' | sort -u
           }
           old="$(fingerprint "$work/Metal-Prices-11.8.apk")"
-          test "${#old}" -eq 64
+          expected="b64704b01e931c1e22b49040ab294cf03fba1b7a36fd756c8663f5aa7e2e3ad7"
+          if [ "$old" != "$expected" ]; then echo "::error::Released 11.8 certificate differs from the verified original; publication blocked."; exit 1; fi
           candidate="$(keytool -exportcert -keystore "$METAL_KEYSTORE" -alias "$METAL_KEY_ALIAS" -storepass:env METAL_STORE_PASSWORD | sha256sum | cut -d' ' -f1)"
           if [ "$candidate" != "$old" ]; then echo "::error::Previous APK certificate differs; publication blocked."; exit 1; fi
-          for workflow in android.yml device.yml; do
+          for workflow in "Metal Prices validation" "Metal Prices device regression"; do
             run=""
             for attempt in $(seq 1 12); do
-              run="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "$workflow" --commit "$GITHUB_SHA" --json databaseId --jq '.[0].databaseId // empty')"
+              run="$(gh run list --repo "$GITHUB_REPOSITORY" --commit "$GITHUB_SHA" --event push --json databaseId,workflowName | jq -r --arg name "$workflow" '[.[] | select(.workflowName == $name)][0].databaseId // empty')"
               [ -z "$run" ] || break
               sleep 5
             done
@@ -80,5 +80,7 @@ jobs:
             echo "::error::v11.9-beta already exists; refusing to replace it."
             exit 1
           fi
+          current="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/metal-prices-11.9-beta" --jq '.object.sha')"
+          if [ "$current" != "$GITHUB_SHA" ]; then echo "::error::A newer Beta commit exists; publication blocked."; exit 1; fi
           gh release create v11.9-beta "$apk" "$work/Metal-Prices-11.9-SHA256SUMS.txt" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false --title "Metal Prices 11.9 Beta" --notes "11.9 Beta: encrypted ledger and backups, unified spot quotes and alerts, historical FX, migration validation and removal of gemstone/AI integrations. Signed with the same certificate as 11.8. No Stable release."
           gh release view v11.9-beta --repo "$GITHUB_REPOSITORY" --json isPrerelease,tagName,url --jq 'select(.isPrerelease == true and .tagName == "v11.9-beta") | .url'
