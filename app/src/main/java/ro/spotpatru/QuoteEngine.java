@@ -35,18 +35,32 @@ final class QuoteEngine {
         // Daily benchmark is not a live alert source. Unknown dates are never fresh.
         return source>=0&&source<5&&market>0&&market<=at+300000&&at-market<=2*HOUR&&fetch>0&&fetch<=at+300000&&at-fetch<=2*HOUR;
     }
-    static boolean needs(SharedPreferences p,int interval){JSONObject all=obj(read(p),"metals");long n=now();for(String code:METALS){long t=obj(all,code).optLong("fetched",0);if(t<=0||t>n+300000||n-t>=Math.max(15,interval)*60000L)return true;}return false;}
-    static double usdFx(SharedPreferences p,String unit){if("USD".equals(unit))return 1;return obj(read(p),"fx").optDouble(unit,Double.NaN);}
-    static double ronFx(SharedPreferences p,String unit){if("RON".equals(unit))return 1;double r=usdFx(p,"RON"),u=usdFx(p,unit);return positive(r)&&positive(u)?u/r:Double.NaN;}
-    static boolean conversionFresh(JSONObject snapshot,String unit,long at){if("USD".equals(unit))return true;long fx=obj(snapshot,"fx").optLong("market",0);return fx>0&&fx<=at+HOUR&&at-fx<=5*24*HOUR;}
-    static double price(SharedPreferences p,String code,String unit,boolean mustFresh){
-        JSONObject snap=read(p),q=obj(obj(snap,"metals"),code);double usd=q.optDouble("usd"),fx="USD".equals(unit)?1:obj(snap,"fx").optDouble(unit,Double.NaN);
-        if(mustFresh&&(!fresh(q,now())||!conversionFresh(snap,unit,now())))return Double.NaN;
-        if(positive(usd)&&positive(fx)&&positive(usd*fx))return usd*fx/OZ; if(!mustFresh){double old=objJson(p.getString("last44:"+unit,"{}")).optDouble(unit+code);if(positive(old))return old/OZ;}return Double.NaN;
+    static boolean needs(SharedPreferences p,int interval){return dueIn(p,interval,now())==0;}
+    static long dueIn(SharedPreferences p,int interval,long at){Snapshot snap=snapshot(p);long period=RefreshCoordinator.interval(interval),next=period;for(long t:snap.fetches){if(t<=0||t>at+300000)return 0;next=Math.min(next,period-Math.max(0,at-t));}return Math.max(0,next);}
+    /** Immutable parsed view, reused while the single serialized preference is unchanged. */
+    static final class Snapshot {
+        private final double[] prices=new double[4];
+        private final boolean[] fresh=new boolean[4];
+        private final long[] markets=new long[4],fetches=new long[4];
+        private final int[] sources=new int[4];
+        final double ron,eur; final long fxMarket,fxFetched;
+        Snapshot(JSONObject input){JSONObject metals=obj(input,"metals"),fx=obj(input,"fx");for(int i=0;i<METALS.length;i++){JSONObject q=obj(metals,METALS[i]);prices[i]=q.optDouble("usd");markets[i]=marketTime(q);fetches[i]=q.optLong("fetched");sources[i]=q.optInt("source",-1);fresh[i]=sources[i]>=0&&sources[i]<5;}ron=fx.optDouble("RON");eur=fx.optDouble("EUR");fxMarket=fx.optLong("market");fxFetched=fx.optLong("fetched");}
+        double fx(String unit){return "USD".equals(unit)?1:"RON".equals(unit)?ron:"EUR".equals(unit)?eur:Double.NaN;}
+        boolean fxFresh(String unit,long at){return "USD".equals(unit)||fxMarket>0&&fxMarket<=at+HOUR&&at-fxMarket<=5*24*HOUR;}
+        double price(String code,String unit,boolean mustFresh,long at){int i=Arrays.asList(METALS).indexOf(code);if(i<0)return Double.NaN;double rate=fx(unit);if(mustFresh&&(!fresh[i]||markets[i]<=0||markets[i]>at+300000||at-markets[i]>2*HOUR||fetches[i]<=0||fetches[i]>at+300000||at-fetches[i]>2*HOUR||!fxFresh(unit,at)))return Double.NaN;return positive(prices[i])&&positive(rate)&&positive(prices[i]*rate)?prices[i]*rate/OZ:Double.NaN;}
     }
+    private static String snapshotRaw; private static Snapshot snapshotCached;
+    static synchronized Snapshot snapshot(SharedPreferences p){String raw=p.getString(CACHE,"{}");if(snapshotCached==null||!raw.equals(snapshotRaw)){snapshotCached=new Snapshot(objJson(raw));snapshotRaw=raw;}return snapshotCached;}
+    static double usdFx(SharedPreferences p,String unit){return snapshot(p).fx(unit);}
+    static double ronFx(SharedPreferences p,String unit){return ronFx(snapshot(p),unit);}
+    static double ronFx(Snapshot snap,String unit){if("RON".equals(unit))return 1;double r=snap.ron,u=snap.fx(unit);return positive(r)&&positive(u)?u/r:Double.NaN;}
+    static boolean conversionFresh(JSONObject snapshot,String unit,long at){return new Snapshot(snapshot).fxFresh(unit,at);}
+    static boolean fxDue(SharedPreferences p,long at){Snapshot s=snapshot(p);return !positive(s.ron)||!positive(s.eur)||!s.fxFresh("RON",at)||s.fxFetched<=0||s.fxFetched>at+300000||at-s.fxFetched>=6*HOUR;}
+    static double price(SharedPreferences p,String code,String unit,boolean mustFresh){return price(p,snapshot(p),code,unit,mustFresh,now());}
+    static double price(SharedPreferences p,Snapshot snap,String code,String unit,boolean mustFresh,long at){double v=snap.price(code,unit,mustFresh,at);if(positive(v))return v;if(!mustFresh){double old=objJson(p.getString("last44:"+unit,"{}")).optDouble(unit+code);if(positive(old))return old/OZ;}return Double.NaN;}
     static String rates(SharedPreferences p,String unit){
-        JSONObject out=new JSONObject(),r=new JSONObject();
-        try{for(String code:METALS){double v=price(p,code,unit,false);if(positive(v))r.put(unit+code,v*OZ);}out.put("rates",r).put("base",unit);}catch(JSONException e){throw new IllegalStateException(e);}
+        JSONObject out=new JSONObject(),r=new JSONObject();Snapshot snap=snapshot(p);long at=now();
+        try{for(String code:METALS){double v=price(p,snap,code,unit,false,at);if(positive(v))r.put(unit+code,v*OZ);}out.put("rates",r).put("base",unit);}catch(JSONException e){throw new IllegalStateException(e);}
         return out.toString();
     }
     static synchronized void migrate(SharedPreferences p)throws JSONException{
@@ -60,31 +74,33 @@ final class QuoteEngine {
         snap.put("metals",metals).put("fx",fx);if(!p.edit().putString(CACHE,snap.toString()).commit())throw new IllegalStateException("Cache migration failed");
     }
     static JSONObject objJson(String raw){try{return new JSONObject(raw);}catch(Exception e){return new JSONObject();}}
-    static JSONObject fx()throws Exception{
-        JSONObject root=Quotes.get("https://api.frankfurter.dev/v1/latest?base=USD&symbols=RON,EUR"),r=root.getJSONObject("rates");
+    static JSONObject fx()throws Exception{return fx(new Quotes.Budget(24000));}
+    static JSONObject fx(Quotes.Budget budget)throws Exception{
+        JSONObject root=Quotes.request("https://api.frankfurter.dev/v1/latest?base=USD&symbols=RON,EUR",null,"",budget),r=root.getJSONObject("rates");
         double ron=r.getDouble("RON"),eur=r.getDouble("EUR");long ts=parseTime(root.optString("date"));if(!positive(ron)||!positive(eur)||ts==0||ts>now()+HOUR)throw new java.io.IOException("Invalid FX");
         return new JSONObject().put("RON",ron).put("EUR",eur).put("market",ts).put("fetched",now());
     }
-    static JSONObject refresh(int preferred,String[] tokens,boolean fallback,SharedPreferences prefs)throws Exception{
-        JSONObject results=new JSONObject();Exception last=null;long started=now();
-        for(int i=0;i<6;i++){
+    static JSONObject refresh(int preferred,String[] tokens,boolean fallback,SharedPreferences prefs,Quotes.Budget budget)throws Exception{
+        JSONObject results=new JSONObject();Exception last=null;
+        JSONObject currency=null;if(fxDue(prefs,now()))try{currency=fx(budget);}catch(Exception e){last=e;}
+        for(int i=0;i<6&&budget.available();i++){
             int source=(preferred+i)%6;if(i>0&&!fallback)break;
             if(source!=1&&source<4&&(tokens[source]==null||tokens[source].trim().isEmpty()))continue;
-            try{JSONObject incoming=Quotes.usd(source,tokens[source]==null?"":tokens[source]);
+            try{JSONObject incoming=Quotes.usd(source,tokens[source]==null?"":tokens[source],(url,header,key)->Quotes.request(url,header,key,budget));
                 for(String code:METALS){JSONObject q=incoming.optJSONObject(code);if(q!=null){JSONObject chosen=results.optJSONObject(code);if(chosen==null||(!fresh(chosen,now())&&fresh(q,now())&&preferred!=5))results.put(code,q);}}
                 if(results.length()==METALS.length){boolean complete=preferred==5||!fallback;if(!complete){complete=true;for(String code:METALS)if(!fresh(results.getJSONObject(code),now()))complete=false;}if(complete)break;}
             }catch(Exception ex){last=ex;}
-            if(Thread.currentThread().isInterrupted()||now()-started>90000)break;
+            if(!budget.available())break;
         }
-        JSONObject currency=null;try{currency=fx();}catch(Exception e){last=e;}
         if(results.length()==0&&currency==null)throw new java.io.IOException("Quote sources unavailable",last);
         return new JSONObject().put("metals",results).put("fx",currency==null?JSONObject.NULL:currency);
     }
+    static boolean newer(JSONObject next,JSONObject old){return old==null||marketTime(next)>marketTime(old)||marketTime(next)==marketTime(old)&&next.optLong("fetched")>old.optLong("fetched");}
     static synchronized void merge(SharedPreferences p,JSONObject incoming)throws JSONException{
         JSONObject snapshot=read(p),saved=obj(snapshot,"metals"),got=obj(incoming,"metals");
         for(String code:METALS){JSONObject q=got.optJSONObject(code);if(q==null||!positive(q.optDouble("usd")))continue;
-            JSONObject old=saved.optJSONObject(code);if(old==null||marketTime(q)>=marketTime(old)||(marketTime(old)==0&&q.optLong("fetched")>old.optLong("fetched")))saved.put(code,q);}
-        snapshot.put("metals",saved);JSONObject newFx=incoming.optJSONObject("fx");if(newFx!=null&&newFx.optLong("market")>=obj(snapshot,"fx").optLong("market"))snapshot.put("fx",newFx);
+            JSONObject old=saved.optJSONObject(code);if(newer(q,old))saved.put(code,q);}
+        snapshot.put("metals",saved);JSONObject newFx=incoming.optJSONObject("fx");if(newFx!=null&&newer(newFx,snapshot.optJSONObject("fx")))snapshot.put("fx",newFx);
         p.edit().putString(CACHE,snapshot.toString()).apply();
     }
     static String status(SharedPreferences p,String code,String[] sources,boolean ro){

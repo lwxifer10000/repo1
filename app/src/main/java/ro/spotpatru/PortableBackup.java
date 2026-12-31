@@ -8,8 +8,20 @@ import java.util.*;
 
 final class PortableBackup {
     static final int MAX_BYTES=24*1024*1024;
+    static final int MAX_ARCHIVE_BYTES=48*1024*1024;
     static final String[] SETTINGS={"currency","provider","auto44","interval47","bg47","portfolio42","privacy38","hide45"};
     static byte[] read(InputStream in,int max)throws Exception{try(InputStream src=in;ByteArrayOutputStream out=new ByteArrayOutputStream()){if(src==null)throw new IOException("Missing input");byte[] b=new byte[8192];int n;while((n=src.read(b))!=-1){if(out.size()+n>max)throw new IOException("Backup limit");out.write(b,0,n);}return out.toByteArray();}}
+    static void verifyBytes(byte[] expected,byte[] actual)throws Exception{
+        java.security.MessageDigest d=java.security.MessageDigest.getInstance("SHA-256");
+        if(expected.length!=actual.length||!java.security.MessageDigest.isEqual(d.digest(expected),d.digest(actual)))throw new IOException("Backup read-back mismatch");
+    }
+    static void writeVerified(Context c,Uri uri,JSONObject data,char[] password)throws Exception{
+        byte[] expected=BackupCodec.encode(data,password).getBytes(java.nio.charset.StandardCharsets.UTF_8),actual=null;
+        try{if(expected.length>MAX_ARCHIVE_BYTES)throw new IOException("Backup archive too large");
+            try(OutputStream out=c.getContentResolver().openOutputStream(uri,"wt")){if(out==null)throw new IOException("Backup output unavailable");out.write(expected);out.flush();}
+            actual=read(c.getContentResolver().openInputStream(uri),MAX_ARCHIVE_BYTES);verifyBytes(expected,actual);
+        }finally{Arrays.fill(expected,(byte)0);if(actual!=null)Arrays.fill(actual,(byte)0);}
+    }
     static JSONObject create(Context c,SharedPreferences p)throws Exception{
         JSONObject root=Ledger.get(c).backup(),settings=new JSONObject(),files=new JSONObject();int size=0;
         Map<String,?> all=p.getAll();for(String k:SETTINGS)if(all.containsKey(k))settings.put(k,all.get(k));root.put("settings",settings);

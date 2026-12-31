@@ -17,6 +17,12 @@ final class Ledger extends SQLiteOpenHelper {
     static final String ALIAS="metal-prices-ledger-119";
     static Ledger instance;
     final SharedPreferences legacy;
+    // Bounded process-only serialized cache. Every caller receives a detached JSONArray.
+    private final java.util.LinkedHashMap<String,String> cache=new java.util.LinkedHashMap<>(8,0.75f,true);
+    private void remember(String name,String value){cache.remove(name);if(value.length()<=524288)cache.put(name,value);while(cache.size()>4)cache.remove(cache.keySet().iterator().next());}
+    synchronized void clearCache(){cache.clear();}
+    @Override public synchronized void close(){cache.clear();super.close();}
+
     static synchronized Ledger get(Context c){if(instance==null)instance=new Ledger(c.getApplicationContext());return instance;}
     private Ledger(Context c){super(c,"metal-ledger.db",null,1);legacy=c.getSharedPreferences("quotes",0);}
     @Override public void onCreate(SQLiteDatabase db){db.execSQL("CREATE TABLE state (name TEXT PRIMARY KEY NOT NULL, payload TEXT NOT NULL)");}
@@ -42,9 +48,9 @@ final class Ledger extends SQLiteOpenHelper {
     void put(SQLiteDatabase db,String name,JSONArray a)throws Exception{ContentValues v=new ContentValues();v.put("name",name);v.put("payload",seal(name,normalize(a).toString()));if(db.insertWithOnConflict("state",null,v,SQLiteDatabase.CONFLICT_REPLACE)==-1)throw new SQLiteException("Ledger insert failed");}
     // commit() is intentional: migration must confirm durable storage before clearing legacy data.
     synchronized JSONArray read(String name){
-        try{SQLiteDatabase db=getWritableDatabase();String encrypted=raw(db,name);
-            if(encrypted!=null){JSONArray result=new JSONArray(open(name,encrypted));if(legacy.contains(name))clearLegacy(name);return result;}
-            JSONArray incoming=normalize(new JSONArray(legacy.getString(name,"[]")));put(db,name,incoming);if(legacy.contains(name))clearLegacy(name);return incoming;
+        try{String saved=cache.get(name);if(saved!=null&&!legacy.contains(name))return new JSONArray(saved);SQLiteDatabase db=getWritableDatabase();String encrypted=raw(db,name);
+            if(encrypted!=null){String decoded=open(name,encrypted);JSONArray result=new JSONArray(decoded);if(legacy.contains(name))clearLegacy(name);remember(name,decoded);return result;}
+            JSONArray incoming=normalize(new JSONArray(legacy.getString(name,"[]")));put(db,name,incoming);if(legacy.contains(name))clearLegacy(name);remember(name,incoming.toString());return incoming;
         }catch(Exception e){throw new IllegalStateException("Ledger unavailable; original data not overwritten",e);}
     }
     @android.annotation.SuppressLint("ApplySharedPref")
@@ -56,11 +62,11 @@ final class Ledger extends SQLiteOpenHelper {
     }
     synchronized JSONArray visible(String name){JSONArray all=read(name),v=new JSONArray();for(int i=0;i<all.length();i++){JSONObject x=all.optJSONObject(i);if(x!=null&&x.optInt("m",-1)!=4)v.put(x);}return v;}
     JSONArray preserve(String name,JSONArray next){JSONArray original=read(name);for(int i=0;i<original.length();i++){JSONObject x=original.optJSONObject(i);if(x!=null&&x.optInt("m",-1)==4)next.put(x);}return next;}
-    synchronized void write(String name,JSONArray a){try{put(getWritableDatabase(),name,preserve(name,a));}catch(Exception e){throw new IllegalStateException("Ledger write failed",e);}}
-    synchronized void pair(String first,JSONArray a,String second,JSONArray b){SQLiteDatabase db=getWritableDatabase();JSONArray aa=preserve(first,a),bb=preserve(second,b);db.beginTransaction();try{put(db,first,aa);put(db,second,bb);db.setTransactionSuccessful();}catch(Exception e){throw new IllegalStateException("Ledger write failed",e);}finally{db.endTransaction();}}
+    synchronized void write(String name,JSONArray a){try{JSONArray next=preserve(name,a);put(getWritableDatabase(),name,next);remember(name,next.toString());}catch(Exception e){throw new IllegalStateException("Ledger write failed",e);}}
+    synchronized void pair(String first,JSONArray a,String second,JSONArray b){SQLiteDatabase db=getWritableDatabase();JSONArray aa=preserve(first,a),bb=preserve(second,b);db.beginTransaction();try{put(db,first,aa);put(db,second,bb);db.setTransactionSuccessful();}catch(Exception e){throw new IllegalStateException("Ledger write failed",e);}finally{db.endTransaction();cache.remove(first);cache.remove(second);}}
     synchronized JSONObject backup()throws JSONException{JSONObject root=new JSONObject().put("schema",2);for(String collection:COLLECTIONS)root.put(collection,read(collection));return root;}
     synchronized void restore(JSONObject root)throws Exception{
-        SQLiteDatabase db=getWritableDatabase();db.beginTransaction();try{for(String collection:COLLECTIONS)if(root.has(collection))put(db,collection,root.getJSONArray(collection));db.setTransactionSuccessful();}finally{db.endTransaction();}
+        SQLiteDatabase db=getWritableDatabase();db.beginTransaction();try{for(String collection:COLLECTIONS)if(root.has(collection))put(db,collection,root.getJSONArray(collection));db.setTransactionSuccessful();}finally{db.endTransaction();cache.clear();}
     }
     synchronized void migrate(){for(String collection:COLLECTIONS)read(collection);}
     static boolean sensitive(String name){for(String c:COLLECTIONS)if(c.equals(name))return true;return false;}

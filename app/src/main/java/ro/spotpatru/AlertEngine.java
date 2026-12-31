@@ -9,11 +9,17 @@ import org.json.*;
 final class AlertEngine {
     static final String CHANNEL="prices33";
     static final String[] NAMES={"Au","Ag","Pd","Pt"};
-    static double target(JSONObject x,SharedPreferences p){
+    static double target(JSONObject x,SharedPreferences p){return target(x,QuoteEngine.snapshot(p));}
+    static double target(JSONObject x,QuoteEngine.Snapshot snap){
         double v=x.optDouble("v");String unit=x.optString("unit47","RON");
-        return x.optBoolean("native50")||"RON".equals(unit)?v:v*QuoteEngine.ronFx(p,unit);
+        return x.optBoolean("native50")||"RON".equals(unit)?v:v*QuoteEngine.ronFx(snap,unit);
     }
     static boolean hit(boolean above,double price,double target){return QuoteEngine.positive(price)&&QuoteEngine.positive(target)&&(above?price>=target:price<=target);}
+    static boolean notificationsAvailable(Context context){
+        if(Build.VERSION.SDK_INT>=33&&context.checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=android.content.pm.PackageManager.PERMISSION_GRANTED)return false;
+        NotificationManager nm=context.getSystemService(NotificationManager.class);if(nm==null||!nm.areNotificationsEnabled())return false;
+        NotificationChannel channel=nm.getNotificationChannel(CHANNEL);return channel==null||channel.getImportance()!=NotificationManager.IMPORTANCE_NONE;
+    }
     static void evaluate(Context context,SharedPreferences p){
         Ledger ledger=Ledger.get(context);
         synchronized(ledger){
@@ -21,11 +27,11 @@ final class AlertEngine {
             NotificationManager nm=context.getSystemService(NotificationManager.class);if(nm==null||!nm.areNotificationsEnabled())return;
             nm.createNotificationChannel(new NotificationChannel(CHANNEL,"Metal Prices",NotificationManager.IMPORTANCE_DEFAULT));
             NotificationChannel channel=nm.getNotificationChannel(CHANNEL);if(channel==null||channel.getImportance()==NotificationManager.IMPORTANCE_NONE)return;
-            JSONArray alerts=ledger.visible("alerts33");boolean changed=false;boolean romanian="ro".equals(context.getSharedPreferences("language39",0).getString("lang","ro"));
+            QuoteEngine.Snapshot snap=QuoteEngine.snapshot(p);long at=QuoteEngine.now();JSONArray alerts=ledger.visible("alerts33");boolean changed=false;boolean romanian="ro".equals(context.getSharedPreferences("language39",0).getString("lang","ro"));
             for(int i=0;i<alerts.length();i++){JSONObject x=alerts.optJSONObject(i);if(x==null||!x.optBoolean("on"))continue;
                 int m=x.optInt("m",-1);if(m<0||m>=QuoteEngine.METALS.length)continue;
                 String unit=x.optString("unit47","RON");if(!java.util.Arrays.asList(QuoteEngine.UNITS).contains(unit))continue;
-                double q=QuoteEngine.price(p,QuoteEngine.METALS[m],unit,true),threshold=target(x,p);
+                double q=QuoteEngine.price(p,snap,QuoteEngine.METALS[m],unit,true,at),threshold=target(x,snap);
                 if(!QuoteEngine.positive(q)||!QuoteEngine.positive(threshold))continue;
                 boolean met=hit(x.optBoolean("above"),q,threshold),fired=x.optBoolean("fired");
                 try{

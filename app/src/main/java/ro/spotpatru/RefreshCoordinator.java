@@ -1,0 +1,81 @@
+package ro.spotpatru;
+
+import android.content.SharedPreferences;
+import org.json.JSONObject;
+import java.io.IOException;
+import java.util.Arrays;
+import java.util.concurrent.*;
+import java.util.concurrent.locks.ReentrantLock;
+
+/** A single refresh lane per process, shared by the foreground and JobService. */
+final class RefreshCoordinator {
+    enum State { COMPLETE, PARTIAL, UNAVAILABLE, CACHED }
+    static final class Result {
+        final State state;
+        final long delay;
+        Result(State state,long delay){this.state=state;this.delay=delay;}
+    }
+    interface Clock { long millis(); }
+    interface Loader { JSONObject load(Quotes.Budget budget) throws Exception; }
+    // All callers wait behind one fair lock and recheck due-ness AFTER acquiring it.
+    private final ReentrantLock lane=new ReentrantLock(true);
+    private final ThreadPoolExecutor network=new ThreadPoolExecutor(1,1,30,TimeUnit.SECONDS,
+            new ArrayBlockingQueue<>(1),r->{Thread t=new Thread(r,"metal-quotes");t.setDaemon(true);return t;});
+    private final Clock clock;
+    private String config="";
+    private long completed=-1, fxAttempt=-1;
+    private int failures;
+    private State last=State.CACHED;
+    static final long MANUAL_COOLDOWN=10_000, MAX_REQUEST=90_000;
+    private static final RefreshCoordinator INSTANCE=new RefreshCoordinator(()->System.nanoTime()/1_000_000L);
+    RefreshCoordinator(Clock clock){this.clock=clock;network.allowCoreThreadTimeOut(true);}
+    static long interval(int minutes){return Math.max(15,Math.min(60,minutes))*60_000L;}
+    static long delay(int failures,int minutes){return failures==0?interval(minutes):Math.min(interval(minutes),120_000L << Math.min(5,Math.max(0,failures-1)));}
+    // Hash only in memory to distinguish settings/credential changes. No credentials in preferences or logs.
+    static String configuration(int provider,String[] keys,boolean fallback){
+        try{java.security.MessageDigest d=java.security.MessageDigest.getInstance("SHA-256");d.update((byte)provider);d.update((byte)(fallback?1:0));for(String key:keys){byte[] data=(key==null?"":key).getBytes(java.nio.charset.StandardCharsets.UTF_8);d.update(java.nio.ByteBuffer.allocate(4).putInt(data.length).array());d.update(data);Arrays.fill(data,(byte)0);}return java.util.Base64.getEncoder().encodeToString(d.digest());}catch(java.security.NoSuchAlgorithmException e){throw new IllegalStateException(e);}
+    }
+    static Result refresh(SharedPreferences p,int provider,String[] keys,boolean fallback,int minutes,boolean force,boolean online)throws Exception{
+        return INSTANCE.run(p,configuration(provider,keys,fallback),minutes,force,online,budget->QuoteEngine.refresh(provider,keys,fallback,p,budget));
+    }
+    Result run(SharedPreferences p,String requested,int minutes,boolean force,boolean online,Loader loader)throws Exception{
+        long arrived=clock.millis();lane.lockInterruptibly();
+        try{
+            long now=clock.millis();boolean same=requested.equals(config);
+            if(same&&completed>=0){long age=Math.max(0,now-completed),wait=delay(failures,minutes)-age;
+                if(completed>=arrived||age<MANUAL_COOLDOWN||(!force&&wait>0))return new Result(last,Math.max(1000,wait));
+            }
+            if(!force&&(!same&&completed<0||same&&failures==0)&&!QuoteEngine.needs(p,minutes)&&!QuoteEngine.fxDue(p,QuoteEngine.now()))return new Result(State.CACHED,Math.max(1000,QuoteEngine.dueIn(p,minutes,QuoteEngine.now())));
+            if(!same){config=requested;failures=0;}
+            if(!online){last=State.UNAVAILABLE;failures=Math.min(6,failures+1);completed=clock.millis();return new Result(last,delay(failures,minutes));}
+            JSONObject incoming=null;
+            try{incoming=bounded(loader,MAX_REQUEST);QuoteEngine.merge(p,incoming);}
+            catch(InterruptedException e){throw e;}
+            catch(Exception e){/* preserve last valid snapshot; no provider URLs or secrets in diagnostics */}
+            int count=incoming==null?0:QuoteEngine.obj(incoming,"metals").length();
+            last=count==4?State.COMPLETE:count>0?State.PARTIAL:State.UNAVAILABLE;
+            if(incoming!=null&&incoming.optJSONObject("fx")!=null)fxAttempt=clock.millis();
+            if(QuoteEngine.fxDue(p,QuoteEngine.now())&&fxAttempt<0)fxAttempt=clock.millis();
+            failures=last==State.COMPLETE?0:Math.min(6,failures+1);completed=clock.millis();
+            return new Result(last,delay(failures,minutes));
+        }finally{lane.unlock();}
+    }
+    static boolean refreshFx(SharedPreferences p)throws Exception{return INSTANCE.fxOnly(p);}
+    boolean fxOnly(SharedPreferences p)throws Exception{
+        lane.lockInterruptibly();try{
+            if(!QuoteEngine.fxDue(p,QuoteEngine.now()))return false;
+            long now=clock.millis();if(fxAttempt>=0&&now-fxAttempt<120_000)return false;fxAttempt=now;
+            JSONObject fx=bounded(budget->QuoteEngine.fx(budget),20_000);
+            QuoteEngine.merge(p,new JSONObject().put("fx",fx));return true;
+        }finally{lane.unlock();}
+    }
+    JSONObject bounded(Loader loader,long millis)throws Exception{
+        Quotes.Budget budget=new Quotes.Budget(Math.max(1,millis-1000));Future<JSONObject> f;
+        try{f=network.submit(()->loader.load(budget));}catch(RejectedExecutionException e){throw new IOException("Previous connection still closing");}
+        try{return f.get(millis,TimeUnit.MILLISECONDS);}
+        catch(TimeoutException e){budget.cancel();f.cancel(true);network.purge();throw new IOException("Refresh deadline reached");}
+        catch(InterruptedException e){budget.cancel();f.cancel(true);network.purge();throw e;}
+        catch(ExecutionException e){throw new IOException("Refresh unavailable");}
+    }
+    void closeForTest(){network.shutdownNow();}
+}

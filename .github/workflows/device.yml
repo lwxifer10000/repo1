@@ -1,7 +1,7 @@
 name: Metal Prices device regression
 on:
   push:
-    branches: [metal-prices-11.9-beta, metal-prices-11.9-beta-sdk37]
+    branches: [metal-prices-11.9-beta, metal-prices-11.9-beta-sdk37, "metal-prices-*-stable"]
   workflow_dispatch:
 permissions:
   contents: read

@@ -24,16 +24,25 @@ final class Trend {
  values.headMap(start,false).clear();
  if(values.size()<2)throw new IllegalStateException("date insuficiente");
  if(!base.equals("USD")){
- JSONObject fx=Quotes.get("https://api.frankfurter.dev/v1/"+start.minusDays(7)+".."+end+"?base=USD&symbols="+base).getJSONObject("rates");
- TreeMap<LocalDate,Double> rates=new TreeMap<>();Iterator<String> it=fx.keys();while(it.hasNext()){String d=it.next();rates.put(LocalDate.parse(d),fx.getJSONObject(d).getDouble(base));}
+ NavigableMap<LocalDate,Double> rates=historicalFx(start.minusDays(7),today,base);
  for(Iterator<Map.Entry<LocalDate,Double>> i=values.entrySet().iterator();i.hasNext();){Map.Entry<LocalDate,Double> e=i.next();Map.Entry<LocalDate,Double> rate=rates.floorEntry(e.getKey());if(rate==null||!QuoteEngine.positive(rate.getValue()))i.remove();else e.setValue(e.getValue()*rate.getValue());}if(values.size()<2)throw new java.io.IOException("Insufficient FX");
  }
  return remember(base,code,values,"Yahoo futures");
  }
+ // One immutable daily historical FX response shared across all four metals and both currencies.
+ private static final Object fxLock=new Object();private static LocalDate fxFrom,fxTo;
+ private static Map<String,NavigableMap<LocalDate,Double>> fxHistory=Collections.emptyMap();
+ static NavigableMap<LocalDate,Double> historicalFx(LocalDate from,LocalDate to,String unit)throws Exception{
+ synchronized(fxLock){if(!from.equals(fxFrom)||!to.equals(fxTo)||!fxHistory.containsKey(unit)){
+ JSONObject root=Quotes.get("https://api.frankfurter.dev/v1/"+from+".."+to+"?base=USD&symbols=RON,EUR").getJSONObject("rates");Map<String,NavigableMap<LocalDate,Double>> next=new HashMap<>();
+ for(String currency:new String[]{"RON","EUR"}){TreeMap<LocalDate,Double> rates=new TreeMap<>();Iterator<String> it=root.keys();while(it.hasNext()){String date=it.next();double rate=root.getJSONObject(date).optDouble(currency);if(QuoteEngine.positive(rate))rates.put(LocalDate.parse(date),rate);}if(rates.isEmpty())throw new java.io.IOException("Insufficient FX");next.put(currency,Collections.unmodifiableNavigableMap(rates));}
+ fxHistory=next;fxFrom=from;fxTo=to;
+ }NavigableMap<LocalDate,Double> result=fxHistory.get(unit);if(result==null)throw new java.io.IOException("Unsupported FX");return result;}
+ }
  static JSONObject historyRequest(String url)throws Exception{
  javax.net.ssl.HttpsURLConnection c=(javax.net.ssl.HttpsURLConnection)new java.net.URL(url).openConnection();
  try{c.setConnectTimeout(12000);c.setReadTimeout(12000);c.setRequestProperty("User-Agent","Mozilla/5.0");c.setRequestProperty("Accept","application/json");
- try(java.io.BufferedReader reader=new java.io.BufferedReader(new java.io.InputStreamReader(c.getInputStream(),"UTF-8"))){StringBuilder b=new StringBuilder();String l;while((l=reader.readLine())!=null)b.append(l);return new JSONObject(b.toString());}
+ try(java.io.BufferedReader reader=new java.io.BufferedReader(new java.io.InputStreamReader(c.getInputStream(),"UTF-8"))){StringBuilder b=new StringBuilder();String l;while((l=reader.readLine())!=null){if(b.length()+l.length()>8_000_000)throw new java.io.IOException("History response too large");b.append(l);}return new JSONObject(b.toString());}
  }finally{c.disconnect();}
  }
  static final class Series{final long[] dates;final double[] values;Series(long[] dates,double[] values){this.dates=dates;this.values=values;}}
@@ -45,18 +54,19 @@ final class Trend {
  static final java.util.concurrent.ConcurrentHashMap<String,double[]> hourly=new java.util.concurrent.ConcurrentHashMap<>();
  static final java.util.concurrent.ConcurrentHashMap<String,Long> hourlyTimes=new java.util.concurrent.ConcurrentHashMap<>();
  static final java.util.Set<String> hourlyBusy=java.util.concurrent.ConcurrentHashMap.newKeySet();
- static void intraday(String base,String code){
+ static final java.util.concurrent.ExecutorService hourlyWorker=java.util.concurrent.Executors.newFixedThreadPool(2,r->{Thread t=new Thread(r,"metal-history");t.setDaemon(true);return t;});
+ static void intraday(String base,String code,android.content.SharedPreferences prefs){
  String id=base+code;if(System.currentTimeMillis()-hourlyTimes.getOrDefault(id,0L)<300000||!hourlyBusy.add(id))return;
- new Thread(()->{try{
+ hourlyWorker.execute(()->{try{
  String symbol=code.equals("XAU")?"GC=F":code.equals("XAG")?"SI=F":code.equals("XPD")?"PA=F":"PL=F";
  JSONObject r=null;for(String host:new String[]{"query1.finance.yahoo.com","query2.finance.yahoo.com"})try{r=historyRequest("https://"+host+"/v8/finance/chart/"+java.net.URLEncoder.encode(symbol,"UTF-8")+"?range=5d&interval=15m").getJSONObject("chart").getJSONArray("result").getJSONObject(0);break;}catch(Exception ignored){}
  if(r==null)throw new Exception();
  JSONArray ts=r.getJSONArray("timestamp"),cl=r.getJSONObject("indicators").getJSONArray("quote").getJSONObject(0).getJSONArray("close");
- double fx=base.equals("USD")?1:Quotes.get("https://api.frankfurter.dev/v1/latest?base=USD&symbols="+base).getJSONObject("rates").getDouble(base);
+ double fx=QuoteEngine.usdFx(prefs,base);if(!QuoteEngine.positive(fx)||!QuoteEngine.snapshot(prefs).fxFresh(base,QuoteEngine.now())){RefreshCoordinator.refreshFx(prefs);fx=QuoteEngine.usdFx(prefs,base);}if(!QuoteEngine.positive(fx))throw new java.io.IOException("FX unavailable");
  java.util.ArrayList<Double> a=new java.util.ArrayList<>();long cutoff=System.currentTimeMillis()/1000-86400;
  for(int i=0;i<ts.length();i++){double v=cl.optDouble(i,Double.NaN);if(ts.getLong(i)>=cutoff&&v>0&&Double.isFinite(v))a.add(v*fx);}
  hourly.put(id,a.stream().mapToDouble(Double::doubleValue).toArray());
- }catch(Exception e){hourly.remove(id);}finally{hourlyTimes.put(id,System.currentTimeMillis());hourlyBusy.remove(id);}}).start();
+ }catch(Exception e){hourly.remove(id);}finally{hourlyTimes.put(id,System.currentTimeMillis());hourlyBusy.remove(id);}});
  }
  
  static String remember(String base,String code,NavigableMap<LocalDate,Double> values,String source){series.put(base+code,new Series(values.keySet().stream().mapToLong(LocalDate::toEpochDay).toArray(),values.values().stream().mapToDouble(Double::doubleValue).toArray()));return streak(values,source);}

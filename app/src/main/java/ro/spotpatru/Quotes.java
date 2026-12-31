@@ -12,13 +12,26 @@ final class Quotes {
         final int status;
         HttpError(int status){super("Quote endpoint HTTP "+status);this.status=status;}
     }
+    /** Monotonic per-refresh deadline, shared across every provider and fallback. */
+    static final class Budget {
+        private final long deadline;
+        private volatile boolean cancelled;
+        Budget(long millis){deadline=System.nanoTime()+java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(millis);}
+        int remaining(int cap)throws IOException{
+            long ns=deadline-System.nanoTime();if(cancelled||Thread.currentThread().isInterrupted()||ns<=0)throw new IOException("Request deadline");
+            return (int)Math.max(1,Math.min(cap,java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(ns)));
+        }
+        boolean available(){try{remaining(1);return true;}catch(IOException e){return false;}}
+        void cancel(){cancelled=true;}
+    }
     static JSONObject get(String url)throws Exception{return request(url,null,"");}
-    static JSONObject request(String url,String header,String key)throws Exception {
-        HttpsURLConnection c=(HttpsURLConnection)new URL(url).openConnection();
-        try{c.setRequestProperty("User-Agent","MetalPrices/11.10 (Android)");c.setRequestProperty("Accept","application/json");c.setConnectTimeout(10000);c.setReadTimeout(12000);c.setInstanceFollowRedirects(false);if(header!=null)c.setRequestProperty(header,key);
-            int status=c.getResponseCode();if(status<200||status>=300)throw new HttpError(status);
+    static JSONObject request(String url,String header,String key)throws Exception{return request(url,header,key,new Budget(24000));}
+    static JSONObject request(String url,String header,String key,Budget budget)throws Exception {
+        int connect=budget.remaining(10000);HttpsURLConnection c=(HttpsURLConnection)new URL(url).openConnection();
+        try{c.setRequestProperty("User-Agent","MetalPrices/11.11 (Android)");c.setRequestProperty("Accept","application/json");c.setConnectTimeout(connect);c.setReadTimeout(budget.remaining(12000));c.setInstanceFollowRedirects(false);if(header!=null)c.setRequestProperty(header,key);
+            int status=c.getResponseCode();budget.remaining(12000);if(status<200||status>=300)throw new HttpError(status);
             try(InputStream in=c.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){
-                byte[] b=new byte[4096];int n;while((n=in.read(b))!=-1){if(out.size()+n>8_000_000)throw new IOException("Response too large");out.write(b,0,n);}return new JSONObject(out.toString("UTF-8"));
+                byte[] b=new byte[4096];while(true){budget.remaining(12000);int n=in.read(b);if(n==-1)break;if(out.size()+n>8_000_000)throw new IOException("Response too large");out.write(b,0,n);}budget.remaining(1);return new JSONObject(out.toString("UTF-8"));
             }
         }catch(HttpError e){throw e;}catch(IOException e){throw new IOException("Quote network request failed");}finally{c.disconnect();}
     }

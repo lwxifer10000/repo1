@@ -1,7 +1,7 @@
 name: Metal Prices validation
 on:
   push:
-    branches: [main, metal-prices-11.9-beta, metal-prices-11.9-beta-sdk37]
+    branches: [main, metal-prices-11.9-beta, metal-prices-11.9-beta-sdk37, "metal-prices-*-stable"]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -74,7 +74,7 @@ jobs:
           python3 - <<'PYTHON'
           import json, urllib.request, math
           def get(url):
-              with urllib.request.urlopen(urllib.request.Request(url,headers={"User-Agent":"MetalPrices/11.10 (GitHub validation)","Accept":"application/json"}),timeout=15) as f: return json.load(f)
+              with urllib.request.urlopen(urllib.request.Request(url,headers={"User-Agent":"MetalPrices/11.11 (GitHub validation)","Accept":"application/json"}),timeout=15) as f: return json.load(f)
           codes = {"XAU","XAG","XPD","XPT"}
           def probe(name, fn):
               try:
@@ -112,7 +112,7 @@ jobs:
           import json, os, urllib.request, urllib.parse, urllib.error, math
           codes=("XAU","XAG","XPD","XPT")
           def get(url, headers=None):
-              req=urllib.request.Request(url,headers={"User-Agent":"MetalPrices/11.10 (GitHub validation)","Accept":"application/json",**(headers or {})})
+              req=urllib.request.Request(url,headers={"User-Agent":"MetalPrices/11.11 (GitHub validation)","Accept":"application/json",**(headers or {})})
               with urllib.request.urlopen(req,timeout=15) as f:return json.load(f)
           def positive(v):return isinstance(v,(int,float)) and math.isfinite(v) and v>0
           def metalprice(key):

@@ -110,7 +110,7 @@ public class DeviceRegressionTest {
         long now=QuoteEngine.now();
         JSONObject metals=new JSONObject();
         for(String code:QuoteEngine.METALS)metals.put(code,new JSONObject().put("source",1).put("market",now).put("fetched",now).put("usd",1000));
-        QuoteEngine.merge(prefs,new JSONObject().put("metals",metals).put("fx",new JSONObject().put("RON",4.5).put("EUR",.9).put("market",now)));
+        QuoteEngine.merge(prefs,new JSONObject().put("metals",metals).put("fx",new JSONObject().put("RON",4.5).put("EUR",.9).put("market",now).put("fetched",now)));
         prefs.edit().putBoolean("bg47",true).putInt("interval47",30).putBoolean("privacy38",true).apply();
         androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().runOnMainSync(()->{});
         android.app.Instrumentation i=InstrumentationRegistry.getInstrumentation();
@@ -148,7 +148,6 @@ public class DeviceRegressionTest {
             if(android.os.Build.VERSION.SDK_INT>=29){
                 assertFalse(screen.handler.hasCallbacks(screen.tick));
                 assertFalse(screen.handler.hasCallbacks(screen.clock));
-                assertFalse(screen.timer47.hasCallbacks(screen.tick47));
                 assertFalse(screen.midnight113.hasCallbacks(screen.midnightTask113));
             }
             assertNotNull("Persisted job remains available in the background",scheduler.getPendingJob(4701));
@@ -157,7 +156,7 @@ public class DeviceRegressionTest {
     void setQuotes(double usd,long market)throws Exception {
         long now=QuoteEngine.now();JSONObject metals=new JSONObject();
         for(String code:QuoteEngine.METALS)metals.put(code,new JSONObject().put("source",1).put("market",market).put("fetched",now).put("usd",usd));
-        QuoteEngine.merge(prefs,new JSONObject().put("metals",metals).put("fx",new JSONObject().put("RON",4.5).put("EUR",.9).put("market",now)));
+        QuoteEngine.merge(prefs,new JSONObject().put("metals",metals).put("fx",new JSONObject().put("RON",4.5).put("EUR",.9).put("market",now).put("fetched",now)));
     }
     @Test public void notificationRequiresFreshPriceAndDoesNotRepeat() throws Exception {
         android.app.Instrumentation i=InstrumentationRegistry.getInstrumentation();
@@ -226,5 +225,16 @@ public class DeviceRegressionTest {
         assertEquals("EUR",prefs.getString("currency",""));
         assertEquals(30,prefs.getInt("interval47",0));
         assertFalse(ledger.visible("alerts33").getJSONObject(0).getBoolean("fired"));
+    }
+    @Test public void largeLedgerRoundTripAndDetachedViews()throws Exception{
+        JSONArray data=new JSONArray();for(int n=0;n<5000;n++)data.put(holding(n%4).put("name","fixture-"+n));
+        data.put(holding(4));ledger.restore(new JSONObject().put("hold33",data));
+        JSONArray first=ledger.visible("hold33");assertEquals(5000,first.length());String id=first.getJSONObject(4999).getString("id119");
+        first.getJSONObject(4999).put("name","uncommitted");assertEquals("fixture-4999",ledger.visible("hold33").getJSONObject(4999).getString("name"));
+        first.remove(0);ledger.write("hold33",first);ledger.clearCache();assertEquals(5000,ledger.read("hold33").length());assertEquals(id,ledger.visible("hold33").getJSONObject(4998).getString("id119"));
+    }
+    @Test public void verifiedBackupRejectsCorruptReadBack()throws Exception{
+        byte[] expected={4,5,6};PortableBackup.verifyBytes(expected,expected.clone());
+        try{PortableBackup.verifyBytes(expected,new byte[]{4,5,7});fail("Corrupt export accepted");}catch(java.io.IOException ok){}
     }
 }
