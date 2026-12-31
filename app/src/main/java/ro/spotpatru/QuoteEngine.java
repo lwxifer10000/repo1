@@ -33,9 +33,9 @@ final class QuoteEngine {
         long market=marketTime(q), fetch=q.optLong("fetched",0);
         int source=q.optInt("source",-1);
         // Daily benchmark is not a live alert source. Unknown dates are never fresh.
-        return source>=0&&source!=5&&market>0&&market<=at+300000&&at-market<=2*HOUR&&fetch<=at+300000&&at-fetch<=2*HOUR;
+        return source>=0&&source<5&&market>0&&market<=at+300000&&at-market<=2*HOUR&&fetch>0&&fetch<=at+300000&&at-fetch<=2*HOUR;
     }
-    static boolean needs(SharedPreferences p,int interval){JSONObject all=obj(read(p),"metals");long n=now();for(String code:METALS){long t=obj(all,code).optLong("fetched",0);if(t<=0||n-t>=interval*60000L)return true;}return false;}
+    static boolean needs(SharedPreferences p,int interval){JSONObject all=obj(read(p),"metals");long n=now();for(String code:METALS){long t=obj(all,code).optLong("fetched",0);if(t<=0||t>n+300000||n-t>=Math.max(15,interval)*60000L)return true;}return false;}
     static double usdFx(SharedPreferences p,String unit){if("USD".equals(unit))return 1;return obj(read(p),"fx").optDouble(unit,Double.NaN);}
     static double ronFx(SharedPreferences p,String unit){if("RON".equals(unit))return 1;double r=usdFx(p,"RON"),u=usdFx(p,unit);return positive(r)&&positive(u)?u/r:Double.NaN;}
     static boolean conversionFresh(JSONObject snapshot,String unit,long at){if("USD".equals(unit))return true;long fx=obj(snapshot,"fx").optLong("market",0);return fx>0&&fx<=at+HOUR&&at-fx<=5*24*HOUR;}

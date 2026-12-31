@@ -1,0 +1,84 @@
+name: Metal Prices verified Beta publication
+on:
+  push:
+    branches: [metal-prices-11.9-beta]
+    paths: ['.github/workflows/publish-beta.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: metal-prices-11.9-beta-publication
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/metal-prices-11.9-beta'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Confirm original key, wait for validation, sign and publish only Beta
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SIGNING_KEY_B64: ${{ secrets.METAL_KEYSTORE_B64 || secrets.METAL_KEYSTORE_BASE64 }}
+          METAL_STORE_PASSWORD: ${{ secrets.METAL_STORE_PASSWORD }}
+          METAL_KEY_ALIAS: ${{ secrets.METAL_KEY_ALIAS }}
+          METAL_KEY_PASSWORD: ${{ secrets.METAL_KEY_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = refs/heads/metal-prices-11.9-beta
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          if [ -z "$SIGNING_KEY_B64" ] || [ -z "$METAL_STORE_PASSWORD" ] || [ -z "$METAL_KEY_ALIAS" ] || [ -z "$METAL_KEY_PASSWORD" ]; then
+            echo "::error::Original Metal Prices keystore and associated private GitHub secrets are required. No release created."
+            exit 1
+          fi
+          work="$(mktemp -d "$RUNNER_TEMP/metal-release.XXXXXX")"
+          chmod 700 "$work"
+          trap 'rm -rf "$work"' EXIT
+          export METAL_KEYSTORE="$work/original.jks"
+          umask 077
+          printf '%s' "$SIGNING_KEY_B64" | base64 -d > "$METAL_KEYSTORE"
+          unset SIGNING_KEY_B64
+          gh release download v11.8-beta --repo "$GITHUB_REPOSITORY" --pattern Metal-Prices-11.8.apk --pattern SHA256SUMS.txt --dir "$work"
+          (cd "$work" && sha256sum -c SHA256SUMS.txt)
+          signer="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)"
+          fingerprint() {
+            "$signer" verify --print-certs "$1" | sed -nE 's/^.*[Cc]ertificate SHA-256 digest: ([0-9a-fA-F]{64})[[:space:]]*$/\1/p' | tr '[:upper:]' '[:lower:]' | sort -u
+          }
+          old="$(fingerprint "$work/Metal-Prices-11.8.apk")"
+          test "${#old}" -eq 64
+          candidate="$(keytool -exportcert -keystore "$METAL_KEYSTORE" -alias "$METAL_KEY_ALIAS" -storepass:env METAL_STORE_PASSWORD | sha256sum | cut -d' ' -f1)"
+          if [ "$candidate" != "$old" ]; then echo "::error::Previous APK certificate differs; publication blocked."; exit 1; fi
+          for workflow in android.yml device.yml; do
+            run=""
+            for attempt in $(seq 1 12); do
+              run="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "$workflow" --commit "$GITHUB_SHA" --json databaseId --jq '.[0].databaseId // empty')"
+              [ -z "$run" ] || break
+              sleep 5
+            done
+            test -n "$run"
+            timeout 900 gh run watch "$run" --repo "$GITHUB_REPOSITORY" --exit-status
+          done
+          manager="$(find "$ANDROID_HOME" -type f -name sdkmanager -print -quit)"
+          if [ ! -d "$ANDROID_HOME/platforms/android-36" ]; then "$manager" "platforms;android-36"; fi
+          echo "423cb469ccc0ecc31f0e4e1c309976198ccb734cdcbb7029d4bda0f18f57e8d9  gradle/wrapper/gradle-wrapper.jar" | sha256sum -c -
+          bash gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleRelease
+          apk="$work/Metal-Prices-11.9.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$apk"
+          actual="$(fingerprint "$apk")"
+          test "$actual" = "$old"
+          echo "Verified original certificate SHA-256: $actual"
+          aapt="$(dirname "$signer")/aapt"
+          "$aapt" dump badging "$apk" | grep "package: name='ro.spotpatru' versionCode='108' versionName='11.9-beta'"
+          (cd "$work" && sha256sum Metal-Prices-11.9.apk > Metal-Prices-11.9-SHA256SUMS.txt)
+          if gh release view v11.9-beta --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::v11.9-beta already exists; refusing to replace it."
+            exit 1
+          fi
+          gh release create v11.9-beta "$apk" "$work/Metal-Prices-11.9-SHA256SUMS.txt" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false --title "Metal Prices 11.9 Beta" --notes "11.9 Beta: encrypted ledger and backups, unified spot quotes and alerts, historical FX, migration validation and removal of gemstone/AI integrations. Signed with the same certificate as 11.8. No Stable release."
+          gh release view v11.9-beta --repo "$GITHUB_REPOSITORY" --json isPrerelease,tagName,url --jq 'select(.isPrerelease == true and .tagName == "v11.9-beta") | .url'

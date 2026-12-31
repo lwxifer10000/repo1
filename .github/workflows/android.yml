@@ -100,6 +100,45 @@ jobs:
           probe("GOLDPRICE_DEV",goldprice)
           probe("OUNCEPRICE",ounceprice)
           PYTHON
+      - name: Credentialed provider checks (only when keys are configured)
+        if: always()
+        env:
+          METALPRICEAPI_KEY: ${{ secrets.METALPRICEAPI_KEY || secrets.METALPRICE_API_KEY }}
+          METALS_DEV_API_KEY: ${{ secrets.METALS_DEV_API_KEY }}
+          GOLDAPI_IO_KEY: ${{ secrets.GOLDAPI_IO_KEY || secrets.GOLDAPI_API_KEY }}
+        run: |
+          python3 - <<'PYTHON'
+          import json, os, urllib.request, urllib.parse, urllib.error, math
+          codes=("XAU","XAG","XPD","XPT")
+          def get(url, headers=None):
+              req=urllib.request.Request(url,headers={"User-Agent":"MetalPrices/11.9 (GitHub validation)","Accept":"application/json",**(headers or {})})
+              with urllib.request.urlopen(req,timeout=15) as f:return json.load(f)
+          def positive(v):return isinstance(v,(int,float)) and math.isfinite(v) and v>0
+          def metalprice(key):
+              r=get("https://api.metalpriceapi.com/v1/latest?base=USD&currencies=XAU,XAG,XPD,XPT",{"X-API-KEY":key})
+              assert r.get("success") and r.get("base")=="USD" and r.get("timestamp")
+              assert all(positive(r["rates"].get("USD"+c)) or positive(r["rates"].get(c)) for c in codes)
+          def metalsdev(key):
+              r=get("https://api.metals.dev/v1/latest?"+urllib.parse.urlencode({"api_key":key,"currency":"USD","unit":"toz"}))
+              assert r.get("status")=="success" and r.get("currency")=="USD" and r.get("unit")=="toz" and r.get("timestamp")
+              assert all(positive(r["metals"].get(c)) for c in ("gold","silver","platinum","palladium"))
+          def goldapi(key):
+              for c in codes:
+                  r=get("https://www.goldapi.io/api/price/"+c+"/USD",{"x-access-token":key})
+                  assert positive(r.get("price")) and r.get("timestamp")
+          for name,method in [("METALPRICEAPI_KEY",metalprice),("METALS_DEV_API_KEY",metalsdev),("GOLDAPI_IO_KEY",goldapi)]:
+              key=os.environ.get(name,"")
+              if not key:
+                  print(name,"SKIPPED: no authorized credential configured")
+                  continue
+              try:
+                  method(key)
+                  print(name,"OK")
+              except urllib.error.HTTPError as e:
+                  print("::warning::"+name+" unavailable: HTTP "+str(e.code))
+              except Exception as e:
+                  print("::warning::"+name+" unavailable: "+type(e).__name__)
+          PYTHON
       - name: Upload verification reports
         if: always()
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5

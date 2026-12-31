@@ -18,3 +18,9 @@ The CI debug variant uses the isolated package `ro.spotpatru.validation`; it can
 bash gradlew :app:connectedDebugAndroidTest
 ```
 The official release APK retains its original application ID. Physical-device authentication, signing-certificate compatibility, upgrade from an installed production APK and Android-specific power-management behavior still need real-device verification. CI tests both Android API 36 and 37 when the corresponding SDK emulator images are available.
+
+
+## Release safety and remaining compatibility limits
+v11.8 was published as a debug-signed APK. The signing compatibility workflow compares the SHA-256 certificate of the published APK against authorized signing credentials and fails closed on a mismatch. A matching original private key is necessary for an in-place production update. Never substitute the disposable emulator test key or publish a debug APK. CI performs an upgrade using a re-signed copy of the real v11.8 APK and a signed copy of the release build with **one disposable test certificate**, only on an emulator. This verifies package/version migration and fixture preservation, not possession of the original production key. Real-device biometric hardware and battery behavior require a physical device.
+
+The Lint warnings for synchronous ledger migration and key writes are intentional durability checks. The historical chart is constructed from Java with a host activity rather than XML. Build tooling and target SDK are pinned to the tested configuration; a future target SDK or major Gradle/AGP upgrade requires separate regression testing. The three credentialed quote integrations are covered by deterministic protocol fixtures, and live checks run only if the corresponding API keys are configured privately.

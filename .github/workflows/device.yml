@@ -57,6 +57,8 @@ jobs:
           test -e /dev/kvm
           sudo chmod a+rw /dev/kvm
       - name: Launch emulator and execute regression tests
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
           adb start-server
@@ -75,7 +77,8 @@ jobs:
           adb shell settings put global window_animation_scale 0
           adb shell settings put global transition_animation_scale 0
           adb shell settings put global animator_duration_scale 0
-          bash gradlew --no-daemon :app:connectedDebugAndroidTest
+          bash gradlew --no-daemon :app:connectedDebugAndroidTest :app:assembleRelease
+          bash scripts/verify-upgrade-emulator.sh
       - name: Upload device test reports
         if: always()
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4

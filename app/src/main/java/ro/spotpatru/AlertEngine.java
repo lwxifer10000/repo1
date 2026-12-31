@@ -21,7 +21,7 @@ final class AlertEngine {
             NotificationManager nm=context.getSystemService(NotificationManager.class);if(nm==null||!nm.areNotificationsEnabled())return;
             nm.createNotificationChannel(new NotificationChannel(CHANNEL,"Metal Prices",NotificationManager.IMPORTANCE_DEFAULT));
             NotificationChannel channel=nm.getNotificationChannel(CHANNEL);if(channel==null||channel.getImportance()==NotificationManager.IMPORTANCE_NONE)return;
-            JSONArray alerts=ledger.visible("alerts33");boolean changed=false;
+            JSONArray alerts=ledger.visible("alerts33");boolean changed=false;boolean romanian="ro".equals(context.getSharedPreferences("language39",0).getString("lang","ro"));
             for(int i=0;i<alerts.length();i++){JSONObject x=alerts.optJSONObject(i);if(x==null||!x.optBoolean("on"))continue;
                 int m=x.optInt("m",-1);if(m<0||m>=QuoteEngine.METALS.length)continue;
                 String unit=x.optString("unit47","RON");if(!java.util.Arrays.asList(QuoteEngine.UNITS).contains(unit))continue;
@@ -29,9 +29,9 @@ final class AlertEngine {
                 if(!QuoteEngine.positive(q)||!QuoteEngine.positive(threshold))continue;
                 boolean met=hit(x.optBoolean("above"),q,threshold),fired=x.optBoolean("fired");
                 try{
-                    if(met&&!fired){int id=x.getString("id119").hashCode();String title=NAMES[m]+" · "+(java.util.Locale.getDefault().getLanguage().equals("ro")?"Prag atins":"Target reached");
+                    if(met&&!fired){int id=x.getString("id119").hashCode();String title=NAMES[m]+" · "+(romanian?"Prag atins":"Target reached");
                         PendingIntent pi=PendingIntent.getActivity(context,id,new Intent(context,Spot.class),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
-                        nm.notify(id,new Notification.Builder(context,CHANNEL).setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle(title).setContentText(String.format(java.util.Locale.getDefault(),"%.2f %s/g",q,unit)).setContentIntent(pi).setVisibility(Notification.VISIBILITY_PRIVATE).setAutoCancel(true).build());x.put("fired",true);changed=true;}
+                        nm.notify(id,new Notification.Builder(context,CHANNEL).setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle(title).setContentText(String.format(romanian?java.util.Locale.forLanguageTag("ro-RO"):java.util.Locale.ENGLISH,"%.2f %s/g",q,unit)).setContentIntent(pi).setVisibility(Notification.VISIBILITY_PRIVATE).setAutoCancel(true).build());x.put("fired",true);changed=true;}
                     else if(!met&&fired){x.put("fired",false);changed=true;}
                 }catch(Exception e){android.util.Log.w("MetalPrices","Alert unavailable",e);}
             }

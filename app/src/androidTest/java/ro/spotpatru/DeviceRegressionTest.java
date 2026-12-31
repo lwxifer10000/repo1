@@ -116,4 +116,50 @@ public class DeviceRegressionTest {
             assertTrue("Persisted background job expected",scheduler.getAllPendingJobs().stream().anyMatch(j->j.getService().getClassName().equals(Refresh47.class.getName())&&j.isPersisted()));
         }finally{i.runOnMainSync(screen::finish);i.waitForIdleSync();context.getSystemService(JobScheduler.class).cancelAll();}
     }
+    void setQuotes(double usd,long market)throws Exception {
+        long now=QuoteEngine.now();JSONObject metals=new JSONObject();
+        for(String code:QuoteEngine.METALS)metals.put(code,new JSONObject().put("source",1).put("market",market).put("fetched",now).put("usd",usd));
+        QuoteEngine.merge(prefs,new JSONObject().put("metals",metals).put("fx",new JSONObject().put("RON",4.5).put("EUR",.9).put("market",now)));
+    }
+    @Test public void notificationRequiresFreshPriceAndDoesNotRepeat() throws Exception {
+        android.app.Instrumentation i=InstrumentationRegistry.getInstrumentation();
+        if(android.os.Build.VERSION.SDK_INT>=33)i.getUiAutomation().grantRuntimePermission(context.getPackageName(),"android.permission.POST_NOTIFICATIONS");
+        android.app.NotificationManager nm=context.getSystemService(android.app.NotificationManager.class);
+        nm.cancelAll();
+        assertTrue("Notification permissions expected",nm.areNotificationsEnabled());
+        JSONObject alert=new JSONObject().put("m",0).put("v",50).put("unit47","USD").put("native50",true).put("on",true).put("above",true);
+        ledger.write("alerts33",new JSONArray().put(alert));
+        setQuotes(3100,QuoteEngine.now()-3*QuoteEngine.HOUR);
+        AlertEngine.evaluate(context,prefs);
+        assertFalse(ledger.visible("alerts33").getJSONObject(0).optBoolean("fired"));
+        assertEquals(0,nm.getActiveNotifications().length);
+        setQuotes(3100,QuoteEngine.now());
+        AlertEngine.evaluate(context,prefs);
+        assertTrue(ledger.visible("alerts33").getJSONObject(0).optBoolean("fired"));
+        for(int n=0;n<20&&nm.getActiveNotifications().length<1;n++)android.os.SystemClock.sleep(100);
+        assertEquals(1,nm.getActiveNotifications().length);
+        int noticeId=nm.getActiveNotifications()[0].getId();
+        AlertEngine.evaluate(context,prefs);
+        assertEquals(1,nm.getActiveNotifications().length);
+        assertEquals(noticeId,nm.getActiveNotifications()[0].getId());
+        setQuotes(100,QuoteEngine.now()+1000);
+        AlertEngine.evaluate(context,prefs);
+        assertFalse(ledger.visible("alerts33").getJSONObject(0).optBoolean("fired"));
+        nm.cancelAll();
+    }
+    @Test public void authenticationFailsClosedWithoutSystemCredential() throws Exception {
+        android.app.KeyguardManager km=context.getSystemService(android.app.KeyguardManager.class);
+        org.junit.Assume.assumeFalse("Fresh emulator without configured system credential",km.isDeviceSecure());
+        android.app.Instrumentation i=InstrumentationRegistry.getInstrumentation();
+        Spot screen=(Spot)i.startActivitySync(new Intent(context,Spot.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        i.waitForIdleSync();
+        java.util.concurrent.atomic.AtomicBoolean ok=new java.util.concurrent.atomic.AtomicBoolean(),denied=new java.util.concurrent.atomic.AtomicBoolean();
+        try{
+            i.runOnMainSync(()->screen.authenticate40(()->ok.set(true),()->denied.set(true)));
+            assertFalse(ok.get());assertTrue(denied.get());
+            i.runOnMainSync(()->{prefs.edit().putBoolean("lock40",true).apply();screen.gate40();assertNotNull(screen.shield40);});
+            for(int n=0;n<30&&!screen.isFinishing();n++)android.os.SystemClock.sleep(100);
+            assertTrue("Locked app must not open when OS credential is unavailable",screen.isFinishing());
+        }finally{i.runOnMainSync(screen::finish);i.waitForIdleSync();prefs.edit().remove("lock40").apply();}
+    }
 }
