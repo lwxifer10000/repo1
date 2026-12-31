@@ -13,4 +13,5 @@ final class MoneyMath {
     static double subtract(double amount,double part){return finite(decimal(amount).subtract(decimal(part),MC));}
     static double portion(double amount,double sold,double total){return finite(decimal(amount).multiply(decimal(sold),MC).divide(decimal(total),MC));}
     static BigDecimal mark(double price,double grams,double purity){return decimal(price).multiply(decimal(grams),MC).multiply(decimal(purity),MC).movePointLeft(3);}
+    static double realized(org.json.JSONArray sales){BigDecimal total=BigDecimal.ZERO;for(int i=0;i<sales.length();i++){org.json.JSONObject x=sales.optJSONObject(i);total=total.add(decimal(x.optDouble("sale")).subtract(decimal(x.optDouble("cost")),MC),MC);}return finite(total);}
 }

@@ -12,6 +12,8 @@ final class LedgerActions {
         for(int i=0;i<rows.length();i++)if(id.equals(rows.getJSONObject(i).optString("id119")))return i;
         throw new IOException("Record removed");
     }
+    static JSONArray[] reportSnapshot(Ledger ledger){synchronized(ledger){return new JSONArray[]{ledger.visible("hold33"),ledger.visible("sales38")};}}
+    static void appendHoldings(Ledger ledger,JSONArray incoming)throws Exception{synchronized(ledger){JSONArray rows=ledger.visible("hold33");for(int i=0;i<incoming.length();i++)rows.put(incoming.getJSONObject(i));ledger.write("hold33",rows);}}
     static void edit(Ledger ledger,String name,String id,JSONObject next)throws Exception{
         synchronized(ledger){
             JSONArray rows=ledger.visible(name);

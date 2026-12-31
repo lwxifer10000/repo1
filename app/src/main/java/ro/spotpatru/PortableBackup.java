@@ -59,24 +59,26 @@ final class PortableBackup {
         if(entry.has("sha256")&&!java.security.MessageDigest.isEqual(entry.getString("sha256").getBytes(java.nio.charset.StandardCharsets.US_ASCII),digest(data).getBytes(java.nio.charset.StandardCharsets.US_ASCII)))throw new IOException("Attachment checksum mismatch");
     }
     static void validate(JSONObject root)throws Exception{
-        if(root.has("holdings")){root.put("hold33",root.getJSONArray("holdings"));root.put("alerts33",root.getJSONArray("alerts"));}
+        if(root.has("holdings")){root.put("hold33",root.getJSONArray("holdings"));root.put("alerts33",root.getJSONArray("alerts"));root.remove("holdings");root.remove("alerts");}
         if(!root.has("hold33")||!root.has("alerts33"))throw new JSONException("Incomplete backup");
         if(root.has("schema")&&root.getInt("schema")!=2)throw new JSONException("Unsupported backup");
-        for(String type:Ledger.COLLECTIONS){JSONArray a=root.optJSONArray(type);if(a==null){if(root.has(type))throw new JSONException("Invalid collection");continue;}if(a.length()>50000)throw new JSONException("Too many records");for(int i=0;i<a.length();i++){JSONObject x=a.getJSONObject(i);
+        for(String type:Ledger.COLLECTIONS){JSONArray a=root.optJSONArray(type);if(a==null){if(root.has(type))throw new JSONException("Invalid collection");continue;}if(a.length()>(type.equals("history37")?200000:100000))throw new JSONException("Too many records");for(int i=0;i<a.length();i++){JSONObject x=a.getJSONObject(i);
             if(type.equals("sales38")&&(!Double.isFinite(x.optDouble("sale"))||x.optDouble("sale")<0||x.optLong("sold")<=0))throw new JSONException("Invalid sale");
             if(type.equals("history37")){if(x.optLong("time")<=0||!Double.isFinite(x.optDouble("value"))||!Double.isFinite(x.optDouble("cost")))throw new JSONException("Invalid history");continue;}
             if(type.equals("alerts38"))continue;int m=x.optInt("m",-1);if(m<0||m>4)throw new JSONException("Invalid metal");
             if(type.equals("alerts33")){if(!QuoteEngine.positive(x.optDouble("v")))throw new JSONException("Invalid target");x.put("fired",false);x.remove("pending1112");}
             else if(!QuoteEngine.positive(x.optDouble("g"))||!QuoteEngine.positive(x.optDouble("p"))||x.optDouble("p")>1000||!Double.isFinite(x.optDouble("cost"))||x.optDouble("cost")<0)throw new JSONException("Invalid holding");}}
     }
-    static void restore(Context c,SharedPreferences p,JSONObject incoming)throws Exception{
+    static java.util.List<String> missingCollections(JSONObject root){java.util.List<String> missing=new ArrayList<>();for(String name:Ledger.COLLECTIONS)if(!root.has(name))missing.add(name);return missing;}
+    static void restore(Context c,SharedPreferences p,JSONObject incoming)throws Exception{restore(c,p,incoming,false);}
+    static void restore(Context c,SharedPreferences p,JSONObject incoming,boolean preserveMissing)throws Exception{
         JSONObject root=new JSONObject();Iterator<String> fields=incoming.keys();
         while(fields.hasNext()){String key=fields.next();Object value=incoming.get(key);
             // Copy records that are normalized/rewritten; attachment payloads are read-only.
-            root.put(key,value instanceof JSONArray?new JSONArray(value.toString()):value);
+            if(value instanceof JSONArray){JSONArray rows=(JSONArray)value,copy=new JSONArray();for(int i=0;i<rows.length();i++){JSONObject row=rows.getJSONObject(i),next=new JSONObject();Iterator<String> keys=row.keys();while(keys.hasNext()){String k=keys.next();next.put(k,row.get(k));}copy.put(next);}root.put(key,copy);}else root.put(key,value);
         }
         validate(root);
-        JSONObject files=root.optJSONObject("attachments");
+        JSONObject files=root.optJSONObject("attachments");if(root.has("attachments")&&files==null)throw new JSONException("Invalid attachments");
         Map<String,String> mapped=new HashMap<>();
         boolean committed=false;
         try{
@@ -115,6 +117,7 @@ final class PortableBackup {
             }
             Ledger ledger=Ledger.get(c);synchronized(ledger){
                 ledger.recoverSettings(p);
+                if(!preserveMissing)for(String name:missingCollections(root))if(ledger.visible(name).length()>0)throw new IOException("Partial restore requires explicit consent");
                 ledger.restore(root,root.optJSONObject("settings"));committed=true;
                 ledger.recoverSettings(p);
             }

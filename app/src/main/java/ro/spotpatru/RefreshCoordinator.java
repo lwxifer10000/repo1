@@ -10,10 +10,12 @@ import java.util.concurrent.locks.ReentrantLock;
 /** A single refresh lane per process, shared by the foreground and JobService. */
 final class RefreshCoordinator {
     enum State { COMPLETE, PARTIAL, STALE, UNAVAILABLE, CACHED }
+    enum Reason { NONE, OFFLINE, PROVIDERS, FX_ONLY }
     static final class Result {
         final State state;
-        final long delay;
-        Result(State state,long delay){this.state=state;this.delay=delay;}
+        final long delay; final Reason reason;
+        Result(State state,long delay){this(state,delay,Reason.NONE);}
+        Result(State state,long delay,Reason reason){this.state=state;this.delay=delay;this.reason=reason;}
     }
     interface Clock { long millis(); }
     interface Loader { JSONObject load(Quotes.Budget budget) throws Exception; }
@@ -25,9 +27,9 @@ final class RefreshCoordinator {
     private String config="";
     private long completed=-1, fxAttempt=-1;
     private int failures;
-    private State last=State.CACHED;
+    private State last=State.CACHED; private Reason lastReason=Reason.NONE;
     static final long MANUAL_COOLDOWN=10_000, MAX_REQUEST=90_000;
-    private static final RefreshCoordinator INSTANCE=new RefreshCoordinator(()->System.nanoTime()/1_000_000L);
+    private static final RefreshCoordinator INSTANCE=new RefreshCoordinator(()->android.os.SystemClock.elapsedRealtime());
     RefreshCoordinator(Clock clock){this.clock=clock;network.allowCoreThreadTimeOut(true);}
     static long interval(int minutes){return Math.max(15,Math.min(60,minutes))*60_000L;}
     static long delay(int failures,int minutes){return failures==0?interval(minutes):Math.min(interval(minutes),120_000L << Math.min(5,Math.max(0,failures-1)));}
@@ -56,20 +58,20 @@ final class RefreshCoordinator {
             if(!valid.getAsBoolean())return new Result(State.CACHED,1000);
             long now=clock.millis();boolean same=requested.equals(config);
             if(same&&completed>=0){long age=Math.max(0,now-completed),wait=delay(failures,minutes)-age;
-                if((completed>=arrived&&!(online&&force&&last==State.UNAVAILABLE))||(age<MANUAL_COOLDOWN&&last!=State.UNAVAILABLE)||(!force&&wait>0))return new Result(last,Math.max(1000,wait));
+                if((completed>=arrived&&!(online&&force&&last==State.UNAVAILABLE))||(age<MANUAL_COOLDOWN&&last!=State.UNAVAILABLE)||(!force&&wait>0))return new Result(last,Math.max(1000,wait),lastReason);
             }
             if(!force&&(!same&&completed<0||same&&failures==0)&&!QuoteEngine.needs(p,minutes)&&!QuoteEngine.fxDue(p,QuoteEngine.now()))return new Result(State.CACHED,Math.max(1000,QuoteEngine.dueIn(p,minutes,QuoteEngine.now())));
             if(!same){config=requested;failures=0;}
-            if(!online){last=State.UNAVAILABLE;failures=Math.min(6,failures+1);completed=clock.millis();return new Result(last,delay(failures,minutes));}
+            if(!online){last=State.UNAVAILABLE;lastReason=Reason.OFFLINE;failures=Math.min(6,failures+1);completed=clock.millis();return new Result(last,delay(failures,minutes),lastReason);}
             JSONObject incoming=null;boolean attemptedFx=QuoteEngine.fxDue(p,QuoteEngine.now());
             try{incoming=bounded(loader,MAX_REQUEST);if(!valid.getAsBoolean())return new Result(State.CACHED,1000);QuoteEngine.merge(p,incoming);}
             catch(InterruptedException e){throw e;}
             catch(Exception e){/* preserve last valid snapshot; no provider URLs or secrets in diagnostics */}
             if(!valid.getAsBoolean())return new Result(State.CACHED,1000);
-            last=QuoteEngine.classify(incoming,QuoteEngine.now());
+            last=QuoteEngine.classify(incoming,QuoteEngine.now());lastReason=last!=State.UNAVAILABLE?Reason.NONE:incoming!=null&&incoming.optJSONObject("fx")!=null?Reason.FX_ONLY:Reason.PROVIDERS;
             if(attemptedFx)fxAttempt=clock.millis();
             failures=(last==State.COMPLETE||last==State.STALE)?0:Math.min(6,failures+1);completed=clock.millis();
-            return new Result(last,delay(failures,minutes));
+            return new Result(last,delay(failures,minutes),lastReason);
         }finally{lane.unlock();}
     }
     static boolean refreshFx(SharedPreferences p)throws Exception{return INSTANCE.fxOnly(p);}

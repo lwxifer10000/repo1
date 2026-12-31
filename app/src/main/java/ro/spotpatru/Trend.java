@@ -66,18 +66,29 @@ final class Trend {
  static final java.util.concurrent.ConcurrentHashMap<String,Long> hourlyTimes=new java.util.concurrent.ConcurrentHashMap<>();
  static final java.util.Set<String> hourlyBusy=java.util.concurrent.ConcurrentHashMap.newKeySet();
  static final java.util.concurrent.ExecutorService hourlyWorker=java.util.concurrent.Executors.newFixedThreadPool(2,r->{Thread t=new Thread(r,"metal-history");t.setDaemon(true);return t;});
+ private static final Map<String,JSONObject> INTRADAY_RAW=new java.util.concurrent.ConcurrentHashMap<>();
+ private static final Map<String,Long> INTRADAY_ATTEMPT=new java.util.concurrent.ConcurrentHashMap<>();
+ static boolean recent(long now,long at,long interval){return at>0&&now>=at&&now-at<interval;}
+ static JSONObject intradayRaw(String symbol,long now)throws Exception{
+     synchronized(DAILY_LOCKS.computeIfAbsent("intraday:"+symbol,k->new Object())){
+         if(recent(now,INTRADAY_ATTEMPT.getOrDefault(symbol,0L),300000)){JSONObject saved=INTRADAY_RAW.get(symbol);if(saved!=null)return saved;throw new java.io.IOException("History retry deferred");}
+         INTRADAY_ATTEMPT.put(symbol,now);INTRADAY_RAW.remove(symbol);
+         for(String host:new String[]{"query1.finance.yahoo.com","query2.finance.yahoo.com"})try{JSONObject raw=historyRequest("https://"+host+"/v8/finance/chart/"+java.net.URLEncoder.encode(symbol,"UTF-8")+"?range=5d&interval=15m").getJSONObject("chart").getJSONArray("result").getJSONObject(0);if(raw.getJSONArray("timestamp").length()<2)continue;INTRADAY_RAW.put(symbol,raw);return raw;}catch(Exception ignored){}
+         throw new java.io.IOException("History unavailable");
+     }
+ }
+ static final Map<String,Long> hourlySuccess=new java.util.concurrent.ConcurrentHashMap<>();
  static void intraday(String base,String code,android.content.SharedPreferences prefs){
- String id=base+code;if(System.currentTimeMillis()-hourlyTimes.getOrDefault(id,0L)<300000||!hourlyBusy.add(id))return;
+ String id=base+code;if(recent(System.currentTimeMillis(),hourlyTimes.getOrDefault(id,0L),300000)||!hourlyBusy.add(id))return;
  hourlyWorker.execute(()->{try{
  String symbol=code.equals("XAU")?"GC=F":code.equals("XAG")?"SI=F":code.equals("XPD")?"PA=F":"PL=F";
- JSONObject r=null;for(String host:new String[]{"query1.finance.yahoo.com","query2.finance.yahoo.com"})try{r=historyRequest("https://"+host+"/v8/finance/chart/"+java.net.URLEncoder.encode(symbol,"UTF-8")+"?range=5d&interval=15m").getJSONObject("chart").getJSONArray("result").getJSONObject(0);break;}catch(Exception ignored){}
- if(r==null)throw new Exception();
+ JSONObject r=intradayRaw(symbol,System.currentTimeMillis());
  JSONArray ts=r.getJSONArray("timestamp"),cl=r.getJSONObject("indicators").getJSONArray("quote").getJSONObject(0).getJSONArray("close");
  double fx=QuoteEngine.usdFx(prefs,base);if(!QuoteEngine.positive(fx)||!QuoteEngine.snapshot(prefs).fxFresh(base,QuoteEngine.now())){RefreshCoordinator.refreshFx(prefs);fx=QuoteEngine.usdFx(prefs,base);}if(!QuoteEngine.positive(fx)||!QuoteEngine.snapshot(prefs).fxFresh(base,QuoteEngine.now()))throw new java.io.IOException("FX unavailable");
  java.util.ArrayList<Double> a=new java.util.ArrayList<>();long cutoff=System.currentTimeMillis()/1000-86400;
  for(int i=0;i<ts.length();i++){double v=cl.optDouble(i,Double.NaN);if(ts.getLong(i)>=cutoff&&v>0&&Double.isFinite(v))a.add(v*fx);}
- hourly.put(id,a.stream().mapToDouble(Double::doubleValue).toArray());
- }catch(Exception e){hourly.remove(id);}finally{hourlyTimes.put(id,System.currentTimeMillis());hourlyBusy.remove(id);}});
+ if(a.size()<2)throw new java.io.IOException("Insufficient intraday observations");hourly.put(id,a.stream().mapToDouble(Double::doubleValue).toArray());hourlySuccess.put(id,System.currentTimeMillis());
+ }catch(Exception e){/* retain previous converted series on transient errors */}finally{hourlyTimes.put(id,System.currentTimeMillis());hourlyBusy.remove(id);}});
  }
  
  static String remember(String base,String code,NavigableMap<LocalDate,Double> values,String source){series.put(base+code,new Series(values.keySet().stream().mapToLong(LocalDate::toEpochDay).toArray(),values.values().stream().mapToDouble(Double::doubleValue).toArray()));return streak(values,source);}

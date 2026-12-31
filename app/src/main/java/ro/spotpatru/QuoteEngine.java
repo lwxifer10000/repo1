@@ -107,7 +107,7 @@ final class QuoteEngine {
         double ron=r.getDouble("RON"),eur=r.getDouble("EUR");long ts=parseTime(root.optString("date"));if(!positive(ron)||!positive(eur)||ts==0||ts>now()+HOUR)throw new java.io.IOException("Invalid FX");
         return new JSONObject().put("RON",ron).put("EUR",eur).put("market",ts).put("fetched",now());
     }
-    private static long monotonic(){return System.nanoTime()/1_000_000L;}
+    private static long monotonic(){return android.os.SystemClock.elapsedRealtime();}
     private static final ProviderBackoff BACKOFF=new ProviderBackoff();
     static JSONObject coordinatedFx(SharedPreferences prefs,Quotes.Budget budget)throws Exception{
         long rev=BACKOFF.prepare(prefs,6,monotonic(),now());

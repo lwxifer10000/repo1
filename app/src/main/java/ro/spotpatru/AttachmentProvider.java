@@ -68,12 +68,13 @@ public class AttachmentProvider extends ContentProvider {
         if(plain.length!=expected){java.util.Arrays.fill(plain,(byte)0);throw new IOException("Attachment size mismatch");}
         return plain;
     }
+    private static final java.util.concurrent.ThreadPoolExecutor READERS=new java.util.concurrent.ThreadPoolExecutor(2,2,30,java.util.concurrent.TimeUnit.SECONDS,new java.util.concurrent.ArrayBlockingQueue<>(8));
     @Override public ParcelFileDescriptor openFile(Uri uri,String mode)throws FileNotFoundException{
-        if(!"r".equals(mode))throw new FileNotFoundException();File file=file(uri);String id=uri.getLastPathSegment();
-        // Pipe delivers plaintext only to an authorized caller, never as a public file.
-        return openPipeHelper(uri,getType(uri),null,file,(output,u,type,opts,encrypted)->{
-            try(OutputStream out=new ParcelFileDescriptor.AutoCloseOutputStream(output)){byte[] plain=readVerified(getContext(),u,PortableBackup.MAX_BYTES);try{out.write(plain);}finally{java.util.Arrays.fill(plain,(byte)0);}}catch(Exception e){android.util.Log.w("MetalPrices","Attachment unavailable");}
-        });
+        if(!"r".equals(mode))throw new FileNotFoundException();file(uri);
+        try{ParcelFileDescriptor[] pipe=ParcelFileDescriptor.createReliablePipe();try{
+            READERS.execute(()->{byte[] plain=null;try{plain=readVerified(getContext(),uri,PortableBackup.MAX_BYTES);FileOutputStream out=new FileOutputStream(pipe[1].getFileDescriptor());out.write(plain);out.flush();pipe[1].close();}catch(Exception e){try{pipe[1].closeWithError("Attachment unavailable");}catch(IOException ignored){}}finally{if(plain!=null)java.util.Arrays.fill(plain,(byte)0);}});
+            return pipe[0];
+        }catch(RuntimeException e){pipe[0].close();pipe[1].close();throw e;}}catch(Exception e){throw new FileNotFoundException("Attachment unavailable");}
     }
     @Override public String getType(Uri uri){return getContext().getSharedPreferences(META,0).getString(uri.getLastPathSegment(),"application/octet-stream");}
     @Override public Cursor query(Uri uri,String[] projection,String selection,String[] args,String sort){String[] columns=projection==null?new String[]{OpenableColumns.DISPLAY_NAME,OpenableColumns.SIZE}:projection;MatrixCursor c=new MatrixCursor(columns);try{File f=file(uri);Object[] row=new Object[columns.length];for(int i=0;i<columns.length;i++)row[i]=OpenableColumns.DISPLAY_NAME.equals(columns[i])?f.getName():OpenableColumns.SIZE.equals(columns[i])?getContext().getSharedPreferences(META,0).getLong(f.getName()+":size",0):null;c.addRow(row);}catch(Exception ignored){}return c;}

@@ -343,7 +343,7 @@ public class DeviceRegressionTest {
         assertEquals(1,ledger.visible("sales38").length());
     }
     @Test public void historySharesWriterAndRejectsClockRollback()throws Exception{
-        ledger.write("hold33",new JSONArray().put(holding(0)));long now=QuoteEngine.now();setQuotes(3100,now);
+        ledger.write("hold33",new JSONArray().put(holding(0)));long now=QuoteEngine.now()/QuoteEngine.HOUR*QuoteEngine.HOUR+1000;setQuotes(3100,now);
         assertTrue(PortfolioHistory.record(context,prefs,now));assertTrue(PortfolioHistory.record(context,prefs,now+1000));
         assertFalse(PortfolioHistory.record(context,prefs,now));assertEquals(1,ledger.visible("history37").length());
         assertEquals(now+1000,ledger.visible("history37").getJSONObject(0).getLong("time"));
@@ -360,5 +360,39 @@ public class DeviceRegressionTest {
             PortableBackup.restore(context,prefs,root);
             assertArrayEquals(image,AttachmentProvider.readVerified(context,Uri.parse(ledger.visible("hold33").getJSONObject(0).getString("photo45")),image.length));
         }finally{output.delete();java.util.Arrays.fill(password,'\0');}
+    }
+
+    @Test public void archiveParserStrictAndAuthenticated()throws Exception{
+        JSONObject root=PortableBackup.create(context,prefs);char[] pw="fixture-password".toCharArray();
+        byte[] encrypted=BackupCodec.encode(root,pw).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        JSONObject envelope=ArchiveReader.read(new java.io.ByteArrayInputStream(encrypted),encrypted.length);
+        JSONObject decoded=BackupCodec.decode(envelope,pw,plain->ArchiveReader.read(new java.io.ByteArrayInputStream(plain),PortableBackup.MAX_ARCHIVE_BYTES));
+        assertEquals(2,decoded.getInt("schema"));
+        try{BackupCodec.decode(envelope,"wrong".toCharArray(),plain->ArchiveReader.read(new java.io.ByteArrayInputStream(plain),PortableBackup.MAX_ARCHIVE_BYTES));fail("Wrong password");}catch(javax.crypto.AEADBadTagException expected){}
+        for(String json:new String[]{"{\"a\":1,\"a\":2}","{} {}","["+"[".repeat(65)+"0"+"]".repeat(66)}){
+            try{ArchiveReader.read(new java.io.ByteArrayInputStream(json.getBytes(java.nio.charset.StandardCharsets.UTF_8)),1024);fail("Invalid archive");}catch(Exception expected){}
+        }
+        try{ArchiveReader.read(new java.io.ByteArrayInputStream(encrypted),10);fail("Limit");}catch(java.io.IOException expected){}
+    }
+    @Test public void partialRestoreRequiresConsentAndPreservesAbsentData()throws Exception{
+        ledger.write("hold33",new JSONArray().put(holding(0)));
+        ledger.write("sales38",new JSONArray().put(holding(1).put("sale",123).put("sold",1700000000000L)));
+        JSONObject partial=new JSONObject().put("holdings",new JSONArray().put(holding(2))).put("alerts",new JSONArray());
+        try{PortableBackup.restore(context,prefs,partial);fail("Implicit partial restore");}catch(java.io.IOException expected){}
+        assertEquals(0,ledger.visible("hold33").getJSONObject(0).getInt("m"));
+        PortableBackup.restore(context,prefs,partial,true);
+        assertEquals(2,ledger.visible("hold33").getJSONObject(0).getInt("m"));
+        assertEquals(1,ledger.visible("sales38").length());
+    }
+    @Test public void corruptAttachmentReportsPipeError()throws Exception{
+        String ref=AttachmentProvider.store(context,new byte[]{1,2,3},"image/png");Uri uri=Uri.parse(ref);
+        java.io.File file=new java.io.File(new java.io.File(context.getFilesDir(),AttachmentProvider.DIR),uri.getLastPathSegment());
+        try(java.io.FileOutputStream out=new java.io.FileOutputStream(file)){out.write(0);}
+        try(android.os.ParcelFileDescriptor fd=context.getContentResolver().openFileDescriptor(uri,"r")){
+            assertNotNull(fd);
+            java.io.FileInputStream input=new java.io.FileInputStream(fd.getFileDescriptor());
+            assertEquals(-1,input.read());
+            try{fd.checkError();fail("Corrupt attachment reported as success");}catch(java.io.IOException expected){}
+        }
     }
 }

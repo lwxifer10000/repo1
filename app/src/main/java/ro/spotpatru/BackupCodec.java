@@ -63,10 +63,13 @@ final class BackupCodec {
         // Writer.write(String,...) may copy: limit each chunk to a small buffer.
         while(start<str.length()){int count=Math.min(8192,str.length()-start);w.write(str,start,count);start+=count;}w.write('"');
     }
-    static JSONObject decode(JSONObject input,char[] password)throws Exception{
+    static void requireConsent(char[] password,boolean plaintextConfirmed){if(password.length==0&&!plaintextConfirmed)throw new IllegalArgumentException("Encryption or explicit plaintext consent required");}
+    interface Decoder { JSONObject parse(byte[] plain)throws Exception; }
+    static JSONObject decode(JSONObject input,char[] password)throws Exception{return decode(input,password,plain->new JSONObject(new String(plain,StandardCharsets.UTF_8)));}
+    static JSONObject decode(JSONObject input,char[] password,Decoder decoder)throws Exception{
         if(!MAGIC.equals(input.optString("format")))return input;
         if(password.length==0)throw new IllegalArgumentException("Password required");
         Base64.Decoder b=Base64.getDecoder();byte[] salt=b.decode(input.getString("salt")),iv=b.decode(input.getString("iv"));if(salt.length!=16||iv.length!=12)throw new IllegalArgumentException("Invalid envelope");
-        byte[] key=derive(password,salt);try{Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");cipher.init(Cipher.DECRYPT_MODE,new SecretKeySpec(key,"AES"),new GCMParameterSpec(128,iv));cipher.updateAAD(MAGIC.getBytes(StandardCharsets.UTF_8));return new JSONObject(new String(cipher.doFinal(b.decode(input.getString("payload"))),StandardCharsets.UTF_8));}finally{java.util.Arrays.fill(key,(byte)0);}
+        byte[] key=derive(password,salt);try{Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");cipher.init(Cipher.DECRYPT_MODE,new SecretKeySpec(key,"AES"),new GCMParameterSpec(128,iv));cipher.updateAAD(MAGIC.getBytes(StandardCharsets.UTF_8));byte[] encrypted=b.decode(input.getString("payload")),plain=null;try{plain=cipher.doFinal(encrypted);return decoder.parse(plain);}finally{java.util.Arrays.fill(encrypted,(byte)0);if(plain!=null)java.util.Arrays.fill(plain,(byte)0);}}finally{java.util.Arrays.fill(key,(byte)0);}
     }
 }

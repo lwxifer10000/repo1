@@ -14,12 +14,19 @@ final class PortfolioHistory {
             PortfolioMetrics metrics=PortfolioMetrics.compute(holdings,marks,fresh);
             if(!metrics.fresh||!metrics.known||!Double.isFinite(metrics.value)||!Double.isFinite(metrics.cost))return false;
             JSONArray points=ledger.visible("history37");
-            long latest=points.length()==0?0:points.getJSONObject(points.length()-1).optLong("time");
-            if(at<latest)return false; // a clock rollback never replaces a newer observation
             JSONObject point=new JSONObject().put("time",at).put("value",metrics.value).put("cost",metrics.cost);
-            if(latest>0&&at-latest<QuoteEngine.HOUR)points.put(points.length()-1,point);else points.put(point);
-            while(points.length()>10000)points.remove(0);
+            if(!append(points,point))return false;
             ledger.write("history37",points);return true;
         }
+    }
+    // Bucket by UTC hour, not by time since the last replacement.
+    static boolean append(JSONArray points,JSONObject point)throws JSONException {
+        long at=point.getLong("time"),latest=0;int index=-1;
+        if(at<=0)return false;
+        for(int i=0;i<points.length();i++){long t=points.getJSONObject(i).optLong("time");if(t>=latest){latest=t;index=i;}}
+        if(at<latest)return false;
+        if(index>=0&&at/QuoteEngine.HOUR==latest/QuoteEngine.HOUR)points.put(index,point);
+        else points.put(point);
+        return true;
     }
 }
