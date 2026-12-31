@@ -42,7 +42,7 @@ final class Ledger extends SQLiteOpenHelper {
     void put(SQLiteDatabase db,String name,JSONArray a)throws Exception{ContentValues v=new ContentValues();v.put("name",name);v.put("payload",seal(name,normalize(a).toString()));db.insertWithOnConflict("state",null,v,SQLiteDatabase.CONFLICT_REPLACE);}
     synchronized JSONArray read(String name){
         try{SQLiteDatabase db=getWritableDatabase();String encrypted=raw(db,name);
-            if(encrypted!=null)return new JSONArray(open(name,encrypted));
+            if(encrypted!=null){JSONArray result=new JSONArray(open(name,encrypted));if(legacy.contains(name))legacy.edit().remove(name).commit();return result;}
             JSONArray incoming=normalize(new JSONArray(legacy.getString(name,"[]")));put(db,name,incoming);legacy.edit().remove(name).commit();return incoming;
         }catch(Exception e){throw new IllegalStateException("Ledger unavailable; original data not overwritten",e);}
     }

@@ -38,4 +38,22 @@ public class EngineTest {
         Ledger.normalize(a);String first=a.getJSONObject(0).getString("id119");assertNotEquals(first,a.getJSONObject(1).getString("id119"));Ledger.normalize(a);assertEquals(first,a.getJSONObject(0).getString("id119"));
     }
     @Test public void futuresTrend(){TreeMap<LocalDate,Double> values=new TreeMap<>();values.put(LocalDate.of(2026,1,1),100.);values.put(LocalDate.of(2026,1,2),101.);values.put(LocalDate.of(2026,1,3),103.);assertTrue(Trend.streak(values,"fixture").contains("2 sesiuni"));}
+
+    android.content.SharedPreferences prefs(){
+        java.util.Map<String,Object> data=new java.util.HashMap<>();
+        java.lang.reflect.InvocationHandler editor=(proxy,m,args)->{switch(m.getName()){case "putString":data.put((String)args[0],args[1]);return proxy;case "apply":return null;case "commit":return true;default:throw new UnsupportedOperationException(m.getName());}};
+        return (android.content.SharedPreferences)java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),new Class[]{android.content.SharedPreferences.class},(proxy,m,args)->{switch(m.getName()){case "getString":return data.getOrDefault(args[0],args[1]);case "edit":return java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),new Class[]{android.content.SharedPreferences.Editor.class},editor);default:throw new UnsupportedOperationException(m.getName());}});
+    }
+    @Test public void partialRefreshDoesNotChangeOtherMetalTime()throws Exception{
+        android.content.SharedPreferences p=prefs();long n=QuoteEngine.now();
+        JSONObject first=new JSONObject().put("source",1).put("usd",100).put("market",n-3*QuoteEngine.HOUR).put("fetched",n-3*QuoteEngine.HOUR);
+        QuoteEngine.merge(p,new JSONObject().put("metals",new JSONObject().put("XAG",first)));
+        JSONObject gold=new JSONObject().put("source",1).put("usd",3000).put("market",n-1000).put("fetched",n);
+        QuoteEngine.merge(p,new JSONObject().put("metals",new JSONObject().put("XAU",gold)));
+        assertEquals(first.getLong("market"),QuoteEngine.entry(p,"XAG").getLong("market"));
+        assertTrue(Double.isNaN(QuoteEngine.price(p,"XAG","USD",true)));
+        assertEquals(3000/QuoteEngine.OZ,QuoteEngine.price(p,"XAU","USD",true),1e-8);
+        QuoteEngine.merge(p,new JSONObject().put("metals",new JSONObject().put("XAU",first)));
+        assertEquals(3000,QuoteEngine.entry(p,"XAU").getDouble("usd"),0);
+    }
 }

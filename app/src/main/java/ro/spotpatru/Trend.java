@@ -26,7 +26,7 @@ final class Trend {
  if(!base.equals("USD")){
  JSONObject fx=Quotes.get("https://api.frankfurter.dev/v1/"+start.minusDays(7)+".."+end+"?base=USD&symbols="+base).getJSONObject("rates");
  TreeMap<LocalDate,Double> rates=new TreeMap<>();Iterator<String> it=fx.keys();while(it.hasNext()){String d=it.next();rates.put(LocalDate.parse(d),fx.getJSONObject(d).getDouble(base));}
- for(Map.Entry<LocalDate,Double> e:values.entrySet())e.setValue(e.getValue()*rates.floorEntry(e.getKey()).getValue());
+ for(Iterator<Map.Entry<LocalDate,Double>> i=values.entrySet().iterator();i.hasNext();){Map.Entry<LocalDate,Double> e=i.next();Map.Entry<LocalDate,Double> rate=rates.floorEntry(e.getKey());if(rate==null||!QuoteEngine.positive(rate.getValue()))i.remove();else e.setValue(e.getValue()*rate.getValue());}if(values.size()<2)throw new java.io.IOException("Insufficient FX");
  }
  return remember(base,code,values,"Yahoo futures");
  }
@@ -36,7 +36,12 @@ final class Trend {
  try(java.io.BufferedReader reader=new java.io.BufferedReader(new java.io.InputStreamReader(c.getInputStream(),"UTF-8"))){StringBuilder b=new StringBuilder();String l;while((l=reader.readLine())!=null)b.append(l);return new JSONObject(b.toString());}
  }finally{c.disconnect();}
  }
- static final java.util.concurrent.ConcurrentHashMap<String,long[]> dates=new java.util.concurrent.ConcurrentHashMap<>();
+ static final class Series{final long[] dates;final double[] values;Series(long[] dates,double[] values){this.dates=dates;this.values=values;}}
+ static final java.util.concurrent.ConcurrentHashMap<String,Series> series=new java.util.concurrent.ConcurrentHashMap<>();
+ static Series snapshot(String id){return series.get(id);}
+ static void load(android.content.SharedPreferences prefs,String id){if(series.containsKey(id))return;try{JSONArray a=new JSONArray(prefs.getString("trend119:"+id,"[]"));if(a.length()<2||a.length()>400)return;long[] dates=new long[a.length()];double[] values=new double[a.length()];for(int i=0;i<a.length();i++){JSONArray x=a.getJSONArray(i);dates[i]=x.getLong(0);values[i]=x.getDouble(1);if(!QuoteEngine.positive(values[i])||(i>0&&dates[i]<=dates[i-1]))return;}series.putIfAbsent(id,new Series(dates,values));}catch(Exception ignored){}}
+ static void save(android.content.SharedPreferences prefs,String id){Series snap=snapshot(id);if(snap==null)return;try{JSONArray a=new JSONArray();for(int i=0;i<snap.dates.length;i++)a.put(new JSONArray().put(snap.dates[i]).put(snap.values[i]));prefs.edit().putString("trend119:"+id,a.toString()).apply();}catch(Exception ignored){}}
+
  static final java.util.concurrent.ConcurrentHashMap<String,double[]> hourly=new java.util.concurrent.ConcurrentHashMap<>();
  static final java.util.concurrent.ConcurrentHashMap<String,Long> hourlyTimes=new java.util.concurrent.ConcurrentHashMap<>();
  static final java.util.Set<String> hourlyBusy=java.util.concurrent.ConcurrentHashMap.newKeySet();
@@ -53,8 +58,8 @@ final class Trend {
  hourly.put(id,a.stream().mapToDouble(Double::doubleValue).toArray());
  }catch(Exception e){hourly.remove(id);}finally{hourlyTimes.put(id,System.currentTimeMillis());hourlyBusy.remove(id);}}).start();
  }
- static final java.util.concurrent.ConcurrentHashMap<String,double[]> charts=new java.util.concurrent.ConcurrentHashMap<>();
- static String remember(String base,String code,NavigableMap<LocalDate,Double> values,String source){dates.put(base+code,values.keySet().stream().mapToLong(LocalDate::toEpochDay).toArray());charts.put(base+code,values.values().stream().mapToDouble(Double::doubleValue).toArray());return streak(values,source);}
+ 
+ static String remember(String base,String code,NavigableMap<LocalDate,Double> values,String source){series.put(base+code,new Series(values.keySet().stream().mapToLong(LocalDate::toEpochDay).toArray(),values.values().stream().mapToDouble(Double::doubleValue).toArray()));return streak(values,source);}
  static String streak(NavigableMap<LocalDate,Double> values,String source){
  Iterator<Map.Entry<LocalDate,Double>> it=values.descendingMap().entrySet().iterator();
  Map.Entry<LocalDate,Double> latest=it.next(),last=latest;int direction=0,count=0;
