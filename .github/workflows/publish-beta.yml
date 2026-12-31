@@ -1,84 +1,199 @@
 name: Metal Prices verified Beta publication
 on:
+  push:
+    branches: [metal-prices-11.9-beta]
+    paths: ['.github/workflows/publish-beta.yml']
   workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
   actions: read
 concurrency:
   group: metal-prices-11.9-beta-publication
   cancel-in-progress: false
+env:
+  SOURCE_COMMIT: 13c712b449d293deb5312f239ea07ec00d2c34fc
+  BOOTSTRAP_COMMIT: 1089eeb357c29fe9656572bf2c7ed7ca7e5706ef
+  CANDIDATE_RUN: '52974757229'
+  CANDIDATE_CERT: 708bbc01407206bfe5d936fb77f836a825fe1d550aedc599b4cb892409d26a0f
+  CANDIDATE_SHA256: cbc0a72a424f1e2b4bc49b483173b10a8eef9ad031790ce1fed0ccd29913bca5
+  OLD_CERT: b64704b01e931c1e22b49040ab294cf03fba1b7a36fd756c8663f5aa7e2e3ad7
 jobs:
-  publish:
+  signed-apk-smoke:
     if: github.ref == 'refs/heads/metal-prices-11.9-beta'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [36, 37]
+    env:
+      DEVICE_API: ${{ matrix.api }}
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
-      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
-        with:
-          distribution: temurin
-          java-version: '17'
-      - name: Confirm original key, wait for validation, sign and publish only Beta
+      - name: Install Android SDK and AVD
+        run: |
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/metal-avd" ANDROID_USER_HOME="$RUNNER_TEMP/metal-android"
+          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_USER_HOME=$ANDROID_USER_HOME" >> "$GITHUB_ENV"
+          mkdir -p "$ANDROID_AVD_HOME" "$ANDROID_USER_HOME"
+          manager="$(find "${ANDROID_HOME}" -type f -name sdkmanager -print -quit)"
+          test -n "$manager"
+          image="system-images;android-${DEVICE_API};google_apis;x86_64"
+          target="android-${DEVICE_API}"
+          if [ "$DEVICE_API" = 37 ]; then
+            target="android-37.0"
+            list="$RUNNER_TEMP/metal-sdk-packages.txt"
+            "$manager" --list > "$list"
+            image=""
+            for tag in default google_apis google_apis_ps16k; do
+              candidate="system-images;${target};${tag};x86_64"
+              if grep -F "$candidate " "$list" >/dev/null; then image="$candidate"; break; fi
+            done
+            if [ -z "$image" ]; then echo "::error::No Android 17 x86_64 system image found"; grep -F "system-images;android-37" "$list" || true; exit 1; fi
+          fi
+          echo "Selected system image: $image"
+          "${manager}" "platforms;android-36" "platform-tools" "emulator" "$image"
+          avd="$(dirname "$manager")/avdmanager"
+          mkdir -p "$ANDROID_AVD_HOME" "$ANDROID_USER_HOME"
+          avd_path="$ANDROID_AVD_HOME/metal-validation.avd"
+          echo no | "$avd" create avd --force --name metal-validation --path "$avd_path" --package "$image"
+          test -f "$avd_path/config.ini"
+          if [ ! -f "$ANDROID_AVD_HOME/metal-validation.ini" ]; then
+            printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=%s\n' "$avd_path" "$target" > "$ANDROID_AVD_HOME/metal-validation.ini"
+          fi
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx metal-validation
+          test -e /dev/kvm
+          sudo chmod a+rw /dev/kvm
+      - name: Verify the exact signed APK and test installation
         env:
           GH_TOKEN: ${{ github.token }}
-          SIGNING_KEY_B64: ${{ secrets.METAL_KEYSTORE_B64 || secrets.METAL_KEYSTORE_BASE64 }}
-          METAL_STORE_PASSWORD: ${{ secrets.METAL_STORE_PASSWORD }}
-          METAL_KEY_ALIAS: ${{ secrets.METAL_KEY_ALIAS }}
-          METAL_KEY_PASSWORD: ${{ secrets.METAL_KEY_PASSWORD }}
         shell: bash
         run: |
           set -euo pipefail
-          test "$GITHUB_REF" = refs/heads/metal-prices-11.9-beta
-          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          if [ -z "$SIGNING_KEY_B64" ] || [ -z "$METAL_STORE_PASSWORD" ] || [ -z "$METAL_KEY_ALIAS" ] || [ -z "$METAL_KEY_PASSWORD" ]; then
-            echo "::error::Original Metal Prices keystore and associated private GitHub secrets are required. No release created."
-            exit 1
-          fi
-          work="$(mktemp -d "$RUNNER_TEMP/metal-release.XXXXXX")"
-          chmod 700 "$work"
-          trap 'rm -rf "$work"' EXIT
-          export METAL_KEYSTORE="$work/original.jks"
-          umask 077
-          printf '%s' "$SIGNING_KEY_B64" | base64 -d > "$METAL_KEYSTORE"
-          unset SIGNING_KEY_B64
+          export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          work="$(mktemp -d "$RUNNER_TEMP/metal-signed-smoke.XXXXXX")"
+          gh run download "$CANDIDATE_RUN" --repo "$GITHUB_REPOSITORY" --name metal-prices-119-signed-candidate --dir "$work"
+          test "$(cat "$work/source-commit.txt")" = "$SOURCE_COMMIT"
+          test "$(cat "$work/certificate-sha256.txt")" = "$CANDIDATE_CERT"
+          (cd "$work" && sha256sum -c Metal-Prices-11.9-SHA256SUMS.txt)
+          echo "$CANDIDATE_SHA256  $work/Metal-Prices-11.9.apk" | sha256sum -c -
           gh release download v11.8-beta --repo "$GITHUB_REPOSITORY" --pattern Metal-Prices-11.8.apk --pattern SHA256SUMS.txt --dir "$work"
           (cd "$work" && sha256sum -c SHA256SUMS.txt)
           signer="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)"
           fingerprint() {
             "$signer" verify --print-certs "$1" | sed -nE 's/^.*[Cc]ertificate SHA-256 digest: ([0-9a-fA-F]{64})[[:space:]]*$/\1/p' | tr '[:upper:]' '[:lower:]' | sort -u
           }
-          old="$(fingerprint "$work/Metal-Prices-11.8.apk")"
-          expected="b64704b01e931c1e22b49040ab294cf03fba1b7a36fd756c8663f5aa7e2e3ad7"
-          if [ "$old" != "$expected" ]; then echo "::error::Released 11.8 certificate differs from the verified original; publication blocked."; exit 1; fi
-          candidate="$(keytool -exportcert -keystore "$METAL_KEYSTORE" -alias "$METAL_KEY_ALIAS" -storepass:env METAL_STORE_PASSWORD | sha256sum | cut -d' ' -f1)"
-          if [ "$candidate" != "$old" ]; then echo "::error::Previous APK certificate differs; publication blocked."; exit 1; fi
-          for workflow in "Metal Prices validation" "Metal Prices device regression"; do
-            run=""
-            for attempt in $(seq 1 12); do
-              run="$(gh run list --repo "$GITHUB_REPOSITORY" --commit "$GITHUB_SHA" --event push --json databaseId,workflowName | jq -r --arg name "$workflow" '[.[] | select(.workflowName == $name)][0].databaseId // empty')"
-              [ -z "$run" ] || break
-              sleep 5
-            done
-            test -n "$run"
-            timeout 900 gh run watch "$run" --repo "$GITHUB_REPOSITORY" --exit-status
+          test "$(fingerprint "$work/Metal-Prices-11.9.apk")" = "$CANDIDATE_CERT"
+          test "$(fingerprint "$work/Metal-Prices-11.8.apk")" = "$OLD_CERT"
+          "$(dirname "$signer")/aapt" dump badging "$work/Metal-Prices-11.9.apk" | grep "package: name='ro.spotpatru' versionCode='108' versionName='11.9-beta'"
+          adb start-server
+          emulator -avd metal-validation -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect -memory 2048 > /tmp/metal-signed-emulator.log 2>&1 &
+          pid=$!
+          trap 'adb emu kill || true; tail -100 /tmp/metal-signed-emulator.log; rm -rf "$work"' EXIT
+          for i in $(seq 1 100); do
+            kill -0 "$pid" || { echo "::error::Emulator exited before boot"; exit 1; }
+            if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ]; then break; fi
+            sleep 3
           done
-          manager="$(find "$ANDROID_HOME" -type f -name sdkmanager -print -quit)"
-          if [ ! -d "$ANDROID_HOME/platforms/android-36" ]; then "$manager" "platforms;android-36"; fi
-          echo "423cb469ccc0ecc31f0e4e1c309976198ccb734cdcbb7029d4bda0f18f57e8d9  gradle/wrapper/gradle-wrapper.jar" | sha256sum -c -
-          bash gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleRelease
-          apk="$work/Metal-Prices-11.9.apk"
-          cp app/build/outputs/apk/release/app-release.apk "$apk"
-          actual="$(fingerprint "$apk")"
-          test "$actual" = "$old"
-          echo "Verified original certificate SHA-256: $actual"
-          aapt="$(dirname "$signer")/aapt"
-          "$aapt" dump badging "$apk" | grep "package: name='ro.spotpatru' versionCode='108' versionName='11.9-beta'"
-          (cd "$work" && sha256sum Metal-Prices-11.9.apk > Metal-Prices-11.9-SHA256SUMS.txt)
-          if gh release view v11.9-beta --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "::error::v11.9-beta already exists; refusing to replace it."
+          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
+          test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = "$DEVICE_API"
+          case "$(adb get-serialno)" in emulator-*) ;; *) echo "::error::Not a disposable emulator"; exit 1;; esac
+          adb shell input keyevent 82
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+          adb shell wm size 1080x1920
+          adb shell wm density 360
+          adb install "$work/Metal-Prices-11.8.apk"
+          adb shell dumpsys package ro.spotpatru | grep 'versionCode=107'
+          # Different signing keys MUST reject the update without modifying the installed data.
+          if adb install -r "$work/Metal-Prices-11.9.apk" > "$work/update-result.txt" 2>&1; then
+            echo "::error::Unexpectedly accepted a different signing certificate"; exit 1
+          fi
+          cat "$work/update-result.txt"
+          grep -F 'INSTALL_FAILED_UPDATE_INCOMPATIBLE' "$work/update-result.txt"
+          adb shell dumpsys package ro.spotpatru | grep 'versionCode=107'
+          echo "PASS: incompatible direct update rejected and original 11.8 remains installed"
+          # The following uninstall affects only the disposable emulator, never a user's phone.
+          adb uninstall ro.spotpatru
+          adb install "$work/Metal-Prices-11.9.apk"
+          adb shell dumpsys package ro.spotpatru | grep 'versionCode=108'
+          adb shell am start -W -n ro.spotpatru/.Spot
+          found=0
+          for i in $(seq 1 5); do
+            if timeout 20 adb shell uiautomator dump /sdcard/metal-signed-ui.xml >/dev/null 2>&1 && adb exec-out cat /sdcard/metal-signed-ui.xml > "$work/ui.xml" && grep -Eq 'Portofoliu|Portfolio' "$work/ui.xml"; then found=1; break; fi
+            sleep 2
+          done
+          if [ "$found" != 1 ]; then
+            echo "::error::Final signed APK did not show the main navigation"
+            adb logcat -d -t 200 -s AndroidRuntime MetalPrices || true
             exit 1
           fi
+          echo "PASS: exact final signed APK installed and launched on Android API $DEVICE_API"
+          adb install -r "$work/Metal-Prices-11.9.apk"
+          adb shell dumpsys package ro.spotpatru | grep 'versionCode=108'
+          echo "PASS: APK with the new permanent key permits same-key reinstall/update"
+  publish:
+    needs: signed-apk-smoke
+    if: github.ref == 'refs/heads/metal-prices-11.9-beta'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          fetch-depth: 0
+      - name: Publish only the validated and privately backed-up Beta
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = refs/heads/metal-prices-11.9-beta
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git merge-base --is-ancestor "$SOURCE_COMMIT" HEAD
+          # After the source was tested, only these publication instructions may differ.
+          git diff --name-only "$SOURCE_COMMIT" HEAD | while IFS= read -r path; do
+            case "$path" in
+              .github/workflows/bootstrap-beta-signing.yml|.github/workflows/publish-beta.yml|README.md) ;;
+              *) echo "::error::Source changed since the signed candidate: $path"; exit 1;;
+            esac
+          done
+          for id in 52974195059 52974195103; do
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha == $sha and .status == "completed" and .conclusion == "success"' >/dev/null
+          done
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$CANDIDATE_RUN" | jq -e --arg sha "$BOOTSTRAP_COMMIT" '.head_sha == $sha and .status == "completed" and .conclusion == "success"' >/dev/null
+          work="$(mktemp -d "$RUNNER_TEMP/metal-beta-publish.XXXXXX")"
+          trap 'rm -rf "$work"' EXIT
+          gh run download "$CANDIDATE_RUN" --repo "$GITHUB_REPOSITORY" --name metal-prices-119-signed-candidate --dir "$work"
+          apk="$work/Metal-Prices-11.9.apk"
+          test "$(cat "$work/source-commit.txt")" = "$SOURCE_COMMIT"
+          test "$(cat "$work/certificate-sha256.txt")" = "$CANDIDATE_CERT"
+          (cd "$work" && sha256sum -c Metal-Prices-11.9-SHA256SUMS.txt)
+          echo "$CANDIDATE_SHA256  $apk" | sha256sum -c -
+          signer="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)"
+          actual="$("$signer" verify --print-certs "$apk" | sed -nE 's/^.*[Cc]ertificate SHA-256 digest: ([0-9a-fA-F]{64})[[:space:]]*$/\1/p' | tr '[:upper:]' '[:lower:]' | sort -u)"
+          test "$actual" = "$CANDIDATE_CERT"
+          "$(dirname "$signer")/aapt" dump badging "$apk" | grep "package: name='ro.spotpatru' versionCode='108' versionName='11.9-beta'"
+          if gh release view v11.9-beta --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::11.9 Beta already exists; refusing to overwrite it"; exit 1
+          fi
           current="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/metal-prices-11.9-beta" --jq '.object.sha')"
-          if [ "$current" != "$GITHUB_SHA" ]; then echo "::error::A newer Beta commit exists; publication blocked."; exit 1; fi
-          gh release create v11.9-beta "$apk" "$work/Metal-Prices-11.9-SHA256SUMS.txt" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false --title "Metal Prices 11.9 Beta" --notes "11.9 Beta: encrypted ledger and backups, unified spot quotes and alerts, historical FX, migration validation and removal of gemstone/AI integrations. Signed with the same certificate as 11.8. No Stable release."
-          gh release view v11.9-beta --repo "$GITHUB_REPOSITORY" --json isPrerelease,tagName,url --jq 'select(.isPrerelease == true and .tagName == "v11.9-beta") | .url'
+          test "$current" = "$GITHUB_SHA"
+          cat > "$work/release-notes.md" <<'NOTES'
+          ## Metal Prices 11.9 Beta
+          **ATENȚIE — schimbare unică a cheii de semnare.** Android nu poate instala acest APK direct peste 11.8 Beta. Nu dezinstala versiunea veche înainte de a exporta, verifica și păstra backupul în afara aplicației. Versiunea 11.8 rămâne disponibilă. Backupul integrat în 11.8 salvează pozițiile și alertele; pentru istoricul vânzărilor, detaliile și documentele accesibile folosește utilitarul de recuperare ADB descris în README. După verificarea backupului: dezinstalare 11.8, instalare 11.9 și restaurare din Setări. Reconfigurează cheile API și protecția biometrică.
+          
+          **IMPORTANT — one-time signing-key transition.** Back up and verify all wanted data outside the application before uninstalling 11.8; Android rejects the incompatible direct update. See the migration instructions and read-only recovery utility in the source commit.
+          
+          - Unified quotes, freshness and FX; reliable price alerts.
+          - Encrypted ledger and optional portable encrypted backups; attachment recovery.
+          - Removed gemstone/AI section 11; existing metal features retained.
+          - 16 unit tests, 20 Android integration tests across Android 16 and 17, 3 recovery-helper tests.
+          - Actual signed APK verified for both Android 16 and 17; incompatible direct update intentionally rejected and fresh launch verified.
+          - New permanent release certificate: 708bbc01407206bfe5d936fb77f836a825fe1d550aedc599b4cb892409d26a0f.
+          - Existing release and new private key backup retained. Beta only; no Stable release.
+          NOTES
+          gh release create v11.9-beta "$apk" "$work/Metal-Prices-11.9-SHA256SUMS.txt" --repo "$GITHUB_REPOSITORY" --target "$SOURCE_COMMIT" --prerelease --latest=false --title "Metal Prices 11.9 Beta" --notes-file "$work/release-notes.md"
+          gh release view v11.9-beta --repo "$GITHUB_REPOSITORY" --json isPrerelease,isDraft,tagName,url --jq 'select(.isPrerelease == true and .isDraft == false and .tagName == "v11.9-beta") | .url'
