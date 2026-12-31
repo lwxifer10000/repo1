@@ -50,7 +50,7 @@ assert b["alerts33"][0]["v"]==100 and "sales38" in b and "history37" in b
 print("LEGACY EXPORT PASS: actual 11.8 package data exported without modifying device")
 PY_CHECK
 adb install -r "$work/new-fixture.apk"
-adb shell dumpsys package ro.spotpatru | grep 'versionCode=108'
+adb shell dumpsys package ro.spotpatru | grep 'versionCode=109'
 # A standard phone viewport; default AVD images can be 320x640 with different density.
 adb shell wm size 1080x1920
 adb shell wm density 360
@@ -101,5 +101,5 @@ if [ "$found_fixture" != 1 ]; then
   adb logcat -d -t 200 -s AndroidRuntime MetalPrices || true
   exit 1
 fi
-echo "UPGRADE PASS: Android installed v11.9 over v11.8 using a common disposable test certificate, and displayed the preserved portfolio fixture."
+echo "UPGRADE PASS: Android installed v11.10 over v11.8 using a common disposable test certificate, and displayed the preserved portfolio fixture."
 # Test exact release (not debuggable) without relying on or changing its production signature.

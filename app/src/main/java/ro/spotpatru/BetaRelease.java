@@ -19,6 +19,13 @@ final class BetaRelease {
         for(int i=0;i<parts.length;i++) if(m.group(i+1)!=null) parts[i]=Long.parseLong(m.group(i+1));
         return new BetaRelease(value,parts);
     }
+    boolean matchesApk(String name) {
+        // A release may not advertise an older APK under a newer tag.
+        String versionText=tag.replaceFirst("^v", "");
+        String core=versionText.substring(0, versionText.indexOf("-beta"));
+        if(versionText.endsWith("-beta")) return name.equals("Metal-Prices-"+core+".apk") || name.equals("Metal-Prices-"+versionText+".apk");
+        return name.equals("Metal-Prices-"+versionText+".apk");
+    }
     int compare(BetaRelease other) {
         for(int i=0;i<version.length;i++) if(version[i]!=other.version[i]) return Long.compare(version[i],other.version[i]);
         return 0;
@@ -34,7 +41,7 @@ final class BetaRelease {
             boolean apk=false;
             for(int j=0;j<assets.length();j++) {
                 JSONObject asset=assets.optJSONObject(j);
-                if(asset!=null&&asset.optString("name","").matches("Metal-Prices-[0-9][0-9.]*\\.apk")&&asset.optLong("size",0)>0) { apk=true; break; }
+                if(asset!=null&&candidate.matchesApk(asset.optString("name",""))&&asset.optLong("size",0)>0) { apk=true; break; }
             }
             if(apk&&(best==null||candidate.compare(best)>0)) best=candidate;
         }

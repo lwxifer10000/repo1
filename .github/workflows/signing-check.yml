@@ -9,6 +9,7 @@ permissions:
 jobs:
   verify-key:
     if: github.ref == 'refs/heads/metal-prices-11.9-beta'
+    environment: metal-prices-beta-signing
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -33,7 +34,7 @@ jobs:
           set +x
           set -euo pipefail
           if [ -z "$METAL_KEYSTORE_B64$METAL_STORE_PASSWORD$METAL_KEY_ALIAS$METAL_KEY_PASSWORD" ]; then
-            echo 'SKIPPED: No authorized permanent signing credentials configured in GitHub Actions.'
-            exit 0
+            echo 'Required permanent signing credentials unavailable.'
+            exit 1
           fi
           bash scripts/verify-permanent-key.sh

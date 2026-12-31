@@ -15,7 +15,7 @@ final class Quotes {
     static JSONObject get(String url)throws Exception{return request(url,null,"");}
     static JSONObject request(String url,String header,String key)throws Exception {
         HttpsURLConnection c=(HttpsURLConnection)new URL(url).openConnection();
-        try{c.setRequestProperty("User-Agent","MetalPrices/11.9 (Android)");c.setRequestProperty("Accept","application/json");c.setConnectTimeout(10000);c.setReadTimeout(12000);c.setInstanceFollowRedirects(false);if(header!=null)c.setRequestProperty(header,key);
+        try{c.setRequestProperty("User-Agent","MetalPrices/11.10 (Android)");c.setRequestProperty("Accept","application/json");c.setConnectTimeout(10000);c.setReadTimeout(12000);c.setInstanceFollowRedirects(false);if(header!=null)c.setRequestProperty(header,key);
             int status=c.getResponseCode();if(status<200||status>=300)throw new HttpError(status);
             try(InputStream in=c.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){
                 byte[] b=new byte[4096];int n;while((n=in.read(b))!=-1){if(out.size()+n>8_000_000)throw new IOException("Response too large");out.write(b,0,n);}return new JSONObject(out.toString("UTF-8"));
