@@ -4,7 +4,7 @@
     <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
-    <application android:allowBackup="false" android:usesCleartextTraffic="false" android:icon="@mipmap/brand46" android:roundIcon="@mipmap/brand46" android:theme="@style/MetalPricesTheme" android:label="Metal Prices">
+    <application android:allowBackup="false" android:dataExtractionRules="@xml/no_system_backup" android:usesCleartextTraffic="false" android:icon="@mipmap/brand46" android:roundIcon="@mipmap/brand46" android:theme="@style/MetalPricesTheme" android:label="Metal Prices">
         <activity android:name=".Spot" android:exported="true">
             <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
         </activity>

@@ -17,9 +17,15 @@ public class AttachmentProvider extends ContentProvider {
         if(bytes.length>PortableBackup.MAX_BYTES)throw new IOException("Attachment too large");
         File dir=new File(c.getFilesDir(),DIR);if(!dir.exists()&&!dir.mkdirs())throw new IOException("Attachment storage");
         String id=UUID.randomUUID().toString(),cipher=Ledger.seal(AAD+id,Base64.getEncoder().encodeToString(bytes));
-        File file=new File(dir,id);try(FileOutputStream out=new FileOutputStream(file)){out.write(cipher.getBytes(java.nio.charset.StandardCharsets.UTF_8));}
+        File file=new File(dir,id);try(FileOutputStream out=new FileOutputStream(file)){out.write(cipher.getBytes(java.nio.charset.StandardCharsets.UTF_8));out.getFD().sync();}catch(IOException e){file.delete();throw e;}
         if(!c.getSharedPreferences(META,0).edit().putString(id,mime==null?"application/octet-stream":mime).putLong(id+":size",bytes.length).commit()){file.delete();throw new IOException("Attachment metadata");}
         return "content://"+c.getPackageName()+".attachments119/"+id;
+    }
+    static void discardStaged(Context c,String uri){
+        String id=Uri.parse(uri).getLastPathSegment();
+        if(id==null||!id.matches("[0-9a-f-]{36}"))return;
+        new File(new File(c.getFilesDir(),DIR),id).delete();
+        c.getSharedPreferences(META,0).edit().remove(id).remove(id+":size").apply();
     }
     File file(Uri uri)throws FileNotFoundException{String id=uri.getLastPathSegment();if(id==null||!id.matches("[0-9a-f-]{36}"))throw new FileNotFoundException();File f=new File(new File(getContext().getFilesDir(),DIR),id);if(!f.isFile())throw new FileNotFoundException();return f;}
     @Override public ParcelFileDescriptor openFile(Uri uri,String mode)throws FileNotFoundException{

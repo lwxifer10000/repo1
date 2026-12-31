@@ -39,7 +39,8 @@ final class Ledger extends SQLiteOpenHelper {
         return data;
     }
     String raw(SQLiteDatabase db,String name){try(Cursor cur=db.query("state",new String[]{"payload"},"name=?",new String[]{name},null,null,null)){return cur.moveToFirst()?cur.getString(0):null;}}
-    void put(SQLiteDatabase db,String name,JSONArray a)throws Exception{ContentValues v=new ContentValues();v.put("name",name);v.put("payload",seal(name,normalize(a).toString()));db.insertWithOnConflict("state",null,v,SQLiteDatabase.CONFLICT_REPLACE);}
+    void put(SQLiteDatabase db,String name,JSONArray a)throws Exception{ContentValues v=new ContentValues();v.put("name",name);v.put("payload",seal(name,normalize(a).toString()));if(db.insertWithOnConflict("state",null,v,SQLiteDatabase.CONFLICT_REPLACE)==-1)throw new SQLiteException("Ledger insert failed");}
+    // commit() is intentional: migration must confirm durable storage before clearing legacy data.
     synchronized JSONArray read(String name){
         try{SQLiteDatabase db=getWritableDatabase();String encrypted=raw(db,name);
             if(encrypted!=null){JSONArray result=new JSONArray(open(name,encrypted));if(legacy.contains(name))legacy.edit().remove(name).commit();return result;}

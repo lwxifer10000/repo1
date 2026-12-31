@@ -1,0 +1,119 @@
+package ro.spotpatru;
+
+import android.app.job.JobScheduler;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.database.sqlite.SQLiteDatabase;
+import android.net.Uri;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+import org.json.*;
+import org.junit.*;
+import org.junit.runner.RunWith;
+import static org.junit.Assert.*;
+
+/** Executes only on the separately installed validation package. All fixtures are synthetic. */
+@RunWith(AndroidJUnit4.class)
+public class DeviceRegressionTest {
+    Context context;
+    SharedPreferences prefs;
+    Ledger ledger;
+    @Before public void setup() throws Exception {
+        context=InstrumentationRegistry.getInstrumentation().getTargetContext();
+        assertTrue("Never run destructive fixtures on production",context.getPackageName().endsWith(".validation"));
+        if(Ledger.instance!=null){Ledger.instance.close();Ledger.instance=null;}
+        context.deleteDatabase("metal-ledger.db");
+        prefs=context.getSharedPreferences("quotes",0);
+        assertTrue(prefs.edit().clear().commit());
+        assertTrue(context.getSharedPreferences("attachments119",0).edit().clear().commit());
+        java.io.File dir=new java.io.File(context.getFilesDir(),AttachmentProvider.DIR);
+        java.io.File[] files=dir.listFiles();if(files!=null)for(java.io.File f:files)f.delete();
+        ledger=Ledger.get(context);
+    }
+    @After public void close() {
+        if(ledger!=null){ledger.close();Ledger.instance=null;}
+    }
+    JSONObject holding(int m) throws Exception {
+        return new JSONObject().put("m",m).put("g",10).put("p",999).put("cost",1250).put("name","synthetic-fixture");
+    }
+    @Test public void actualAndroidKeystoreAndLegacyMigration() throws Exception {
+        JSONArray legacy=new JSONArray().put(holding(0)).put(holding(4));
+        assertTrue(prefs.edit().putString("hold33",legacy.toString()).commit());
+        ledger.migrate();
+        assertFalse(prefs.contains("hold33"));
+        assertEquals(2,ledger.read("hold33").length());
+        assertEquals(1,ledger.visible("hold33").length());
+        String id=ledger.visible("hold33").getJSONObject(0).getString("id119");
+        String raw=ledger.raw(ledger.getReadableDatabase(),"hold33");
+        assertFalse(raw.contains("synthetic-fixture"));
+        ledger.close();
+        assertEquals(id,ledger.visible("hold33").getJSONObject(0).getString("id119"));
+        ledger.write("hold33",new JSONArray().put(holding(1)));
+        assertEquals(2,ledger.read("hold33").length());
+        assertEquals(4,ledger.read("hold33").getJSONObject(1).getInt("m"));
+    }
+    @Test public void failedMigrationPreservesLegacy() throws Exception {
+        String legacy=new JSONArray().put(holding(0)).toString();
+        assertTrue(prefs.edit().putString("hold33",legacy).commit());
+        SQLiteDatabase db=ledger.getWritableDatabase();
+        db.execSQL("CREATE TRIGGER reject_fixture BEFORE INSERT ON state BEGIN SELECT RAISE(FAIL,'fixture failure'); END");
+        try{ledger.read("hold33");fail("Expected durable write failure");}catch(IllegalStateException expected){}
+        assertEquals(legacy,prefs.getString("hold33",""));
+        db.execSQL("DROP TRIGGER reject_fixture");
+        assertEquals(1,ledger.read("hold33").length());
+        assertFalse(prefs.contains("hold33"));
+    }
+    @Test public void keysAndAuthenticatedCipher() throws Exception {
+        assertTrue(KeyVault.save(prefs,0,"synthetic-api-secret"));
+        assertFalse(prefs.getString(KeyVault.name(0),"").contains("synthetic-api-secret"));
+        assertEquals("synthetic-api-secret",KeyVault.read(prefs,0));
+        assertEquals("",KeyVault.read(prefs,1));
+        String raw=Ledger.seal("fixture","content");
+        assertEquals("content",Ledger.open("fixture",raw));
+        try{Ledger.open("wrong-context",raw);fail("AAD mismatch");}catch(javax.crypto.AEADBadTagException expected){}
+        assertTrue(KeyVault.save(prefs,0,""));assertEquals("",KeyVault.read(prefs,0));
+    }
+    @Test public void portableBackupRestoresAttachmentAndData() throws Exception {
+        byte[] image={1,2,3,4,5};
+        String uri=AttachmentProvider.store(context,image,"image/png");
+        assertArrayEquals(image,PortableBackup.read(context.getContentResolver().openInputStream(Uri.parse(uri)),100));
+        ledger.write("hold33",new JSONArray().put(holding(0).put("photo45",uri)));
+        JSONObject backup=PortableBackup.create(context,prefs);
+        String protectedData=BackupCodec.encode(backup,"fixture-password".toCharArray());
+        assertFalse(protectedData.contains("synthetic-fixture"));
+        ledger.write("hold33",new JSONArray());
+        JSONObject decoded=BackupCodec.decode(new JSONObject(protectedData),"fixture-password".toCharArray());
+        PortableBackup.restore(context,prefs,decoded);
+        JSONObject restored=ledger.visible("hold33").getJSONObject(0);
+        assertEquals("synthetic-fixture",restored.getString("name"));
+        assertArrayEquals(image,PortableBackup.read(context.getContentResolver().openInputStream(Uri.parse(restored.getString("photo45"))),100));
+        assertNotEquals(uri,restored.getString("photo45"));
+    }
+    @Test public void invalidRestoreDoesNotOverwriteLedger() throws Exception {
+        ledger.write("hold33",new JSONArray().put(holding(0)));
+        JSONObject bad=new JSONObject().put("schema",2).put("hold33",new JSONArray().put(holding(1).put("g",-10))).put("alerts33",new JSONArray());
+        try{PortableBackup.restore(context,prefs,bad);fail("Invalid backup");}catch(JSONException expected){}
+        assertEquals(0,ledger.visible("hold33").getJSONObject(0).getInt("m"));
+    }
+    @Test public void appScreenAndScheduler() throws Exception {
+        // Cached fixtures avoid any need for a live API or user credentials.
+        long now=QuoteEngine.now();
+        JSONObject metals=new JSONObject();
+        for(String code:QuoteEngine.METALS)metals.put(code,new JSONObject().put("source",1).put("market",now).put("fetched",now).put("usd",1000));
+        QuoteEngine.merge(prefs,new JSONObject().put("metals",metals).put("fx",new JSONObject().put("RON",4.5).put("EUR",.9).put("market",now)));
+        prefs.edit().putBoolean("bg47",true).putInt("interval47",30).putBoolean("privacy38",true).apply();
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().runOnMainSync(()->{});
+        android.app.Instrumentation i=InstrumentationRegistry.getInstrumentation();
+        Intent launch=new Intent(context,Spot.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        Spot screen=(Spot)i.startActivitySync(launch);i.waitForIdleSync();
+        try{
+            assertNotNull(screen.findViewById(android.R.id.content));
+            assertTrue((screen.getWindow().getAttributes().flags & android.view.WindowManager.LayoutParams.FLAG_SECURE)!=0);
+            i.runOnMainSync(()->{screen.show33(1);screen.show33(2);screen.show33(3);screen.show33(0);});
+            i.waitForIdleSync();
+            JobScheduler scheduler=context.getSystemService(JobScheduler.class);
+            assertTrue("Persisted background job expected",scheduler.getAllPendingJobs().stream().anyMatch(j->j.getService().getClassName().equals(Refresh47.class.getName())&&j.isPersisted()));
+        }finally{i.runOnMainSync(screen::finish);i.waitForIdleSync();context.getSystemService(JobScheduler.class).cancelAll();}
+    }
+}
