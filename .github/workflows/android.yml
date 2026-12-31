@@ -12,8 +12,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
           java-version: '17'
@@ -34,8 +34,15 @@ jobs:
               exit 1
             fi
           fi
+      - name: Verify the official Gradle wrapper
+        run: echo "423cb469ccc0ecc31f0e4e1c309976198ccb734cdcbb7029d4bda0f18f57e8d9  gradle/wrapper/gradle-wrapper.jar" | sha256sum -c -
       - name: Test and compile release
         run: bash gradlew --no-daemon -PmetalCompileSdk="$METAL_SDK" :app:testDebugUnitTest :app:assembleRelease :app:assembleDebug
+      - name: Verify internal APKs
+        run: |
+          tools="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          "$tools/apksigner" verify --print-certs app/build/outputs/apk/debug/app-debug.apk
+          sha256sum app/build/outputs/apk/debug/*.apk app/build/outputs/apk/release/*.apk > app/build/outputs/apk/SHA256SUMS.txt
       - name: Android Lint
         if: always()
         run: bash gradlew --no-daemon -PmetalCompileSdk="$METAL_SDK" :app:lintDebug
@@ -57,9 +64,31 @@ jobs:
           except FileNotFoundError:
             print("Lint report not generated")
           PYTHON
+      - name: Public quote API contract smoke check
+        if: always()
+        continue-on-error: true
+        run: |
+          python3 - <<'PYTHON'
+          import json, urllib.request, math
+          def get(url):
+              with urllib.request.urlopen(url,timeout=15) as f: return json.load(f)
+          for code in ("XAU","XAG","XPD","XPT"):
+              q=get("https://api.gold-api.com/price/"+code)
+              assert float(q["price"])>0 and math.isfinite(float(q["price"])) and q.get("updatedAt")
+              print("GOLD_API",code,"OK")
+          f=get("https://api.frankfurter.dev/v1/latest?base=USD&symbols=RON,EUR")
+          assert float(f["rates"]["EUR"])>0 and float(f["rates"]["RON"])>0 and f.get("date")
+          print("FX", "OK")
+          a=get("https://api.goldprice.dev/v1/prices")["symbols"]
+          assert {"XAU","XAG","XPD","XPT"} <= {x["symbol"] for x in a if x.get("quote_currency")=="USD" and x.get("unit")=="troy_ounce" and x.get("contract_type")=="spot" and not x.get("is_stale",True)}
+          print("GOLDPRICE_DEV", "OK")
+          m=get("https://ounceprice.com/data/spot.json")["metals"]
+          assert all(float(m[x]["latest"]["usd"])>0 and m[x]["latest"].get("date") for x in ("gold","silver","palladium","platinum"))
+          print("OUNCEPRICE", "OK")
+          PYTHON
       - name: Upload verification reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
           name: metal-prices-validation
           path: |
@@ -67,7 +96,7 @@ jobs:
             app/build/reports/lint-results-debug.*
           if-no-files-found: warn
       - name: Upload internal artifacts only
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
           name: metal-prices-builds-not-for-distribution
           path: app/build/outputs/apk/
