@@ -43,10 +43,13 @@ adb shell 'run-as ro.spotpatru sh -c "cat > shared_prefs/quotes.xml"' < "$work/q
 adb shell run-as ro.spotpatru cat shared_prefs/quotes.xml | grep -q 'Metal-upgrade-fixture-119'
 adb install -r "$work/new-fixture.apk"
 adb shell dumpsys package ro.spotpatru | grep 'versionCode=108'
+# A standard phone viewport; default AVD images can be 320x640 with different density.
+adb shell wm size 1080x1920
+adb shell wm density 360
 adb shell am start -W -n ro.spotpatru/.Spot
 sleep 3
 dump_ui() {
-  timeout 20 adb shell uiautomator dump --compressed /sdcard/metal-fixture-ui.xml >/dev/null 2>&1 &&
+  timeout 20 adb shell uiautomator dump /sdcard/metal-fixture-ui.xml &&
     adb exec-out cat /sdcard/metal-fixture-ui.xml > "$work/ui.xml"
 }
 tap_portfolio() {
@@ -69,14 +72,26 @@ for n in $(seq 1 4); do
   fi
   sleep 2
 done
-test "$found_tab" = 1
+if [ "$found_tab" != 1 ]; then
+  echo "::error::Portfolio tab not found in upgrade UI"
+  [ ! -f "$work/ui.xml" ] || cat "$work/ui.xml"
+  adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' || true
+  adb logcat -d -t 200 -s AndroidRuntime MetalPrices || true
+  exit 1
+fi
+echo "Opened migrated portfolio"
 sleep 2
 found_fixture=0
-for n in $(seq 1 5); do
+for n in $(seq 1 8); do
   if dump_ui && grep -q 'Metal-upgrade-fixture-119' "$work/ui.xml"; then found_fixture=1; break; fi
-  adb shell input swipe 500 1450 500 550 350
+  adb shell input swipe 540 1450 540 500 350
   sleep 1
 done
-test "$found_fixture" = 1
+if [ "$found_fixture" != 1 ]; then
+  echo "::error::Preserved holding not found in migrated portfolio UI"
+  [ ! -f "$work/ui.xml" ] || cat "$work/ui.xml"
+  adb logcat -d -t 200 -s AndroidRuntime MetalPrices || true
+  exit 1
+fi
 echo "UPGRADE PASS: Android installed v11.9 over v11.8 using a common disposable test certificate, and displayed the preserved portfolio fixture."
 # Test exact release (not debuggable) without relying on or changing its production signature.
