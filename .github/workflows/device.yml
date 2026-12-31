@@ -7,8 +7,14 @@ permissions:
   contents: read
 jobs:
   emulator:
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [36, 37]
     runs-on: ubuntu-latest
     timeout-minutes: 22
+    env:
+      DEVICE_API: ${{ matrix.api }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
@@ -20,9 +26,9 @@ jobs:
           echo "423cb469ccc0ecc31f0e4e1c309976198ccb734cdcbb7029d4bda0f18f57e8d9  gradle/wrapper/gradle-wrapper.jar" | sha256sum -c -
           manager="$(find "${ANDROID_HOME}" -type f -name sdkmanager -print -quit)"
           test -n "$manager"
-          "${manager}" "platforms;android-36" "platform-tools" "emulator" "system-images;android-36;google_apis;x86_64"
+          "${manager}" "platforms;android-36" "platform-tools" "emulator" "system-images;android-${DEVICE_API};google_apis;x86_64"
           avd="$(dirname "$manager")/avdmanager"
-          echo no | "$avd" create avd --force --name metal-validation --package "system-images;android-36;google_apis;x86_64"
+          echo no | "$avd" create avd --force --name metal-validation --package "system-images;android-${DEVICE_API};google_apis;x86_64"
           test -e /dev/kvm
           sudo chmod a+rw /dev/kvm
       - name: Launch emulator and execute regression tests
@@ -37,6 +43,8 @@ jobs:
             sleep 3
           done
           test "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1
+          echo "Emulator API: $(adb shell getprop ro.build.version.sdk)"
+          test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = "$DEVICE_API"
           adb shell input keyevent 82
           adb shell settings put global window_animation_scale 0
           adb shell settings put global transition_animation_scale 0
@@ -46,7 +54,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4
         with:
-          name: metal-prices-device-regression
+          name: metal-prices-device-regression-api-${{ matrix.api }}
           path: |
             app/build/reports/androidTests/
             app/build/outputs/androidTest-results/
