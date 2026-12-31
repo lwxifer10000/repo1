@@ -16,11 +16,11 @@ final class PortableBackup {
         if(expected.length!=actual.length||!java.security.MessageDigest.isEqual(d.digest(expected),d.digest(actual)))throw new IOException("Backup read-back mismatch");
     }
     static void writeVerified(Context c,Uri uri,JSONObject data,char[] password)throws Exception{
-        byte[] expected=BackupCodec.encode(data,password).getBytes(java.nio.charset.StandardCharsets.UTF_8),actual=null;
+        byte[] expected=BackupCodec.encode(data,password).getBytes(java.nio.charset.StandardCharsets.UTF_8);
         try{if(expected.length>MAX_ARCHIVE_BYTES)throw new IOException("Backup archive too large");
             try(OutputStream out=c.getContentResolver().openOutputStream(uri,"wt")){if(out==null)throw new IOException("Backup output unavailable");out.write(expected);out.flush();}
-            actual=read(c.getContentResolver().openInputStream(uri),MAX_ARCHIVE_BYTES);verifyBytes(expected,actual);
-        }finally{Arrays.fill(expected,(byte)0);if(actual!=null)Arrays.fill(actual,(byte)0);}
+            try(InputStream in=c.getContentResolver().openInputStream(uri)){if(in==null)throw new IOException("Backup read-back unavailable");java.security.MessageDigest d=java.security.MessageDigest.getInstance("SHA-256");byte[] checksum=d.digest(expected),buffer=new byte[8192];int count=0,n;try{while((n=in.read(buffer))!=-1){count+=n;if(count>MAX_ARCHIVE_BYTES)throw new IOException("Backup read-back limit");d.update(buffer,0,n);}if(count!=expected.length||!java.security.MessageDigest.isEqual(checksum,d.digest()))throw new IOException("Backup read-back mismatch");}finally{Arrays.fill(buffer,(byte)0);}}
+        }finally{Arrays.fill(expected,(byte)0);}
     }
     static JSONObject create(Context c,SharedPreferences p)throws Exception{
         JSONObject root=Ledger.get(c).backup(),settings=new JSONObject(),files=new JSONObject();int size=0;

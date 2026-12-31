@@ -62,7 +62,7 @@ final class Trend {
  JSONObject r=null;for(String host:new String[]{"query1.finance.yahoo.com","query2.finance.yahoo.com"})try{r=historyRequest("https://"+host+"/v8/finance/chart/"+java.net.URLEncoder.encode(symbol,"UTF-8")+"?range=5d&interval=15m").getJSONObject("chart").getJSONArray("result").getJSONObject(0);break;}catch(Exception ignored){}
  if(r==null)throw new Exception();
  JSONArray ts=r.getJSONArray("timestamp"),cl=r.getJSONObject("indicators").getJSONArray("quote").getJSONObject(0).getJSONArray("close");
- double fx=QuoteEngine.usdFx(prefs,base);if(!QuoteEngine.positive(fx)||!QuoteEngine.snapshot(prefs).fxFresh(base,QuoteEngine.now())){RefreshCoordinator.refreshFx(prefs);fx=QuoteEngine.usdFx(prefs,base);}if(!QuoteEngine.positive(fx))throw new java.io.IOException("FX unavailable");
+ double fx=QuoteEngine.usdFx(prefs,base);if(!QuoteEngine.positive(fx)||!QuoteEngine.snapshot(prefs).fxFresh(base,QuoteEngine.now())){RefreshCoordinator.refreshFx(prefs);fx=QuoteEngine.usdFx(prefs,base);}if(!QuoteEngine.positive(fx)||!QuoteEngine.snapshot(prefs).fxFresh(base,QuoteEngine.now()))throw new java.io.IOException("FX unavailable");
  java.util.ArrayList<Double> a=new java.util.ArrayList<>();long cutoff=System.currentTimeMillis()/1000-86400;
  for(int i=0;i<ts.length();i++){double v=cl.optDouble(i,Double.NaN);if(ts.getLong(i)>=cutoff&&v>0&&Double.isFinite(v))a.add(v*fx);}
  hourly.put(id,a.stream().mapToDouble(Double::doubleValue).toArray());

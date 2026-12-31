@@ -48,14 +48,13 @@ final class RefreshCoordinator {
             if(!force&&(!same&&completed<0||same&&failures==0)&&!QuoteEngine.needs(p,minutes)&&!QuoteEngine.fxDue(p,QuoteEngine.now()))return new Result(State.CACHED,Math.max(1000,QuoteEngine.dueIn(p,minutes,QuoteEngine.now())));
             if(!same){config=requested;failures=0;}
             if(!online){last=State.UNAVAILABLE;failures=Math.min(6,failures+1);completed=clock.millis();return new Result(last,delay(failures,minutes));}
-            JSONObject incoming=null;
+            JSONObject incoming=null;boolean attemptedFx=QuoteEngine.fxDue(p,QuoteEngine.now());
             try{incoming=bounded(loader,MAX_REQUEST);QuoteEngine.merge(p,incoming);}
             catch(InterruptedException e){throw e;}
             catch(Exception e){/* preserve last valid snapshot; no provider URLs or secrets in diagnostics */}
             int count=incoming==null?0:QuoteEngine.obj(incoming,"metals").length();
             last=count==4?State.COMPLETE:count>0?State.PARTIAL:State.UNAVAILABLE;
-            if(incoming!=null&&incoming.optJSONObject("fx")!=null)fxAttempt=clock.millis();
-            if(QuoteEngine.fxDue(p,QuoteEngine.now())&&fxAttempt<0)fxAttempt=clock.millis();
+            if(attemptedFx)fxAttempt=clock.millis();
             failures=last==State.COMPLETE?0:Math.min(6,failures+1);completed=clock.millis();
             return new Result(last,delay(failures,minutes));
         }finally{lane.unlock();}

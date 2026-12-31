@@ -43,6 +43,9 @@ jobs:
         run: |
           tools="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
           "$tools/apksigner" verify --print-certs app/build/outputs/apk/debug/app-debug.apk
+          version="$(sed -nE "s/.*versionName '([^']+)'.*/\\1/p" app/build.gradle)"
+          code="$(sed -nE 's/.*versionCode ([0-9]+); versionName.*/\1/p' app/build.gradle)"
+          bash scripts/verify-release-candidate.sh app/build/outputs/apk/release/app-release-unsigned.apk "$version" "$code"
           sha256sum app/build/outputs/apk/debug/*.apk app/build/outputs/apk/release/*.apk > app/build/outputs/apk/SHA256SUMS.txt
       - name: Android Lint
         if: always()
