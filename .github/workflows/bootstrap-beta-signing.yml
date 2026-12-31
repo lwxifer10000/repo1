@@ -14,8 +14,12 @@ jobs:
     if: github.ref == 'refs/heads/metal-prices-11.9-beta'
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      SOURCE_COMMIT: 13c712b449d293deb5312f239ea07ec00d2c34fc
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: ${{ env.SOURCE_COMMIT }}
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
         with:
           distribution: temurin
@@ -25,19 +29,20 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD)" = "$SOURCE_COMMIT"
           if gh release view v11.9-beta --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "::error::11.9 Beta already exists; no signing key will be generated."; exit 1
           fi
-          for workflow in "Metal Prices validation" "Metal Prices device regression"; do
-            run=""
-            for attempt in $(seq 1 24); do
-              run="$(gh run list --repo "$GITHUB_REPOSITORY" --commit "$GITHUB_SHA" --event push --json databaseId,workflowName | jq -r --arg name "$workflow" '[.[] | select(.workflowName == $name)][0].databaseId // empty')"
-              [ -z "$run" ] || break
-              sleep 5
+          # Known exact runs were obtained from the GitHub Actions API for SOURCE_COMMIT.
+          for run in 52974195059 52974195103; do
+            for attempt in $(seq 1 120); do
+              status="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run")"
+              echo "$status" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha == $sha and .event == "push"' >/dev/null
+              if [ "$(echo "$status" | jq -r '.status')" = completed ]; then break; fi
+              sleep 10
             done
-            test -n "$run"
-            timeout 1200 gh run watch "$run" --repo "$GITHUB_REPOSITORY" --exit-status
+            echo "$status" | jq -e '.status == "completed" and .conclusion == "success"' >/dev/null
+            echo "Validated run $run on $SOURCE_COMMIT"
           done
       - name: Generate one permanent key, sign APK and encrypt recovery copy
         shell: bash
@@ -75,7 +80,7 @@ jobs:
           "$(dirname "$signer")/aapt" dump badging "$apk" | grep "package: name='ro.spotpatru' versionCode='108' versionName='11.9-beta'"
           (cd "$candidate" && sha256sum Metal-Prices-11.9.apk > Metal-Prices-11.9-SHA256SUMS.txt)
           printf '%s\n' "$fingerprint" > "$candidate/certificate-sha256.txt"
-          printf '%s\n' "$GITHUB_SHA" > "$candidate/source-commit.txt"
+          printf '%s\n' "$SOURCE_COMMIT" > "$candidate/source-commit.txt"
           printf '%s\n' "$METAL_KEY_ALIAS" > "$private/Metal-Prices-Release-Alias.txt"
           cp "$candidate/certificate-sha256.txt" "$private/"
           tar -czf "$private/recovery.tar.gz" -C "$private" Metal-Prices-Release.p12 Metal-Prices-Release-Password.txt Metal-Prices-Release-Certificate.der Metal-Prices-Release-Alias.txt certificate-sha256.txt
