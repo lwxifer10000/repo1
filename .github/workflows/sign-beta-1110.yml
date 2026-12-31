@@ -82,8 +82,9 @@ jobs:
           "$tools/apksigner" sign --ks "$work/release.p12" --ks-key-alias "$METAL_KEY_ALIAS" --ks-pass env:METAL_STORE_PASSWORD --key-pass env:METAL_KEY_PASSWORD --out "$output" "$file"
           unset METAL_STORE_PASSWORD METAL_KEY_PASSWORD METAL_KEY_ALIAS
           "$tools/apksigner" verify --verbose --print-certs "$output" | tee "$RUNNER_TEMP/metal-signature.txt"
-          actual="$(awk '/Signer #1 certificate SHA-256 digest:/ {print $NF}' "$RUNNER_TEMP/metal-signature.txt")"
+          actual="$(awk '/^Signer #[0-9]+ certificate SHA-256 digest:|^V[0-9.]+ Signer: certificate SHA-256 digest:/ {print $NF}' "$RUNNER_TEMP/metal-signature.txt" | sort -u)"
           test "$actual" = "$EXPECTED_METAL_CERT_SHA256"
+          grep -Fx 'Number of signers: 1' "$RUNNER_TEMP/metal-signature.txt"
           "$tools/zipalign" -c -P 16 4 "$output"
           (cd "$RUNNER_TEMP/metal-signed" && sha256sum Metal-Prices-11.10.apk > Metal-Prices-11.10.apk.sha256)
           printf '%s\n' "$SOURCE_COMMIT" > "$RUNNER_TEMP/metal-signed/SOURCE_COMMIT.txt"
@@ -109,7 +110,7 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
-          ref: ${{ env.SOURCE_COMMIT }}
+          ref: ${{ github.sha }}
           persist-credentials: false
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
         with:

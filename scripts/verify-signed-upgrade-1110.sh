@@ -6,7 +6,7 @@ case "$(adb get-serialno)" in emulator-*) ;; *) echo "Refusing to modify a non-e
 old="$1"; new="$2"
 tools="$ANDROID_HOME/build-tools/37.0.0"
 apk_cert() {
-  "$tools/apksigner" verify --print-certs "$1" | awk '/Signer #1 certificate SHA-256 digest:/ {print $NF}'
+  "$tools/apksigner" verify --print-certs "$1" | awk '/^Signer #[0-9]+ certificate SHA-256 digest:|^V[0-9.]+ Signer: certificate SHA-256 digest:/ {print $NF}' | sort -u
 }
 expected=708bbc01407206bfe5d936fb77f836a825fe1d550aedc599b4cb892409d26a0f
 test "$(apk_cert "$old")" = "$expected"
