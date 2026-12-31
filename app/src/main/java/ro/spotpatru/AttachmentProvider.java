@@ -45,11 +45,34 @@ public class AttachmentProvider extends ContentProvider {
     static synchronized void unpin(java.util.Set<String> uris){for(String uri:uris){Integer n=pins.get(uri);if(n==null||n<=1)pins.remove(uri);else pins.put(uri,n-1);}}
     private static synchronized boolean isPinned(String uri){return pins.containsKey(uri);}
     File file(Uri uri)throws FileNotFoundException{String id=uri.getLastPathSegment();if(id==null||!id.matches("[0-9a-f-]{36}"))throw new FileNotFoundException();File f=new File(new File(getContext().getFilesDir(),DIR),id);if(!f.isFile())throw new FileNotFoundException();return f;}
+    static boolean owned(Context c,Uri uri){return "content".equals(uri.getScheme())&&(c.getPackageName()+".attachments119").equals(uri.getAuthority());}
+    // An authenticated direct read must fail, not turn corruption into a successful empty backup.
+    static byte[] readVerified(Context c,Uri uri,int max)throws Exception{
+        if(max<0)throw new IOException("Attachment limit");
+        if(!owned(c,uri)){
+            long expected=-1;
+            try(Cursor meta=c.getContentResolver().query(uri,new String[]{OpenableColumns.SIZE},null,null,null)){
+                if(meta!=null&&meta.moveToFirst()&&!meta.isNull(0))expected=meta.getLong(0);
+            }catch(RuntimeException ignored){}
+            if(expected>max)throw new IOException("Attachment limit");
+            byte[] data=PortableBackup.read(c.getContentResolver().openInputStream(uri),max);
+            if(expected>=0&&data.length!=expected){java.util.Arrays.fill(data,(byte)0);throw new IOException("Attachment size mismatch");}return data;
+        }
+        String id=uri.getLastPathSegment();
+        if(id==null||!id.matches("[0-9a-f-]{36}")||uri.getPathSegments().size()!=1)throw new IOException("Invalid attachment reference");
+        long expected=c.getSharedPreferences(META,0).getLong(id+":size",-1);
+        if(expected<0||expected>max)throw new IOException("Missing attachment metadata or size limit");
+        File file=new File(new File(c.getFilesDir(),DIR),id);
+        String raw=new String(PortableBackup.read(new FileInputStream(file),48*1024*1024),java.nio.charset.StandardCharsets.UTF_8);
+        byte[] plain=Base64.getDecoder().decode(Ledger.open(AAD+id,raw));
+        if(plain.length!=expected){java.util.Arrays.fill(plain,(byte)0);throw new IOException("Attachment size mismatch");}
+        return plain;
+    }
     @Override public ParcelFileDescriptor openFile(Uri uri,String mode)throws FileNotFoundException{
         if(!"r".equals(mode))throw new FileNotFoundException();File file=file(uri);String id=uri.getLastPathSegment();
         // Pipe delivers plaintext only to an authorized caller, never as a public file.
         return openPipeHelper(uri,getType(uri),null,file,(output,u,type,opts,encrypted)->{
-            try(OutputStream out=new ParcelFileDescriptor.AutoCloseOutputStream(output)){String raw=new String(PortableBackup.read(new FileInputStream(encrypted),48*1024*1024),java.nio.charset.StandardCharsets.UTF_8);byte[] plain=Base64.getDecoder().decode(Ledger.open(AAD+id,raw));try{out.write(plain);}finally{java.util.Arrays.fill(plain,(byte)0);}}catch(Exception e){android.util.Log.w("MetalPrices","Attachment unavailable",e);}
+            try(OutputStream out=new ParcelFileDescriptor.AutoCloseOutputStream(output)){byte[] plain=readVerified(getContext(),u,PortableBackup.MAX_BYTES);try{out.write(plain);}finally{java.util.Arrays.fill(plain,(byte)0);}}catch(Exception e){android.util.Log.w("MetalPrices","Attachment unavailable");}
         });
     }
     @Override public String getType(Uri uri){return getContext().getSharedPreferences(META,0).getString(uri.getLastPathSegment(),"application/octet-stream");}

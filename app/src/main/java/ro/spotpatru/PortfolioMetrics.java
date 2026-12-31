@@ -11,10 +11,19 @@ final class PortfolioMetrics {
         for(int i=0;i<marks.length;i++){marks[i]=QuoteEngine.price(p,snap,QuoteEngine.METALS[i],"RON",false,at);current[i]=QuoteEngine.positive(QuoteEngine.price(p,snap,QuoteEngine.METALS[i],"RON",true,at));}
         return compute(rows,marks,current);
     }
-    static PortfolioMetrics compute(JSONArray rows,double[] marks,boolean[] current){double value=0,cost=0;boolean known=true,fresh=true;double[] parts=new double[4];
-        for(int i=0;i<rows.length();i++){JSONObject x=rows.optJSONObject(i);if(x==null){known=false;fresh=false;continue;}int m=x.optInt("m",-1);cost+=x.optDouble("cost");
+    static PortfolioMetrics compute(JSONArray rows,double[] marks,boolean[] current){
+        java.math.BigDecimal value=java.math.BigDecimal.ZERO,cost=java.math.BigDecimal.ZERO;boolean known=true,fresh=true;
+        java.math.BigDecimal[] totals=new java.math.BigDecimal[4];java.util.Arrays.fill(totals,java.math.BigDecimal.ZERO);double[] parts=new double[4];
+        for(int i=0;i<rows.length();i++){JSONObject x=rows.optJSONObject(i);if(x==null){known=false;fresh=false;continue;}int m=x.optInt("m",-1);
+            double c=x.optDouble("cost");if(Double.isFinite(c))cost=cost.add(MoneyMath.decimal(c));else{known=false;fresh=false;}
             if(m<0||m>=marks.length||!QuoteEngine.positive(marks[m])){known=false;fresh=false;continue;}
-            double price=marks[m]*x.optDouble("g")*x.optDouble("p")/1000;if(!Double.isFinite(price)){known=false;fresh=false;continue;}value+=price;parts[m]+=price;if(!current[m])fresh=false;
-        }return new PortfolioMetrics(marks.clone(),parts,value,cost,known,fresh);
+            try{java.math.BigDecimal price=MoneyMath.mark(marks[m],x.optDouble("g"),x.optDouble("p"));
+                if(!Double.isFinite(price.doubleValue()))throw new ArithmeticException();value=value.add(price);totals[m]=totals[m].add(price);
+                if(!current[m])fresh=false;
+            }catch(RuntimeException e){known=false;fresh=false;}
+        }
+        for(int i=0;i<parts.length;i++)parts[i]=totals[i].doubleValue();
+        if(!Double.isFinite(value.doubleValue())||!Double.isFinite(cost.doubleValue())){known=false;fresh=false;}
+        return new PortfolioMetrics(marks.clone(),parts,value.doubleValue(),cost.doubleValue(),known,fresh);
     }
 }

@@ -36,22 +36,36 @@ final class RefreshCoordinator {
         try{java.security.MessageDigest d=java.security.MessageDigest.getInstance("SHA-256");d.update((byte)provider);d.update((byte)(fallback?1:0));for(String key:keys){byte[] data=(key==null?"":key).getBytes(java.nio.charset.StandardCharsets.UTF_8);d.update(java.nio.ByteBuffer.allocate(4).putInt(data.length).array());d.update(data);Arrays.fill(data,(byte)0);}return java.util.Base64.getEncoder().encodeToString(d.digest());}catch(java.security.NoSuchAlgorithmException e){throw new IllegalStateException(e);}
     }
     static Result refresh(SharedPreferences p,int provider,String[] keys,boolean fallback,int minutes,boolean force,boolean online)throws Exception{
-        return INSTANCE.run(p,configuration(provider,keys,fallback),minutes,force,online,budget->QuoteEngine.refresh(provider,keys,fallback,p,budget));
+        // A refresh begun with outdated UI credentials must not publish after configuration changes.
+        long[] revisions=new long[6];
+        synchronized(ProviderBackoff.class){
+            for(int i=0;i<6;i++){revisions[i]=ProviderBackoff.revision(p,i);if(!java.util.Objects.equals(keys[i]==null?"":keys[i],KeyVault.read(p,i)))return new Result(State.CACHED,1000);}
+        }
+        java.util.function.BooleanSupplier valid=()->{
+            if(Math.max(0,Math.min(5,p.getInt("provider",0)))!=provider||p.getBoolean("auto44",true)!=fallback)return false;
+            for(int i=0;i<6;i++)if(ProviderBackoff.revision(p,i)!=revisions[i])return false;return true;
+        };
+        return INSTANCE.run(p,configuration(provider,keys,fallback),minutes,force,online,budget->QuoteEngine.refresh(provider,keys,fallback,p,budget,revisions),valid);
     }
     Result run(SharedPreferences p,String requested,int minutes,boolean force,boolean online,Loader loader)throws Exception{
+        return run(p,requested,minutes,force,online,loader,()->true);
+    }
+    Result run(SharedPreferences p,String requested,int minutes,boolean force,boolean online,Loader loader,java.util.function.BooleanSupplier valid)throws Exception{
         long arrived=clock.millis();lane.lockInterruptibly();
         try{
+            if(!valid.getAsBoolean())return new Result(State.CACHED,1000);
             long now=clock.millis();boolean same=requested.equals(config);
             if(same&&completed>=0){long age=Math.max(0,now-completed),wait=delay(failures,minutes)-age;
-                if(completed>=arrived||age<MANUAL_COOLDOWN||(!force&&wait>0))return new Result(last,Math.max(1000,wait));
+                if((completed>=arrived&&!(online&&force&&last==State.UNAVAILABLE))||(age<MANUAL_COOLDOWN&&last!=State.UNAVAILABLE)||(!force&&wait>0))return new Result(last,Math.max(1000,wait));
             }
             if(!force&&(!same&&completed<0||same&&failures==0)&&!QuoteEngine.needs(p,minutes)&&!QuoteEngine.fxDue(p,QuoteEngine.now()))return new Result(State.CACHED,Math.max(1000,QuoteEngine.dueIn(p,minutes,QuoteEngine.now())));
             if(!same){config=requested;failures=0;}
             if(!online){last=State.UNAVAILABLE;failures=Math.min(6,failures+1);completed=clock.millis();return new Result(last,delay(failures,minutes));}
             JSONObject incoming=null;boolean attemptedFx=QuoteEngine.fxDue(p,QuoteEngine.now());
-            try{incoming=bounded(loader,MAX_REQUEST);QuoteEngine.merge(p,incoming);}
+            try{incoming=bounded(loader,MAX_REQUEST);if(!valid.getAsBoolean())return new Result(State.CACHED,1000);QuoteEngine.merge(p,incoming);}
             catch(InterruptedException e){throw e;}
             catch(Exception e){/* preserve last valid snapshot; no provider URLs or secrets in diagnostics */}
+            if(!valid.getAsBoolean())return new Result(State.CACHED,1000);
             last=QuoteEngine.classify(incoming,QuoteEngine.now());
             if(attemptedFx)fxAttempt=clock.millis();
             failures=(last==State.COMPLETE||last==State.STALE)?0:Math.min(6,failures+1);completed=clock.millis();
@@ -63,7 +77,7 @@ final class RefreshCoordinator {
         lane.lockInterruptibly();try{
             if(!QuoteEngine.fxDue(p,QuoteEngine.now()))return false;
             long now=clock.millis();if(fxAttempt>=0&&now-fxAttempt<120_000)return false;fxAttempt=now;
-            JSONObject fx=bounded(budget->QuoteEngine.coordinatedFx(budget),20_000);
+            JSONObject fx=bounded(budget->QuoteEngine.coordinatedFx(p,budget),20_000);
             QuoteEngine.merge(p,new JSONObject().put("fx",fx));return true;
         }finally{lane.unlock();}
     }

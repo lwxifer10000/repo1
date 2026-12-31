@@ -16,11 +16,29 @@ final class PortableBackup {
         if(expected.length!=actual.length||!java.security.MessageDigest.isEqual(d.digest(expected),d.digest(actual)))throw new IOException("Backup read-back mismatch");
     }
     static void writeVerified(Context c,Uri uri,JSONObject data,char[] password)throws Exception{
-        byte[] expected=BackupCodec.encode(data,password).getBytes(java.nio.charset.StandardCharsets.UTF_8);
-        try{if(expected.length>MAX_ARCHIVE_BYTES)throw new IOException("Backup archive too large");
-            try(OutputStream out=c.getContentResolver().openOutputStream(uri,"wt")){if(out==null)throw new IOException("Backup output unavailable");out.write(expected);out.flush();}
-            try(InputStream in=c.getContentResolver().openInputStream(uri)){if(in==null)throw new IOException("Backup read-back unavailable");java.security.MessageDigest d=java.security.MessageDigest.getInstance("SHA-256");byte[] checksum=d.digest(expected),buffer=new byte[8192];int count=0,n;try{while((n=in.read(buffer))!=-1){count+=n;if(count>MAX_ARCHIVE_BYTES)throw new IOException("Backup read-back limit");d.update(buffer,0,n);}if(count!=expected.length||!java.security.MessageDigest.isEqual(checksum,d.digest()))throw new IOException("Backup read-back mismatch");}finally{Arrays.fill(buffer,(byte)0);}}
-        }finally{Arrays.fill(expected,(byte)0);}
+        java.security.MessageDigest digest=java.security.MessageDigest.getInstance("SHA-256");
+        // Preflight length without generating or writing an archive-sized temporary buffer.
+        final long[] plain={0};BackupCodec.writeJson(data,new OutputStream(){
+            @Override public void write(int b){plain[0]++;}
+            @Override public void write(byte[] b,int off,int len){plain[0]+=len;}
+        });
+        long estimated=password.length==0?plain[0]:4*((plain[0]+16+2)/3)+256;
+        if(estimated>MAX_ARCHIVE_BYTES)throw new IOException("Backup archive too large");
+        final long[] written={0};
+        try(OutputStream out=c.getContentResolver().openOutputStream(uri,"wt")){
+            if(out==null)throw new IOException("Backup output unavailable");
+            BackupCodec.write(data,password,new OutputStream(){
+                @Override public void write(int b)throws IOException{if(++written[0]>MAX_ARCHIVE_BYTES)throw new IOException("Backup limit");out.write(b);digest.update((byte)b);}
+                @Override public void write(byte[] b,int off,int len)throws IOException{written[0]+=len;if(written[0]>MAX_ARCHIVE_BYTES)throw new IOException("Backup limit");out.write(b,off,len);digest.update(b,off,len);}
+                @Override public void flush()throws IOException{out.flush();}
+            });
+        }
+        byte[] checksum=digest.digest(),buffer=new byte[8192];
+        try(InputStream in=c.getContentResolver().openInputStream(uri)){
+            if(in==null)throw new IOException("Backup read-back unavailable");long count=0;int n;
+            while((n=in.read(buffer))!=-1){count+=n;if(count>MAX_ARCHIVE_BYTES)throw new IOException("Backup read-back limit");digest.update(buffer,0,n);}
+            if(count!=written[0]||!java.security.MessageDigest.isEqual(checksum,digest.digest()))throw new IOException("Backup read-back mismatch");
+        }finally{Arrays.fill(buffer,(byte)0);}
     }
     static JSONObject create(Context c,SharedPreferences p)throws Exception{
         Ledger ledger=Ledger.get(c);JSONObject root,settings=new JSONObject(),files=new JSONObject();int size=0;Set<String> pinned=new HashSet<>();
@@ -31,7 +49,8 @@ final class PortableBackup {
             AttachmentProvider.pin(pinned);
         }
         try{
-        for(String name:new String[]{"hold33","sales38"}){JSONArray records=root.getJSONArray(name);for(int i=0;i<records.length();i++){JSONObject x=records.getJSONObject(i);for(String key:new String[]{"photo45","invoice45"})if(x.has(key)){Uri uri=Uri.parse(x.getString(key));String id=UUID.randomUUID().toString();byte[] bytes=read(c.getContentResolver().openInputStream(uri),MAX_BYTES-size);try{size+=bytes.length;files.put(id,new JSONObject().put("mime",c.getContentResolver().getType(uri)).put("data",Base64.getEncoder().encodeToString(bytes)).put("sha256",digest(bytes)));x.put(key,"backup119:"+id);}finally{Arrays.fill(bytes,(byte)0);}}}}
+        Map<String,String> attachmentIds=new HashMap<>();
+        for(String name:new String[]{"hold33","sales38"}){JSONArray records=root.getJSONArray(name);for(int i=0;i<records.length();i++){JSONObject x=records.getJSONObject(i);for(String key:new String[]{"photo45","invoice45"})if(!x.optString(key).isEmpty()){String reference=x.getString(key);String known=attachmentIds.get(reference);if(known!=null){x.put(key,"backup119:"+known);continue;}Uri uri=Uri.parse(reference);String id=UUID.randomUUID().toString();byte[] bytes=AttachmentProvider.readVerified(c,uri,MAX_BYTES-size);try{size+=bytes.length;String mime=c.getContentResolver().getType(uri);files.put(id,new JSONObject().put("mime",mime==null?"application/octet-stream":mime).put("data",Base64.getEncoder().encodeToString(bytes)).put("sha256",digest(bytes)));attachmentIds.put(reference,id);x.put(key,"backup119:"+id);}finally{Arrays.fill(bytes,(byte)0);}}}}
         root.put("attachments",files);return root;
         }finally{AttachmentProvider.unpin(pinned);}
     }
@@ -43,7 +62,7 @@ final class PortableBackup {
         if(root.has("holdings")){root.put("hold33",root.getJSONArray("holdings"));root.put("alerts33",root.getJSONArray("alerts"));}
         if(!root.has("hold33")||!root.has("alerts33"))throw new JSONException("Incomplete backup");
         if(root.has("schema")&&root.getInt("schema")!=2)throw new JSONException("Unsupported backup");
-        for(String type:Ledger.COLLECTIONS){JSONArray a=root.optJSONArray(type);if(a==null){if(root.has(type))throw new JSONException("Invalid collection");continue;}if(a.length()>10000)throw new JSONException("Too many records");for(int i=0;i<a.length();i++){JSONObject x=a.getJSONObject(i);
+        for(String type:Ledger.COLLECTIONS){JSONArray a=root.optJSONArray(type);if(a==null){if(root.has(type))throw new JSONException("Invalid collection");continue;}if(a.length()>50000)throw new JSONException("Too many records");for(int i=0;i<a.length();i++){JSONObject x=a.getJSONObject(i);
             if(type.equals("sales38")&&(!Double.isFinite(x.optDouble("sale"))||x.optDouble("sale")<0||x.optLong("sold")<=0))throw new JSONException("Invalid sale");
             if(type.equals("history37")){if(x.optLong("time")<=0||!Double.isFinite(x.optDouble("value"))||!Double.isFinite(x.optDouble("cost")))throw new JSONException("Invalid history");continue;}
             if(type.equals("alerts38"))continue;int m=x.optInt("m",-1);if(m<0||m>4)throw new JSONException("Invalid metal");
@@ -51,7 +70,11 @@ final class PortableBackup {
             else if(!QuoteEngine.positive(x.optDouble("g"))||!QuoteEngine.positive(x.optDouble("p"))||x.optDouble("p")>1000||!Double.isFinite(x.optDouble("cost"))||x.optDouble("cost")<0)throw new JSONException("Invalid holding");}}
     }
     static void restore(Context c,SharedPreferences p,JSONObject incoming)throws Exception{
-        JSONObject root=new JSONObject(incoming.toString());
+        JSONObject root=new JSONObject();Iterator<String> fields=incoming.keys();
+        while(fields.hasNext()){String key=fields.next();Object value=incoming.get(key);
+            // Copy records that are normalized/rewritten; attachment payloads are read-only.
+            root.put(key,value instanceof JSONArray?new JSONArray(value.toString()):value);
+        }
         validate(root);
         JSONObject files=root.optJSONObject("attachments");
         Map<String,String> mapped=new HashMap<>();
@@ -71,7 +94,7 @@ final class PortableBackup {
                 }
                 Iterator<String> ids=files.keys();int size=0;
                 while(ids.hasNext()){
-                    String id=ids.next();JSONObject x=files.getJSONObject(id);byte[] bytes=Base64.getDecoder().decode(x.getString("data"));
+                    String id=ids.next();JSONObject x=files.getJSONObject(id);String encoded=x.getString("data");if(encoded.length()>4L*((MAX_BYTES-size+2L)/3))throw new IOException("Attachment limit");byte[] bytes=Base64.getDecoder().decode(encoded);
                     try{verifyAttachment(x,bytes);size+=bytes.length;if(size>MAX_BYTES)throw new IOException("Attachment limit");mapped.put(id,AttachmentProvider.store(c,bytes,x.optString("mime","application/octet-stream")));}
                     finally{Arrays.fill(bytes,(byte)0);}
                 }

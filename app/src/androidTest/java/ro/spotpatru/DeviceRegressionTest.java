@@ -299,4 +299,53 @@ public class DeviceRegressionTest {
         assertTrue(ledger.visible("alerts33").getJSONObject(0).optBoolean("fired"));assertFalse(ledger.visible("alerts33").getJSONObject(0).optBoolean("pending1112"));
         nm.cancelAll();
     }
+    @Test public void oversizedEncryptedLedgerSurvivesReopenAndBackup()throws Exception{
+        JSONArray rows=new JSONArray();String details=new String(new char[190]).replace('\0','x');
+        for(int i=0;i<12000;i++)rows.put(holding(i%4).put("name","large-"+i).put("serial",details));
+        ledger.restore(new JSONObject().put("hold33",rows).put("alerts33",new JSONArray()));
+        assertTrue(ledger.raw(ledger.getReadableDatabase(),"hold33").length()>2*1024*1024);
+        String id=ledger.visible("hold33").getJSONObject(11999).getString("id119");ledger.close();
+        JSONArray reopened=ledger.visible("hold33");assertEquals(12000,reopened.length());assertEquals(id,reopened.getJSONObject(11999).getString("id119"));
+        JSONObject archive=PortableBackup.create(context,prefs);PortableBackup.restore(context,prefs,archive);
+        assertEquals(id,ledger.visible("hold33").getJSONObject(11999).getString("id119"));
+    }
+    @Test public void deduplicatedOwnedAttachmentsAndCorruptionRejected()throws Exception{
+        String uri=AttachmentProvider.store(context,new byte[]{1,2,3},"image/png");
+        ledger.write("hold33",new JSONArray().put(holding(0).put("photo45",uri).put("invoice45",uri)).put(holding(1).put("photo45",uri)));
+        JSONObject archive=PortableBackup.create(context,prefs);assertEquals(1,archive.getJSONObject("attachments").length());
+        PortableBackup.restore(context,prefs,archive);JSONArray restored=ledger.visible("hold33");
+        assertEquals(restored.getJSONObject(0).getString("photo45"),restored.getJSONObject(1).getString("photo45"));
+        String path=Uri.parse(restored.getJSONObject(0).getString("photo45")).getLastPathSegment();
+        java.io.File file=new java.io.File(new java.io.File(context.getFilesDir(),AttachmentProvider.DIR),path);
+        try(java.io.RandomAccessFile raw=new java.io.RandomAccessFile(file,"rw")){raw.setLength(1);}
+        try{PortableBackup.create(context,prefs);fail("Corrupt owned attachment accepted");}catch(Exception expected){}
+        assertEquals(2,ledger.visible("hold33").length());
+    }
+    @Test public void providerCooldownSurvivesNewInstanceAndCredentialChange()throws Exception{
+        assertTrue(KeyVault.save(prefs,1,"fixture-key"));ProviderBackoff a=new ProviderBackoff();long mono=1000,wall=1000000,rev=a.prepare(prefs,1,mono,wall);
+        a.failed(prefs,1,rev,mono,wall,new Quotes.HttpError(429,3600000));
+        ProviderBackoff b=new ProviderBackoff();b.prepare(prefs,1,2000,wall+1000);assertFalse(b.allowed(1,2000));assertTrue(b.allowed(1,3601000));
+        b.prepare(prefs,2,2000,wall+1000);assertTrue(b.allowed(2,2000));
+        // Clock rollback is bounded by the initial cooldown.
+        ProviderBackoff c=new ProviderBackoff();c.prepare(prefs,1,2000,wall-50000);assertTrue(c.allowed(1,3602000));
+        assertTrue(KeyVault.save(prefs,1,"replacement"));b.prepare(prefs,1,2000,wall+1000);assertTrue(b.allowed(1,2000));
+        a.failed(prefs,1,rev,3000,wall+2000,new Quotes.HttpError(429,3600000));
+        ProviderBackoff d=new ProviderBackoff();d.prepare(prefs,1,3000,wall+2000);assertTrue(d.allowed(1,3000));
+    }
+    @Test public void partialSaleConservesCostAndKeepsStableHoldingId()throws Exception{
+        ledger.write("hold33",new JSONArray().put(holding(0).put("g",.3).put("cost",300.1).put("costOriginal61",60.1)));
+        String id=ledger.visible("hold33").getJSONObject(0).getString("id119");
+        LedgerActions.sell(ledger,id,.1,120,"RON",1,QuoteEngine.now());
+        JSONObject left=ledger.visible("hold33").getJSONObject(0),sale=ledger.visible("sales38").getJSONObject(0);
+        assertEquals(id,left.getString("id119"));assertEquals(.2,left.getDouble("g"),0);assertEquals(300.1,left.getDouble("cost")+sale.getDouble("cost"),1e-10);
+        assertEquals(60.1,left.getDouble("costOriginal61")+sale.getDouble("costOriginal61"),1e-10);
+        try{LedgerActions.sell(ledger,id,.3,100,"RON",1,QuoteEngine.now());fail("Oversale accepted");}catch(java.io.IOException expected){}
+        assertEquals(1,ledger.visible("sales38").length());
+    }
+    @Test public void historySharesWriterAndRejectsClockRollback()throws Exception{
+        ledger.write("hold33",new JSONArray().put(holding(0)));long now=QuoteEngine.now();setQuotes(3100,now);
+        assertTrue(PortfolioHistory.record(context,prefs,now));assertTrue(PortfolioHistory.record(context,prefs,now+1000));
+        assertFalse(PortfolioHistory.record(context,prefs,now));assertEquals(1,ledger.visible("history37").length());
+        assertEquals(now+1000,ledger.visible("history37").getJSONObject(0).getLong("time"));
+    }
 }

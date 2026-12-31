@@ -14,8 +14,12 @@ public class Refresh47 extends JobService {
             try{SharedPreferences p=getSharedPreferences("quotes",0);Ledger.get(this).recoverSettings(p);if(!p.getBoolean("bg47",false))return;
                 QuoteEngine.migrate(p);
                 String[] keys=new String[6];for(int i=0;i<keys.length;i++)keys[i]=KeyVault.read(p,i);
-                RefreshCoordinator.refresh(p,Math.max(0,Math.min(5,p.getInt("provider",0))),keys,p.getBoolean("auto44",true),p.getInt("interval47",60),false,true);
-                if(run==generation&&!Thread.currentThread().isInterrupted()&&p.getBoolean("bg47",false))AlertEngine.evaluate(this,p);
+                RefreshCoordinator.Result result=RefreshCoordinator.refresh(p,Math.max(0,Math.min(5,p.getInt("provider",0))),keys,p.getBoolean("auto44",true),p.getInt("interval47",60),false,true);
+                if(run==generation&&!Thread.currentThread().isInterrupted()&&p.getBoolean("bg47",false)){
+                    if(result.state==RefreshCoordinator.State.COMPLETE||result.state==RefreshCoordinator.State.PARTIAL||result.state==RefreshCoordinator.State.CACHED)
+                        PortfolioHistory.record(getApplicationContext(),p,QuoteEngine.now());
+                    AlertEngine.evaluate(this,p);
+                }
             }catch(InterruptedException e){Thread.currentThread().interrupt();}catch(Exception e){retry=true;android.util.Log.w("MetalPrices","Background refresh failed",e);}
             finally{if(run==generation)jobFinished(params,retry);}
         });return true;

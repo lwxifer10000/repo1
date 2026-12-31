@@ -14,6 +14,10 @@ final class AlertEngine {
         double v=x.optDouble("v");String unit=x.optString("unit47","RON");
         return x.optBoolean("native50")||"RON".equals(unit)?v:v*QuoteEngine.ronFx(snap,unit);
     }
+    static boolean targetFresh(JSONObject x,QuoteEngine.Snapshot snap,long at){
+        String unit=x.optString("unit47","RON");
+        return x.optBoolean("native50")||"RON".equals(unit)||snap.fxFresh("RON",at)&&snap.fxFresh(unit,at);
+    }
     static boolean hit(boolean above,double price,double target){return QuoteEngine.positive(price)&&QuoteEngine.positive(target)&&(above?price>=target:price<=target);}
     static boolean notificationsAvailable(Context context){
         if(Build.VERSION.SDK_INT>=33&&context.checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=android.content.pm.PackageManager.PERMISSION_GRANTED)return false;
@@ -31,6 +35,7 @@ final class AlertEngine {
             for(int i=0;i<alerts.length();i++){JSONObject x=alerts.optJSONObject(i);if(x==null||!x.optBoolean("on"))continue;
                 int m=x.optInt("m",-1);if(m<0||m>=QuoteEngine.METALS.length)continue;
                 String unit=x.optString("unit47","RON");if(!java.util.Arrays.asList(QuoteEngine.UNITS).contains(unit))continue;
+                if(!targetFresh(x,snap,at))continue;
                 double q=QuoteEngine.price(p,snap,QuoteEngine.METALS[m],unit,true,at),threshold=target(x,snap);
                 if(!QuoteEngine.positive(q)||!QuoteEngine.positive(threshold))continue;
                 boolean met=hit(x.optBoolean("above"),q,threshold),fired=x.optBoolean("fired");

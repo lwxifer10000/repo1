@@ -51,7 +51,24 @@ final class Ledger extends SQLiteOpenHelper {
         for(int i=0;i<data.length();i++){JSONObject x=data.optJSONObject(i);if(x==null)throw new JSONException("Invalid record");String id=x.optString("id119");if(id.isEmpty()||!ids.add(id)){id=java.util.UUID.randomUUID().toString();x.put("id119",id);ids.add(id);}}
         return data;
     }
-    String raw(SQLiteDatabase db,String name){try(Cursor cur=db.query("state",new String[]{"payload"},"name=?",new String[]{name},null,null,null)){return cur.moveToFirst()?cur.getString(0):null;}}
+    // CursorWindow has a per-row size limit. Read authenticated ciphertext in bounded ASCII slices,
+    // preserving the existing schema, key, and envelope even for very large legacy collections.
+    String raw(SQLiteDatabase db,String name){
+        final int chunk=256*1024;int length;
+        try(Cursor cur=db.rawQuery("SELECT length(payload), substr(payload,1,?) FROM state WHERE name=?",new String[]{String.valueOf(chunk),name})){
+            if(!cur.moveToFirst())return null;length=cur.getInt(0);String first=cur.getString(1);
+            if(length<=chunk)return first;
+            StringBuilder result=new StringBuilder(length);result.append(first);
+            while(result.length()<length){
+                try(Cursor part=db.rawQuery("SELECT substr(payload,?,?) FROM state WHERE name=?",new String[]{String.valueOf(result.length()+1),String.valueOf(chunk),name})){
+                    if(!part.moveToFirst())throw new SQLiteException("Ledger row missing");
+                    String next=part.getString(0);if(next==null||next.isEmpty())throw new SQLiteException("Ledger row truncated");result.append(next);
+                }
+            }
+            if(result.length()!=length)throw new SQLiteException("Ledger length mismatch");
+            return result.toString();
+        }
+    }
     void put(SQLiteDatabase db,String name,JSONArray a)throws Exception{ContentValues v=new ContentValues();v.put("name",name);v.put("payload",seal(name,normalize(a).toString()));if(db.insertWithOnConflict("state",null,v,SQLiteDatabase.CONFLICT_REPLACE)==-1)throw new SQLiteException("Ledger insert failed");}
     // commit() is intentional: migration must confirm durable storage before clearing legacy data.
     synchronized JSONArray read(String name){
