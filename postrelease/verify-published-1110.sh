@@ -6,7 +6,26 @@ case "$(adb get-serialno)" in emulator-*) ;; *) echo 'Refusing a physical device
 apk="$1"
 work="$(mktemp -d "$RUNNER_TEMP/metal-postrelease.XXXXXX")"
 pin=572914 # Public, disposable test fixture, never a real credential.
-trap 'adb uninstall ro.spotpatru >/dev/null 2>&1 || true; adb shell locksettings clear --old "$pin" >/dev/null 2>&1 || true; rm -rf "$work"' EXIT
+cleanup() {
+  local result=$?
+  if [ "$result" != 0 ]; then
+    echo "POSTRELEASE TEST FAILURE: exit $result"
+    if [ -f "$work/ui.xml" ]; then
+      python3 - "$work/ui.xml" <<'PY_UI'
+import sys,xml.etree.ElementTree as ET
+for n in ET.parse(sys.argv[1]).iter("node"):
+    if n.get("text") or n.get("content-desc") or n.get("resource-id"):
+        print(n.get("package"),n.get("class"),n.get("resource-id"),n.get("text"),n.get("content-desc"),"checked="+str(n.get("checked")))
+PY_UI
+    fi
+    adb shell dumpsys window | grep -Ei 'mCurrentFocus|mFocusedApp' || true
+    adb shell dumpsys activity activities | grep -Ei 'mResumedActivity|topResumedActivity' || true
+  fi
+  adb uninstall ro.spotpatru >/dev/null 2>&1 || true
+  adb shell locksettings clear --old "$pin" >/dev/null 2>&1 || true
+  rm -rf "$work"
+}
+trap cleanup EXIT
 tools="$ANDROID_HOME/build-tools/37.0.0"
 echo "48865045a0c9c1ac2e2036e878705ce25f653ce14b2cdfeda087db512c138d3a  $apk" | sha256sum -c -
 test "$("$tools/apksigner" verify --print-certs "$apk" | awk '/^Signer #[0-9]+ certificate SHA-256 digest:|^V[0-9.]+ Signer: certificate SHA-256 digest:/ {print $NF}' | sort -u)" = 708bbc01407206bfe5d936fb77f836a825fe1d550aedc599b4cb892409d26a0f
@@ -15,7 +34,7 @@ adb shell wm size 1080x1920
 adb shell wm density 360
 adb shell locksettings set-pin "$pin"
 adb install "$apk"
-adb shell dumpsys package ro.spotpatru | grep -q 'versionCode=109'
+adb shell dumpsys package ro.spotpatru | grep 'versionCode=109'
 adb shell input keyevent 82
 adb shell am start -W -n ro.spotpatru/.Spot
 dump_ui() {
@@ -81,39 +100,62 @@ echo 'UI PASS: all tabs, language change, correct About version, language persis
 # System PIN test. Set lock option only via real UI. The test PIN belongs only to this AVD.
 tap '^Settings$' nav
 scroll_tap '^Biometric or PIN authentication$' false
-# Some Android images show a "Use PIN" button before the credential screen.
-if coords="$(find_node '^(Use PIN|Use device credential|Use screen lock|PIN)$')"; then adb shell input tap $coords; fi
-# Credential keypad can accept shell text or physical key events; ensure only system prompt is active.
-for n in $(seq 1 5); do
-  dump_ui || true
-  if grep -Eqi 'PIN|Confirm your identity|Metal Prices' "$work/ui.xml"; then break; fi
-  sleep 1
-done
-# Ensure the OS credential UI is foreground, rather than entering the fixture into the app.
-adb shell dumpsys window windows > "$work/windows.txt"
-grep -Ei 'mCurrentFocus|mFocusedApp' "$work/windows.txt" | grep -Ei 'systemui|settings|credential|biometric'
-adb shell input text "$pin"
-adb shell input keyevent 66
+# Detect Android system credential rather than typing into a user-facing app field.
+wait_credential() {
+  for n in $(seq 1 10); do
+    if dump_ui; then
+      if python3 - "$work/ui.xml" <<'PY_CRED'
+import re,sys,xml.etree.ElementTree as ET
+nodes=list(ET.parse(sys.argv[1]).iter("node"))
+system=[n for n in nodes if n.get("package","").startswith(("com.android.systemui","com.android.settings"))]
+labels=" ".join(" ".join(n.get(k,"") or "" for k in ("text","resource-id","content-desc")) for n in system)
+sys.exit(0 if system and re.search(r"PIN|credential|biometric|Confirm your identity|password_entry|keyguard|lockscreen", labels,re.I) else 1)
+PY_CRED
+      then
+        echo 'Android system credential surface detected using accessibility.'
+        return 0
+      fi
+    fi
+    adb shell dumpsys window > "$work/windows.txt"
+    if grep -Ei 'mCurrentFocus|mFocusedApp' "$work/windows.txt" | grep -Ei 'systemui.*(biometric|pin|cred|auth|keyguard)|settings.*(Confirm|Credential|Password|Lock)|BiometricPrompt|AuthCredential|ConfirmDeviceCredential'; then
+      echo 'Android system credential window detected.'
+      return 0
+    fi
+    sleep 1
+  done
+  echo 'System credential UI not identified; refusing to enter even the fixture PIN.' >&2
+  return 1
+}
+enter_pin() {
+  wait_credential
+  if coords="$(find_node '^(Use PIN|Use device credential|Use screen lock)$')"; then
+    adb shell input tap $coords
+    wait_credential
+  fi
+  adb shell input text "$pin"
+  adb shell input keyevent 66
+}
+echo 'Testing real system PIN confirmation for enabling lock.'
+enter_pin
 wait_node '^Biometric or PIN authentication$' any true >/dev/null
 echo 'PIN PASS: system credential accepted and app lock enabled.'
 adb shell am force-stop ro.spotpatru
 adb shell am start -W -n ro.spotpatru/.Spot
+wait_credential
 # Cancel the credential dialog; app must not remain open.
-sleep 3
 adb shell input keyevent 4
 for n in $(seq 1 8); do
-  if ! adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | grep -q 'ro.spotpatru'; then break; fi
+  adb shell dumpsys activity activities > "$work/activities.txt"
+  if ! grep -E 'mResumedActivity|topResumedActivity' "$work/activities.txt" | grep -q 'ro.spotpatru'; then break; fi
   sleep 1
 done
-! adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | grep -q 'ro.spotpatru'
+if grep -E 'mResumedActivity|topResumedActivity' "$work/activities.txt" | grep -q 'ro.spotpatru'; then
+  echo 'Locked app remained resumed after cancellation' >&2
+  exit 1
+fi
 echo 'PIN CANCEL PASS: access denied after credential cancellation.'
 adb shell am start -W -n ro.spotpatru/.Spot
-sleep 2
-if coords="$(find_node '^(Use PIN|Use device credential|Use screen lock|PIN)$')"; then adb shell input tap $coords; fi
-adb shell dumpsys window windows > "$work/windows.txt"
-grep -Ei 'mCurrentFocus|mFocusedApp' "$work/windows.txt" | grep -Ei 'systemui|settings|credential|biometric'
-adb shell input text "$pin"
-adb shell input keyevent 66
+enter_pin
 wait_node '^Quotes$' nav >/dev/null
 wait_node '^RON$' >/dev/null
 echo 'PIN REOPEN PASS: protected app reopened with system PIN.'
