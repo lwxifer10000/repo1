@@ -18,9 +18,24 @@ jobs:
           distribution: temurin
           java-version: '17'
       - name: Install Android SDK
-        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+        run: |
+          echo "SDK at ${ANDROID_HOME}"
+          ls "${ANDROID_HOME}/platforms"
+          if [ -d "${ANDROID_HOME}/platforms/android-36" ]; then
+            echo "METAL_SDK=36" >> "$GITHUB_ENV"
+          else
+            manager="$(find "${ANDROID_HOME}" -type f -name sdkmanager -print -quit || true)"
+            if [ -n "$manager" ] && "$manager" "platforms;android-36" "build-tools;36.0.0"; then
+              echo "METAL_SDK=36" >> "$GITHUB_ENV"
+            elif [ -d "${ANDROID_HOME}/platforms/android-35" ]; then
+              echo "::warning::SDK 36 unavailable on this runner; validate against preinstalled SDK 35"
+              echo "METAL_SDK=35" >> "$GITHUB_ENV"
+            else
+              exit 1
+            fi
+          fi
       - name: Test, lint and compile release
-        run: bash gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleRelease :app:assembleDebug
+        run: bash gradlew --no-daemon -PmetalCompileSdk="$METAL_SDK" :app:testDebugUnitTest :app:lintDebug :app:assembleRelease :app:assembleDebug
       - name: Upload verification reports
         if: always()
         uses: actions/upload-artifact@v4
