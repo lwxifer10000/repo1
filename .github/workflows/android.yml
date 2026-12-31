@@ -27,9 +27,6 @@ jobs:
             manager="$(find "${ANDROID_HOME}" -type f -name sdkmanager -print -quit || true)"
             if [ -n "$manager" ] && "$manager" "platforms;android-36" "build-tools;36.0.0"; then
               echo "METAL_SDK=36" >> "$GITHUB_ENV"
-            elif [ -d "${ANDROID_HOME}/platforms/android-35" ]; then
-              echo "::warning::SDK 36 unavailable on this runner; validate against preinstalled SDK 35"
-              echo "METAL_SDK=35" >> "$GITHUB_ENV"
             else
               exit 1
             fi
@@ -38,6 +35,8 @@ jobs:
         run: echo "423cb469ccc0ecc31f0e4e1c309976198ccb734cdcbb7029d4bda0f18f57e8d9  gradle/wrapper/gradle-wrapper.jar" | sha256sum -c -
       - name: Verify read-only legacy recovery helper
         run: python3 scripts/test_legacy_export.py
+      - name: Verify permanent signing identity guard using disposable keys
+        run: bash scripts/test-signing-identity.sh
       - name: Test and compile release
         run: bash gradlew --no-daemon -PmetalCompileSdk="$METAL_SDK" :app:testDebugUnitTest :app:assembleRelease :app:assembleDebug :app:assembleDebugAndroidTest
       - name: Verify internal APKs

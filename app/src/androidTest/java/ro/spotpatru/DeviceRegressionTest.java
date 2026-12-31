@@ -109,11 +109,40 @@ public class DeviceRegressionTest {
         Spot screen=(Spot)i.startActivitySync(launch);i.waitForIdleSync();
         try{
             assertNotNull(screen.findViewById(android.R.id.content));
+            if(android.os.Build.VERSION.SDK_INT>=35){
+                assertEquals(36,context.getApplicationInfo().targetSdkVersion);
+                i.runOnMainSync(()->{
+                    android.view.View root=screen.findViewById(android.R.id.content);
+                    android.view.WindowInsets insets=screen.getWindow().getDecorView().getRootWindowInsets();
+                    assertNotNull(insets);
+                    android.graphics.Insets bars=insets.getInsets(android.view.WindowInsets.Type.systemBars()|android.view.WindowInsets.Type.displayCutout());
+                    assertTrue("Header must avoid system bars",root.getPaddingTop()>=bars.top);
+                    assertTrue("Navigation must avoid system bars",root.getPaddingBottom()>=bars.bottom);
+                    assertTrue("Left cutout",root.getPaddingLeft()>=bars.left);
+                    assertTrue("Right cutout",root.getPaddingRight()>=bars.right);
+                    assertNotNull(screen.nav33);
+                    android.graphics.Rect r=new android.graphics.Rect();assertTrue(screen.nav33.getGlobalVisibleRect(r));
+                    android.graphics.Rect content=new android.graphics.Rect();assertTrue(root.getGlobalVisibleRect(content));
+                    assertTrue("Navigation cannot overlap bottom system controls",r.bottom<=content.bottom-root.getPaddingBottom());
+                });
+            }
             assertTrue((screen.getWindow().getAttributes().flags & android.view.WindowManager.LayoutParams.FLAG_SECURE)!=0);
             i.runOnMainSync(()->{screen.show33(1);screen.show33(2);screen.show33(3);screen.show33(0);});
             i.waitForIdleSync();
             JobScheduler scheduler=context.getSystemService(JobScheduler.class);
             assertTrue("Persisted background job expected",scheduler.getAllPendingJobs().stream().anyMatch(j->j.getService().getClassName().equals(Refresh47.class.getName())&&j.isPersisted()));
+            assertEquals(1,scheduler.getAllPendingJobs().stream().filter(j->j.getService().getClassName().equals(Refresh47.class.getName())).count());
+            assertEquals(30*60000L,scheduler.getPendingJob(4701).getIntervalMillis());
+            assertTrue(i.getUiAutomation().performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME));
+            for(int n=0;n<40&&screen.visible;n++){android.os.SystemClock.sleep(100);i.waitForIdleSync();}
+            assertFalse("Foreground polling must stop when the app is backgrounded",screen.visible);
+            if(android.os.Build.VERSION.SDK_INT>=29){
+                assertFalse(screen.handler.hasCallbacks(screen.tick));
+                assertFalse(screen.handler.hasCallbacks(screen.clock));
+                assertFalse(screen.timer47.hasCallbacks(screen.tick47));
+                assertFalse(screen.midnight113.hasCallbacks(screen.midnightTask113));
+            }
+            assertNotNull("Persisted job remains available in the background",scheduler.getPendingJob(4701));
         }finally{i.runOnMainSync(screen::finish);i.waitForIdleSync();context.getSystemService(JobScheduler.class).cancelAll();}
     }
     void setQuotes(double usd,long market)throws Exception {

@@ -2,7 +2,7 @@ plugins { id 'com.android.application' version '8.13.2' }
 android {
  namespace 'ro.spotpatru'
  compileSdk = (project.findProperty("metalCompileSdk") ?: "36").toInteger()
- defaultConfig { applicationId 'ro.spotpatru'; minSdk 26; targetSdk 35; versionCode 108; versionName '11.9-beta'; testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner' }
+ defaultConfig { applicationId 'ro.spotpatru'; minSdk 26; targetSdk 36; versionCode 108; versionName '11.9-beta'; testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner' }
  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
  signingConfigs {
    if (System.getenv('METAL_KEYSTORE') && System.getenv('METAL_STORE_PASSWORD') && System.getenv('METAL_KEY_ALIAS') && System.getenv('METAL_KEY_PASSWORD')) {
@@ -14,8 +14,8 @@ android {
  testOptions { unitTests.returnDefaultValues = true }
 }
 dependencies {
- androidTestImplementation 'androidx.test:runner:1.6.2'
- androidTestImplementation 'androidx.test.ext:junit:1.2.1'
+ androidTestImplementation 'androidx.test:runner:1.7.0'
+ androidTestImplementation 'androidx.test.ext:junit:1.3.0'
  testImplementation 'junit:junit:4.13.2'
- testImplementation 'org.json:json:20250107'
+ testImplementation 'org.json:json:20261213'
 }

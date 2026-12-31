@@ -43,9 +43,16 @@ final class Ledger extends SQLiteOpenHelper {
     // commit() is intentional: migration must confirm durable storage before clearing legacy data.
     synchronized JSONArray read(String name){
         try{SQLiteDatabase db=getWritableDatabase();String encrypted=raw(db,name);
-            if(encrypted!=null){JSONArray result=new JSONArray(open(name,encrypted));if(legacy.contains(name))legacy.edit().remove(name).commit();return result;}
-            JSONArray incoming=normalize(new JSONArray(legacy.getString(name,"[]")));put(db,name,incoming);legacy.edit().remove(name).commit();return incoming;
+            if(encrypted!=null){JSONArray result=new JSONArray(open(name,encrypted));if(legacy.contains(name))clearLegacy(name);return result;}
+            JSONArray incoming=normalize(new JSONArray(legacy.getString(name,"[]")));put(db,name,incoming);if(legacy.contains(name))clearLegacy(name);return incoming;
         }catch(Exception e){throw new IllegalStateException("Ledger unavailable; original data not overwritten",e);}
+    }
+    @android.annotation.SuppressLint("ApplySharedPref")
+    private void clearLegacy(String name){
+        // SQLite is already durable. A failed preference cleanup is retried on a later read if the legacy value remains (including after restart).
+        if(!legacy.edit().remove(name).commit()){
+            android.util.Log.w("MetalPrices","Legacy migration cleanup failed");
+        }
     }
     synchronized JSONArray visible(String name){JSONArray all=read(name),v=new JSONArray();for(int i=0;i<all.length();i++){JSONObject x=all.optJSONObject(i);if(x!=null&&x.optInt("m",-1)!=4)v.put(x);}return v;}
     JSONArray preserve(String name,JSONArray next){JSONArray original=read(name);for(int i=0;i<original.length();i++){JSONObject x=original.optJSONObject(i);if(x!=null&&x.optInt("m",-1)==4)next.put(x);}return next;}

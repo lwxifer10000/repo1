@@ -13,6 +13,8 @@ import java.time.*;
 import java.util.*;
 import javax.net.ssl.HttpsURLConnection;
 
+// This view owns sibling controls and requires its Spot host and parent. It is never inflated from XML.
+@android.annotation.SuppressLint("ViewConstructor")
 final class History extends View {
     static final String[] symbols={"GC","SI","PA","PL"};
     final Spot host; final SharedPreferences cache; final Paint paint=new Paint(1); final Path linePath=new Path(), areaPath=new Path(); final DashPathEffect dash=new DashPathEffect(new float[]{3,5},0); LinearGradient areaGradient;

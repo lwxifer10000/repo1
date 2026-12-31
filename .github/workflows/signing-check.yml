@@ -1,96 +1,39 @@
-name: Metal Prices signing compatibility
+name: Metal Prices permanent signing identity
 on:
   push:
     branches: [metal-prices-11.9-beta]
-    paths: ['.github/workflows/signing-check.yml']
+    paths: ['.github/workflows/signing-check.yml', 'scripts/verify-permanent-key.sh', 'scripts/test-signing-identity.sh']
   workflow_dispatch:
 permissions:
   contents: read
-  actions: read
 jobs:
-  certificate-check:
+  verify-key:
+    if: github.ref == 'refs/heads/metal-prices-11.9-beta'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
         with:
           distribution: temurin
           java-version: '17'
-      - name: Compare authorized signing candidates against the last published APK
+      - name: Verify the signing guard using temporary synthetic fixtures
+        run: bash scripts/test-signing-identity.sh
+      - name: Verify configured permanent identity (no signing or upload)
         env:
-          GH_TOKEN: ${{ github.token }}
-          SIGNING_KEY_B64: ${{ secrets.METAL_KEYSTORE_B64 || secrets.METAL_KEYSTORE_BASE64 }}
+          METAL_KEYSTORE_B64: ${{ secrets.METAL_KEYSTORE_B64 }}
           METAL_STORE_PASSWORD: ${{ secrets.METAL_STORE_PASSWORD }}
           METAL_KEY_ALIAS: ${{ secrets.METAL_KEY_ALIAS }}
           METAL_KEY_PASSWORD: ${{ secrets.METAL_KEY_PASSWORD }}
+          EXPECTED_METAL_CERT_SHA256: 708bbc01407206bfe5d936fb77f836a825fe1d550aedc599b4cb892409d26a0f
         shell: bash
         run: |
+          set +x
           set -euo pipefail
-          work="$RUNNER_TEMP/metal-cert-check"
-          mkdir -p "$work"
-          chmod 700 "$work"
-          trap 'rm -rf "$work"' EXIT
-          gh release download v11.8-beta --repo "$GITHUB_REPOSITORY" --pattern Metal-Prices-11.8.apk --pattern SHA256SUMS.txt --dir "$work"
-          (cd "$work" && sha256sum -c SHA256SUMS.txt)
-          signer="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)"
-          test -x "$signer"
-          "$signer" verify --print-certs "$work/Metal-Prices-11.8.apk" | tee "$work/old-cert.txt"
-          old="$(sed -nE 's/^.*[Cc]ertificate SHA-256 digest: ([0-9a-fA-F]{64})[[:space:]]*$/\1/p' "$work/old-cert.txt" | tr '[:upper:]' '[:lower:]' | sort -u)"
-          test "${#old}" -eq 64
-          echo "Published v11.8 certificate SHA-256: $old"
-          test "$old" = b64704b01e931c1e22b49040ab294cf03fba1b7a36fd756c8663f5aa7e2e3ad7
-          # Inspect only authorized archives of this project's original public build.
-          gh release download v11.8-beta --repo "$GITHUB_REPOSITORY" --pattern Metal-Prices-11.8-source.zip --dir "$work"
-          python3 - "$work/Metal-Prices-11.8-source.zip" <<'PY_ARCHIVE'
-          import sys, zipfile, re
-          with zipfile.ZipFile(sys.argv[1]) as z:
-              candidates = [n for n in z.namelist() if re.search(r"(?i)(keystore|signing|\.(?:jks|p12|pfx|pem|key)$)", n)]
-              print("Original source archive:",len(z.namelist()),"entries,",len(candidates),"possible signing-key paths")
-          PY_ARCHIVE
-          mkdir -p "$work/build-artifact"
-          gh run download 49116860594 --repo "$GITHUB_REPOSITORY" --name Metal-Prices-11.8 --dir "$work/build-artifact"
-          python3 - "$work/build-artifact" <<'PY_ARTIFACT'
-          from pathlib import Path
-          import sys
-          files = [p for p in Path(sys.argv[1]).rglob("*") if p.is_file()]
-          print("Original build artifact:",len(files),"files,",sum(p.suffix.lower()==".apk" for p in files),"APK files")
-          PY_ARTIFACT
-          if gh release download v11.7-beta --repo "$GITHUB_REPOSITORY" --pattern Metal-Prices-11.7.apk --dir "$work"; then
-            previous="$("$signer" verify --print-certs "$work/Metal-Prices-11.7.apk" | sed -nE 's/^.*[Cc]ertificate SHA-256 digest: ([0-9a-fA-F]{64})[[:space:]]*$/\1/p' | tr '[:upper:]' '[:lower:]' | sort -u)"
-            if [ "${#previous}" = 64 ]; then
-              echo "Published v11.7 certificate SHA-256: $previous"
-              if [ "$previous" != "$old" ]; then echo "Previous release has a different certificate; debug signing was not persistent."; fi
-            fi
+          if [ -z "$METAL_KEYSTORE_B64$METAL_STORE_PASSWORD$METAL_KEY_ALIAS$METAL_KEY_PASSWORD" ]; then
+            echo 'SKIPPED: No authorized permanent signing credentials configured in GitHub Actions.'
+            exit 0
           fi
-          check_key() {
-            local key="$1" alias="$2" pass_env="$3" label="$4" digest
-            if ! keytool -exportcert -keystore "$key" -alias "$alias" -storepass:env "$pass_env" > "$work/cert.der" 2>/dev/null; then
-              echo "$label: certificate unavailable"
-              return 1
-            fi
-            digest="$(sha256sum "$work/cert.der" | cut -d' ' -f1)"
-            echo "$label certificate SHA-256: $digest"
-            if [ "$digest" = "$old" ]; then echo "MATCH: $label"; return 0; fi
-            echo "MISMATCH: $label"; return 1
-          }
-          found=0
-          if [ -n "$SIGNING_KEY_B64" ] && [ -n "$METAL_STORE_PASSWORD" ] && [ -n "$METAL_KEY_ALIAS" ] && [ -n "$METAL_KEY_PASSWORD" ]; then
-            umask 077
-            if printf '%s' "$SIGNING_KEY_B64" | base64 -d > "$work/original.jks"; then
-              if check_key "$work/original.jks" "$METAL_KEY_ALIAS" METAL_STORE_PASSWORD "Configured Metal Prices key"; then found=1; fi
-            else
-              echo "::warning::Configured Metal Prices keystore could not be decoded"
-            fi
-          else
-            echo "No complete Metal Prices signing secret configuration was provided to the job."
-          fi
-          export DEBUG_CERT_PASSWORD=android
-          if [ -f "$HOME/.android/debug.keystore" ]; then
-            if check_key "$HOME/.android/debug.keystore" androiddebugkey DEBUG_CERT_PASSWORD "Existing runner debug key"; then found=1; fi
-          else
-            echo "No pre-existing runner debug keystore."
-          fi
-          if [ "$found" -ne 1 ]; then
-            echo "::error::Original signing certificate not matched; do not publish an incompatible APK."
-            exit 1
-          fi
-
+          bash scripts/verify-permanent-key.sh
