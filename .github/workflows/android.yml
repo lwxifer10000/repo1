@@ -1,7 +1,7 @@
 name: Metal Prices validation
 on:
   push:
-    branches: [main, metal-prices-11.9-beta]
+    branches: [main, metal-prices-11.9-beta, metal-prices-11.9-beta-sdk37]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -21,18 +21,18 @@ jobs:
         run: |
           echo "SDK at ${ANDROID_HOME}"
           ls "${ANDROID_HOME}/platforms"
-          if [ -d "${ANDROID_HOME}/platforms/android-36" ]; then
-            echo "METAL_SDK=36" >> "$GITHUB_ENV"
+          if [ -d "${ANDROID_HOME}/platforms/android-37.0" ]; then
+            echo "METAL_SDK=37" >> "$GITHUB_ENV"
           else
             manager="$(find "${ANDROID_HOME}" -type f -name sdkmanager -print -quit || true)"
-            if [ -n "$manager" ] && "$manager" "platforms;android-36" "build-tools;36.0.0"; then
-              echo "METAL_SDK=36" >> "$GITHUB_ENV"
+            if [ -n "$manager" ] && "$manager" "platforms;android-37.0" "build-tools;37.0.0"; then
+              echo "METAL_SDK=37" >> "$GITHUB_ENV"
             else
               exit 1
             fi
           fi
       - name: Verify the official Gradle wrapper
-        run: echo "423cb469ccc0ecc31f0e4e1c309976198ccb734cdcbb7029d4bda0f18f57e8d9  gradle/wrapper/gradle-wrapper.jar" | sha256sum -c -
+        run: echo "621008afc4f5d59357fcf06ffa644dd5aade5e091bdc363742710445f73cdaf8  gradle/wrapper/gradle-wrapper.jar" | sha256sum -c -
       - name: Verify read-only legacy recovery helper
         run: python3 scripts/test_legacy_export.py
       - name: Verify permanent signing identity guard using disposable keys

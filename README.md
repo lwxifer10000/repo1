@@ -4,7 +4,7 @@ Native Android FOSS application for Au, Ag, Pd and Pt quotes, precious-metal cal
 The repository now contains the directly buildable source; no version patch chain is needed. The maintenance branch includes a Beta-only updater that compares the installed package version instead of notifying about an already installed release. The published 11.9 APK and tag remain unchanged. The original source and release history are retained through Git history.
 
 ## Build and validation (maintenance branch)
-JDK 17, Android SDK 36, Gradle wrapper 8.13:
+JDK 17, Android SDK 37, Android Gradle Plugin 9.5.3, checksum-pinned Gradle wrapper 9.9.4:
 ```sh
 bash gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleRelease
 ```
@@ -23,7 +23,7 @@ The official release APK retains its original application ID. Physical-device bi
 ## Release safety and remaining compatibility limits
 v11.8 was published as a debug-signed APK. The permanent signing identity workflow compares authorized signing credentials to the new v11.9 certificate and fails closed on a mismatch. 11.8 cannot be updated in place without its unavailable original private key. Never substitute the disposable emulator test key or publish a debug APK. CI performs an upgrade using a re-signed copy of the real v11.8 APK and a signed copy of the release build with **one disposable test certificate**, only on an emulator. This verifies package/version migration and fixture preservation, not possession of the original production key. Real-device biometric hardware and battery behavior require a physical device.
 
-Synchronous ledger cleanup and API-key writes remain intentional durability checks, with narrowly scoped Lint annotations. The historical chart is programmatically attached to its activity, not XML. The maintenance branch targets Android SDK 36, handles enforced edge-to-edge insets, and updates test-only dependencies. AGP and the checksum-pinned Gradle wrapper remain at their known compatible versions; a major build tool upgrade and target SDK 37 require separate regression testing. The three credentialed quote integrations are covered by deterministic protocol fixtures, and live checks run only if the corresponding API keys are configured privately.
+Synchronous ledger cleanup and API-key writes remain intentional durability checks, with narrowly scoped Lint annotations. The historical chart is programmatically attached to its activity, not XML. The SDK37 candidate targets Android SDK 37 with AGP 9.5.3 and the official checksum-pinned Gradle 9.9.4 wrapper. It handles enforced edge-to-edge insets, updates test-only dependencies and tests public HTTPS requests from the actual Android runtime. The application does not request local network access; its quote services are public HTTPS endpoints. The three credentialed quote integrations are covered by deterministic protocol fixtures, and live checks run only if the corresponding API keys are configured privately.
 
 ### Signing history
 

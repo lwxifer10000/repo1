@@ -37,6 +37,15 @@ public class DeviceRegressionTest {
     JSONObject holding(int m) throws Exception {
         return new JSONObject().put("m",m).put("g",10).put("p",999).put("cost",1250).put("name","synthetic-fixture");
     }
+    @Test public void livePublicHttpsWorksOnDevice() throws Exception {
+        // Real Android TLS stack; only public endpoints, never user credentials or portfolio data.
+        JSONObject gold=Quotes.get("https://api.gold-api.com/price/XAU");
+        assertTrue("Gold API returned a positive quote",QuoteEngine.positive(gold.optDouble("price")));
+        assertTrue("Quote has a source timestamp",QuoteEngine.parseTime(gold.opt("updatedAt"))>0);
+        JSONObject fx=Quotes.get("https://api.frankfurter.dev/v1/latest?base=USD&symbols=RON,EUR").getJSONObject("rates");
+        assertTrue(QuoteEngine.positive(fx.optDouble("RON")));
+        assertTrue(QuoteEngine.positive(fx.optDouble("EUR")));
+    }
     @Test public void actualAndroidKeystoreAndLegacyMigration() throws Exception {
         JSONArray legacy=new JSONArray().put(holding(0)).put(holding(4));
         assertTrue(prefs.edit().putString("hold33",legacy.toString()).commit());
@@ -110,7 +119,7 @@ public class DeviceRegressionTest {
         try{
             assertNotNull(screen.findViewById(android.R.id.content));
             if(android.os.Build.VERSION.SDK_INT>=35){
-                assertEquals(36,context.getApplicationInfo().targetSdkVersion);
+                assertEquals(37,context.getApplicationInfo().targetSdkVersion);
                 i.runOnMainSync(()->{
                     android.view.View root=screen.findViewById(android.R.id.content);
                     android.view.WindowInsets insets=screen.getWindow().getDecorView().getRootWindowInsets();

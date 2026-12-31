@@ -1,7 +1,7 @@
 name: Metal Prices device regression
 on:
   push:
-    branches: [metal-prices-11.9-beta]
+    branches: [metal-prices-11.9-beta, metal-prices-11.9-beta-sdk37]
   workflow_dispatch:
 permissions:
   contents: read
@@ -23,7 +23,7 @@ jobs:
           java-version: '17'
       - name: Install Android SDK and AVD
         run: |
-          echo "423cb469ccc0ecc31f0e4e1c309976198ccb734cdcbb7029d4bda0f18f57e8d9  gradle/wrapper/gradle-wrapper.jar" | sha256sum -c -
+          echo "621008afc4f5d59357fcf06ffa644dd5aade5e091bdc363742710445f73cdaf8  gradle/wrapper/gradle-wrapper.jar" | sha256sum -c -
           export ANDROID_AVD_HOME="$RUNNER_TEMP/metal-avd" ANDROID_USER_HOME="$RUNNER_TEMP/metal-android"
           echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
           echo "ANDROID_USER_HOME=$ANDROID_USER_HOME" >> "$GITHUB_ENV"
@@ -44,7 +44,7 @@ jobs:
             if [ -z "$image" ]; then echo "::error::No Android 17 x86_64 system image found"; grep -F "system-images;android-37" "$list" || true; exit 1; fi
           fi
           echo "Selected system image: $image"
-          "${manager}" "platforms;android-36" "platform-tools" "emulator" "$image"
+          "${manager}" "platforms;android-37.0" "build-tools;37.0.0" "platform-tools" "emulator" "$image"
           avd="$(dirname "$manager")/avdmanager"
           mkdir -p "$ANDROID_AVD_HOME" "$ANDROID_USER_HOME"
           avd_path="$ANDROID_AVD_HOME/metal-validation.avd"
