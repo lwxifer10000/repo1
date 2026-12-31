@@ -1,0 +1,66 @@
+name: Metal Prices signing compatibility
+on:
+  push:
+    branches: [metal-prices-11.9-beta]
+    paths: ['.github/workflows/signing-check.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  certificate-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Compare authorized signing candidates against the last published APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SIGNING_KEY_B64: ${{ secrets.METAL_KEYSTORE_B64 || secrets.METAL_KEYSTORE_BASE64 }}
+          METAL_STORE_PASSWORD: ${{ secrets.METAL_STORE_PASSWORD }}
+          METAL_KEY_ALIAS: ${{ secrets.METAL_KEY_ALIAS }}
+          METAL_KEY_PASSWORD: ${{ secrets.METAL_KEY_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/metal-cert-check"
+          mkdir -p "$work"
+          chmod 700 "$work"
+          trap 'rm -rf "$work"' EXIT
+          gh release download v11.8-beta --repo "$GITHUB_REPOSITORY" --pattern Metal-Prices-11.8.apk --pattern SHA256SUMS.txt --dir "$work"
+          (cd "$work" && sha256sum -c SHA256SUMS.txt)
+          signer="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)"
+          test -x "$signer"
+          "$signer" verify --print-certs "$work/Metal-Prices-11.8.apk" > "$work/old-cert.txt"
+          old="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$work/old-cert.txt")"
+          test -n "$old"
+          echo "Published v11.8 certificate SHA-256: $old"
+          check_key() {
+            local key="$1" alias="$2" pass_env="$3" label="$4" digest
+            if ! keytool -exportcert -keystore "$key" -alias "$alias" -storepass:env "$pass_env" > "$work/cert.der" 2>/dev/null; then
+              echo "$label: certificate unavailable"
+              return 1
+            fi
+            digest="$(sha256sum "$work/cert.der" | cut -d' ' -f1)"
+            echo "$label certificate SHA-256: $digest"
+            if [ "$digest" = "$old" ]; then echo "MATCH: $label"; return 0; fi
+            echo "MISMATCH: $label"; return 1
+          }
+          found=0
+          if [ -n "$SIGNING_KEY_B64" ] && [ -n "$METAL_STORE_PASSWORD" ] && [ -n "$METAL_KEY_ALIAS" ] && [ -n "$METAL_KEY_PASSWORD" ]; then
+            umask 077
+            if printf '%s' "$SIGNING_KEY_B64" | base64 -d > "$work/original.jks"; then
+              if check_key "$work/original.jks" "$METAL_KEY_ALIAS" METAL_STORE_PASSWORD "Configured Metal Prices key"; then found=1; fi
+            else
+              echo "::warning::Configured Metal Prices keystore could not be decoded"
+            fi
+          else
+            echo "No complete Metal Prices signing secret configuration was provided to the job."
+          fi
+          export DEBUG_CERT_PASSWORD=android
+          if [ -f "$HOME/.android/debug.keystore" ]; then
+            if check_key "$HOME/.android/debug.keystore" androiddebugkey DEBUG_CERT_PASSWORD "Existing runner debug key"; then found=1; fi
+          else
+            echo "No pre-existing runner debug keystore."
+          fi
+          if [ "$found" -ne 1 ]; then
+            echo "::error::Original signing certificate not matched; do not publish an incompatible APK."
+            exit 1
+          fi
