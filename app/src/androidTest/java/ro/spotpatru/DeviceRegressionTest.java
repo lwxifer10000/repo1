@@ -162,4 +162,31 @@ public class DeviceRegressionTest {
             assertTrue("Locked app must not open when OS credential is unavailable",screen.isFinishing());
         }finally{i.runOnMainSync(screen::finish);i.waitForIdleSync();prefs.edit().remove("lock40").apply();}
     }
+    @Test public void acceptsOriginal118BackupAfterFreshInstall() throws Exception {
+        JSONObject old=new JSONObject().put("holdings",new JSONArray().put(holding(0)))
+                .put("alerts",new JSONArray().put(new JSONObject().put("m",0).put("v",100).put("on",true).put("fired",true)));
+        assertEquals(0,ledger.visible("hold33").length());
+        PortableBackup.restore(context,prefs,BackupCodec.decode(old,new char[0]));
+        assertEquals("synthetic-fixture",ledger.visible("hold33").getJSONObject(0).getString("name"));
+        assertEquals(1,ledger.visible("alerts33").length());
+        assertFalse(ledger.visible("alerts33").getJSONObject(0).getBoolean("fired"));
+    }
+    @Test public void restoresFullLegacyRecoveryAfterFreshInstall() throws Exception {
+        byte[] image={10,20,30,40};
+        JSONObject root=new JSONObject().put("schema",2)
+                .put("hold33",new JSONArray().put(holding(0).put("photo45","backup119:fixture")))
+                .put("alerts33",new JSONArray().put(new JSONObject().put("m",0).put("v",100).put("fired",true)))
+                .put("sales38",new JSONArray().put(holding(1).put("sale",1800).put("sold",1700000000000L)))
+                .put("history37",new JSONArray().put(new JSONObject().put("time",1700000000000L).put("value",1400).put("cost",1250)))
+                .put("alerts38",new JSONArray().put(new JSONObject().put("kind",1).put("v",10)))
+                .put("settings",new JSONObject().put("currency","EUR").put("interval47",30))
+                .put("attachments",new JSONObject().put("fixture",new JSONObject().put("mime","image/png").put("data",java.util.Base64.getEncoder().encodeToString(image))));
+        PortableBackup.restore(context,prefs,root);
+        for(String key:Ledger.COLLECTIONS)assertEquals(key,1,ledger.read(key).length());
+        String uri=ledger.visible("hold33").getJSONObject(0).getString("photo45");
+        assertArrayEquals(image,PortableBackup.read(context.getContentResolver().openInputStream(Uri.parse(uri)),100));
+        assertEquals("EUR",prefs.getString("currency",""));
+        assertEquals(30,prefs.getInt("interval47",0));
+        assertFalse(ledger.visible("alerts33").getJSONObject(0).getBoolean("fired"));
+    }
 }

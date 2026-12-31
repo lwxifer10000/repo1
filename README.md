@@ -30,3 +30,17 @@ The Lint warnings for synchronous ledger migration and key writes are intentiona
 The verified v11.8 signing-certificate SHA-256 is `b64704b01e931c1e22b49040ab294cf03fba1b7a36fd756c8663f5aa7e2e3ad7`. The original v11.8 build used the hosted runner's debug key, not an explicitly persisted production signing configuration. The APK contains the public certificate, not the private key.
 
 If an authorized backup of the matching key is found, configure these **private GitHub Actions secrets** in the repository settings: `METAL_KEYSTORE_B64` (or `METAL_KEYSTORE_BASE64`, Base64 of the original keystore), `METAL_STORE_PASSWORD`, `METAL_KEY_ALIAS`, and `METAL_KEY_PASSWORD`. Never commit the keystore or passphrases. Trigger a push to `metal-prices-11.9-beta` after configuring secrets; the workflow revalidates the original certificate, requires successful tests for the exact commit, signs, and checks the resulting certificate and version before creating only the `v11.9-beta` prerelease. It refuses to release an obsolete branch head or overwrite an existing Beta. If the original private key cannot be recovered, no certificate-compatible update is possible; use an explicitly approved export/reinstall/restore migration with a new durable key instead.
+
+## Important: approved transition to a permanent signing key
+
+The original 11.8 debug key was not retained. 11.9 Beta will use a new dedicated permanent release key, after the signed candidate and its private backup have been independently verified. **Android cannot install this release as an update to 11.8. Do not uninstall 11.8 until the backup is exported, checked, and copied outside the app.** Previous GitHub releases remain available.
+
+On the existing phone, use Settings → Data and backup → Local backup to create the original JSON. The original 11.8 in-app backup includes holdings and price alerts only. If you have Fedora or another Linux system with Python 3, GNU timeout and ADB, connect your own phone via USB, approve ADB authorization on the phone and run:
+
+```sh
+python3 scripts/export-legacy-11.8.py --output metal-prices-11.8-migration.json
+```
+
+This strictly read-only helper verifies the installed version, exports all five record collections and supported settings, includes the original accessible attached documents, and confirms the local output. It does not uninstall, install, write phone data, or upload anything. If it reports an unreadable document, retain the old app and original documents; use an explicit local attachment map or copy those files separately before uninstalling. The resulting JSON is private financial data: keep it in a safe local location, with a second copy, and do not upload publicly. API keys, biometric/PIN settings and Android document grants are not transferable; set them again in 11.9. Only after verifying the backup, uninstall the old APK, install the signed 11.9 Beta and choose Restore data in Settings. Restore accepts both the original 11.8 JSON and the full migration JSON; check the portfolio, alerts, sales and history personally before deleting the backup.
+
+The one-time signing bootstrap workflow generates a dedicated release PKCS#12 key only after successful validation of the exact source commit. The privately retained key is recoverable through an authenticated encrypted envelope; no plaintext keystore or passphrase is committed or uploaded as a public artifact. The release key must be securely retained before the publication workflow is enabled.

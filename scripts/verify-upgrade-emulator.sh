@@ -41,6 +41,14 @@ ET.ElementTree(root).write(sys.argv[1],encoding="utf-8",xml_declaration=True)
 PY
 adb shell 'run-as ro.spotpatru sh -c "cat > shared_prefs/quotes.xml"' < "$work/quotes.xml"
 adb shell run-as ro.spotpatru cat shared_prefs/quotes.xml | grep -q 'Metal-upgrade-fixture-119'
+python3 scripts/export-legacy-11.8.py --output "$work/legacy-recovery.json"
+python3 - "$work/legacy-recovery.json" <<'PY_CHECK'
+import json,sys
+b=json.load(open(sys.argv[1]))
+assert b["schema"]==2 and b["hold33"][0]["name"]=="Metal-upgrade-fixture-119"
+assert b["alerts33"][0]["v"]==100 and "sales38" in b and "history37" in b
+print("LEGACY EXPORT PASS: actual 11.8 package data exported without modifying device")
+PY_CHECK
 adb install -r "$work/new-fixture.apk"
 adb shell dumpsys package ro.spotpatru | grep 'versionCode=108'
 # A standard phone viewport; default AVD images can be 320x640 with different density.

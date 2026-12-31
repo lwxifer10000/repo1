@@ -1,7 +1,5 @@
 name: Metal Prices verified Beta publication
 on:
-  push:
-    branches: [metal-prices-11.9-beta]
   workflow_dispatch:
 permissions:
   contents: write
