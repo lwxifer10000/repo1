@@ -1,0 +1,179 @@
+name: Metal Prices 11.10 Beta signed candidate
+on:
+  push:
+    branches: [metal-prices-11.9-beta]
+    paths: ['.github/workflows/sign-beta-1110.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: metal-prices-1110-signed-candidate
+  cancel-in-progress: false
+env:
+  SOURCE_COMMIT: 0c9554c47911cb21028c29fd06ba5840b934f2d4
+  VALIDATION_RUN: '52984719045'
+  DEVICE_RUN: '52984719044'
+  KEY_RUN: '52984719013'
+  EXPECTED_METAL_CERT_SHA256: 708bbc01407206bfe5d936fb77f836a825fe1d550aedc599b4cb892409d26a0f
+jobs:
+  sign:
+    if: github.ref == 'refs/heads/metal-prices-11.9-beta'
+    environment: metal-prices-beta-signing
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: ${{ env.SOURCE_COMMIT }}
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Verify the exact source's three CI results
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_COMMIT"
+          for id in "$VALIDATION_RUN" "$DEVICE_RUN" "$KEY_RUN"; do
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha == $sha and .head_branch == "metal-prices-11.9-beta" and .status == "completed" and .conclusion == "success"'
+          done
+      - name: Download exact validated unsigned APK; check provenance and manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/metal-unsigned"
+          gh run download "$VALIDATION_RUN" --repo "$GITHUB_REPOSITORY" --name metal-prices-builds-not-for-distribution --dir "$RUNNER_TEMP/metal-unsigned"
+          file="$RUNNER_TEMP/metal-unsigned/release/app-release-unsigned.apk"
+          test -s "$file"
+          expected="$(awk '$2=="app/build/outputs/apk/release/app-release-unsigned.apk" {print $1}' "$RUNNER_TEMP/metal-unsigned/SHA256SUMS.txt")"
+          [[ "$expected" =~ ^[0-9a-f]{64}$ ]]
+          echo "$expected  $file" | sha256sum -c -
+          manager="$(find "$ANDROID_HOME" -type f -name sdkmanager -print -quit)"
+          "$manager" "build-tools;37.0.0"
+          tools="$ANDROID_HOME/build-tools/37.0.0"
+          "$tools/aapt" dump badging "$file" > "$RUNNER_TEMP/metal-badging.txt"
+          grep -F "package: name='ro.spotpatru' versionCode='109' versionName='11.10-beta'" "$RUNNER_TEMP/metal-badging.txt"
+          grep -F "targetSdkVersion:'37'" "$RUNNER_TEMP/metal-badging.txt"
+          ! grep -F 'application-debuggable' "$RUNNER_TEMP/metal-badging.txt"
+          if "$tools/apksigner" verify "$file" >/dev/null 2>&1; then echo 'Expected unsigned APK'; exit 1; fi
+      - name: Sign only the already validated APK with the permanent key
+        env:
+          METAL_KEYSTORE_B64: ${{ secrets.METAL_KEYSTORE_B64 }}
+          METAL_STORE_PASSWORD: ${{ secrets.METAL_STORE_PASSWORD }}
+          METAL_KEY_ALIAS: ${{ secrets.METAL_KEY_ALIAS }}
+          METAL_KEY_PASSWORD: ${{ secrets.METAL_KEY_PASSWORD }}
+        run: |
+          set +x
+          set -euo pipefail
+          umask 077
+          bash scripts/verify-permanent-key.sh
+          work="$(mktemp -d "$RUNNER_TEMP/metal-key.XXXXXX")"
+          trap 'rm -rf "$work"' EXIT
+          printf '%s' "$METAL_KEYSTORE_B64" | base64 --decode > "$work/release.p12"
+          unset METAL_KEYSTORE_B64
+          mkdir -p "$RUNNER_TEMP/metal-signed"
+          file="$RUNNER_TEMP/metal-unsigned/release/app-release-unsigned.apk"
+          output="$RUNNER_TEMP/metal-signed/Metal-Prices-11.10.apk"
+          tools="$ANDROID_HOME/build-tools/37.0.0"
+          "$tools/apksigner" sign --ks "$work/release.p12" --ks-key-alias "$METAL_KEY_ALIAS" --ks-pass env:METAL_STORE_PASSWORD --key-pass env:METAL_KEY_PASSWORD --out "$output" "$file"
+          unset METAL_STORE_PASSWORD METAL_KEY_PASSWORD METAL_KEY_ALIAS
+          "$tools/apksigner" verify --verbose --print-certs "$output" | tee "$RUNNER_TEMP/metal-signature.txt"
+          actual="$(awk '/Signer #1 certificate SHA-256 digest:/ {print $NF}' "$RUNNER_TEMP/metal-signature.txt")"
+          test "$actual" = "$EXPECTED_METAL_CERT_SHA256"
+          "$tools/zipalign" -c -P 16 4 "$output"
+          (cd "$RUNNER_TEMP/metal-signed" && sha256sum Metal-Prices-11.10.apk > Metal-Prices-11.10.apk.sha256)
+          printf '%s\n' "$SOURCE_COMMIT" > "$RUNNER_TEMP/metal-signed/SOURCE_COMMIT.txt"
+          printf '%s\n' "$actual" > "$RUNNER_TEMP/metal-signed/CERTIFICATE_SHA256.txt"
+          rm -f "$output.idsig"
+      - name: Upload verified signed candidate (no publication)
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4
+        with:
+          name: metal-prices-1110-signed-candidate
+          path: ${{ runner.temp }}/metal-signed/
+          if-no-files-found: error
+          retention-days: 7
+  signed-upgrade:
+    needs: sign
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [36, 37]
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    env:
+      DEVICE_API: ${{ matrix.api }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: ${{ env.SOURCE_COMMIT }}
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install Android SDK and AVD
+        run: |
+          echo "621008afc4f5d59357fcf06ffa644dd5aade5e091bdc363742710445f73cdaf8  gradle/wrapper/gradle-wrapper.jar" | sha256sum -c -
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/metal-avd" ANDROID_USER_HOME="$RUNNER_TEMP/metal-android"
+          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_USER_HOME=$ANDROID_USER_HOME" >> "$GITHUB_ENV"
+          mkdir -p "$ANDROID_AVD_HOME" "$ANDROID_USER_HOME"
+          manager="$(find "${ANDROID_HOME}" -type f -name sdkmanager -print -quit)"
+          test -n "$manager"
+          image="system-images;android-${DEVICE_API};google_apis;x86_64"
+          target="android-${DEVICE_API}"
+          if [ "$DEVICE_API" = 37 ]; then
+            target="android-37.0"
+            list="$RUNNER_TEMP/metal-sdk-packages.txt"
+            "$manager" --list > "$list"
+            image=""
+            for tag in default google_apis google_apis_ps16k; do
+              candidate="system-images;${target};${tag};x86_64"
+              if grep -F "$candidate " "$list" >/dev/null; then image="$candidate"; break; fi
+            done
+            if [ -z "$image" ]; then echo "::error::No Android 17 x86_64 system image found"; grep -F "system-images;android-37" "$list" || true; exit 1; fi
+          fi
+          echo "Selected system image: $image"
+          "${manager}" "platforms;android-37.0" "build-tools;37.0.0" "platform-tools" "emulator" "$image"
+          avd="$(dirname "$manager")/avdmanager"
+          mkdir -p "$ANDROID_AVD_HOME" "$ANDROID_USER_HOME"
+          avd_path="$ANDROID_AVD_HOME/metal-validation.avd"
+          echo no | "$avd" create avd --force --name metal-validation --path "$avd_path" --package "$image"
+          test -f "$avd_path/config.ini"
+          if [ ! -f "$ANDROID_AVD_HOME/metal-validation.ini" ]; then
+            printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=%s\n' "$avd_path" "$target" > "$ANDROID_AVD_HOME/metal-validation.ini"
+          fi
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx metal-validation
+          test -e /dev/kvm
+          sudo chmod a+rw /dev/kvm
+      - name: Launch emulator and verify genuine signed upgrade
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          adb start-server
+          emulator -avd metal-validation -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect -memory 2048 > /tmp/metal-emulator.log 2>&1 &
+          pid=$!
+          trap 'adb emu kill || true; tail -100 /tmp/metal-emulator.log' EXIT
+          for i in $(seq 1 100); do
+            kill -0 "$pid" || { echo "::error::Emulator exited before boot"; exit 1; }
+            if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ]; then break; fi
+            sleep 3
+          done
+          test "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1
+          echo "Emulator API: $(adb shell getprop ro.build.version.sdk)"
+          test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = "$DEVICE_API"
+          adb shell input keyevent 82
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+          mkdir -p "$RUNNER_TEMP/metal-signed-candidate" "$RUNNER_TEMP/metal-old-release"
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name metal-prices-1110-signed-candidate --dir "$RUNNER_TEMP/metal-signed-candidate"
+          gh release download v11.9-beta --repo "$GITHUB_REPOSITORY" --pattern Metal-Prices-11.9.apk --dir "$RUNNER_TEMP/metal-old-release"
+          (cd "$RUNNER_TEMP/metal-signed-candidate" && sha256sum -c Metal-Prices-11.10.apk.sha256)
+          printf '%s  %s\n' cbc0a72a424f1e2b4bc49b483173b10a8eef9ad031790ce1fed0ccd29913bca5 "$RUNNER_TEMP/metal-old-release/Metal-Prices-11.9.apk" | sha256sum -c -
+          bash scripts/verify-signed-upgrade-1110.sh "$RUNNER_TEMP/metal-old-release/Metal-Prices-11.9.apk" "$RUNNER_TEMP/metal-signed-candidate/Metal-Prices-11.10.apk"
