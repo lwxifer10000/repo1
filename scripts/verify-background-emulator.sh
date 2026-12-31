@@ -40,7 +40,9 @@ check_job
 adb shell input keyevent 3
 adb shell dumpsys battery unplug
 adb shell input keyevent 223
-adb shell dumpsys deviceidle force-idle
+# Some x86_64 AVD images disable deep idle by default. Enable it explicitly on the disposable device.
+adb shell dumpsys deviceidle enable deep
+adb shell dumpsys deviceidle force-idle deep
 adb shell dumpsys deviceidle get deep | grep -E 'IDLE|IDLE_MAINTENANCE'
 check_job
 echo "DOZE PASS: periodic background job remains scheduled; Android controls execution time."
