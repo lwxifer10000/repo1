@@ -32,14 +32,16 @@ test "$("$tools/apksigner" verify --print-certs "$apk" | awk '/^Signer #[0-9]+ c
 adb uninstall ro.spotpatru >/dev/null 2>&1 || true
 adb shell wm size 1080x1920
 adb shell wm density 360
-adb shell locksettings set-pin "$pin"
+adb shell svc power stayon true
+adb shell cmd statusbar collapse || true
 adb install "$apk"
 adb shell dumpsys package ro.spotpatru | grep 'versionCode=109'
-adb shell input keyevent 82
+adb shell cmd statusbar collapse || true
 adb shell am start -W -n ro.spotpatru/.Spot
 dump_ui() {
-  timeout 20 adb shell uiautomator dump /sdcard/metal-postrelease.xml >/dev/null &&
-  adb exec-out cat /sdcard/metal-postrelease.xml > "$work/ui.xml"
+  timeout 12 adb shell uiautomator dump /sdcard/metal-postrelease.xml >/dev/null &&
+  adb exec-out cat /sdcard/metal-postrelease.xml > "$work/ui.xml" &&
+  grep -q '^<?xml' "$work/ui.xml"
 }
 find_node() {
   dump_ui && python3 - "$work/ui.xml" "$1" "${2:-any}" "${3:-any}" <<'PY'
@@ -97,12 +99,23 @@ adb shell am force-stop ro.spotpatru
 adb shell am start -W -n ro.spotpatru/.Spot
 wait_node '^Quotes$' nav >/dev/null
 echo 'UI PASS: all tabs, language change, correct About version, language persisted after force-stop.'
-# System PIN test. Set lock option only via real UI. The test PIN belongs only to this AVD.
+# System PIN test. Configure the disposable credential only after all unprotected UI tests.
+adb shell locksettings set-pin "$pin"
+adb shell locksettings verify --old "$pin"
+adb shell cmd statusbar collapse || true
+# The app remains active after configuring a lock credential; ensure it has focus.
+adb shell am start -W -n ro.spotpatru/.Spot
+wait_node '^Quotes$' nav >/dev/null
 tap '^Settings$' nav
 scroll_tap '^Biometric or PIN authentication$' false
 # Detect Android system credential rather than typing into a user-facing app field.
 wait_credential() {
-  for n in $(seq 1 10); do
+  for n in $(seq 1 6); do
+    adb shell dumpsys window > "$work/windows.txt"
+    if grep -Ei 'mCurrentFocus' "$work/windows.txt" | grep -Ei 'systemui.*(biometric|pin|cred|auth|keyguard)|settings.*(Confirm|Credential|Password|Lock)|BiometricPrompt|AuthCredential|ConfirmDeviceCredential'; then
+      echo 'Android system credential window detected.'
+      return 0
+    fi
     if dump_ui; then
       if python3 - "$work/ui.xml" <<'PY_CRED'
 import re,sys,xml.etree.ElementTree as ET
@@ -115,11 +128,6 @@ PY_CRED
         echo 'Android system credential surface detected using accessibility.'
         return 0
       fi
-    fi
-    adb shell dumpsys window > "$work/windows.txt"
-    if grep -Ei 'mCurrentFocus|mFocusedApp' "$work/windows.txt" | grep -Ei 'systemui.*(biometric|pin|cred|auth|keyguard)|settings.*(Confirm|Credential|Password|Lock)|BiometricPrompt|AuthCredential|ConfirmDeviceCredential'; then
-      echo 'Android system credential window detected.'
-      return 0
     fi
     sleep 1
   done
