@@ -57,7 +57,9 @@ jobs:
           p="app/build/reports/lint-results-debug.xml"
           try:
             root=ET.parse(p).getroot()
-            for item in root.findall("issue"):
+            issues=root.findall("issue")
+            print("LINT SUMMARY",sum(x.get("severity") in ("Error","Fatal") for x in issues),"errors",sum(x.get("severity")=="Warning" for x in issues),"warnings")
+            for item in issues:
               if item.get("severity") in ("Error","Fatal"):
                 loc=item.find("location")
                 print("LINT",item.get("id"),loc.get("file") if loc is not None else "",loc.get("line") if loc is not None else "",item.get("message"))
@@ -72,23 +74,31 @@ jobs:
           import json, urllib.request, math
           def get(url):
               with urllib.request.urlopen(urllib.request.Request(url,headers={"User-Agent":"MetalPrices/11.9 (GitHub validation)","Accept":"application/json"}),timeout=15) as f: return json.load(f)
-          for code in ("XAU","XAG","XPD","XPT"):
+          codes = {"XAU","XAG","XPD","XPT"}
+          def probe(name, fn):
+              try:
+                  fn()
+                  print(name, "OK")
+              except Exception as exc:
+                  print(f"::warning::{name} unavailable or incomplete: {type(exc).__name__}: {exc}")
+          def gold(code):
               q=get("https://api.gold-api.com/price/"+code)
               assert float(q["price"])>0 and math.isfinite(float(q["price"])) and q.get("updatedAt")
-              print("GOLD_API",code,"OK")
-          f=get("https://api.frankfurter.dev/v1/latest?base=USD&symbols=RON,EUR")
-          assert float(f["rates"]["EUR"])>0 and float(f["rates"]["RON"])>0 and f.get("date")
-          print("FX", "OK")
-          a=get("https://api.goldprice.dev/v1/prices")["symbols"]
-          assert {"XAU","XAG","XPD","XPT"} <= {x["symbol"] for x in a if x.get("quote_currency")=="USD" and x.get("unit")=="troy_ounce" and x.get("contract_type")=="spot" and not x.get("is_stale",True)}
-          print("GOLDPRICE_DEV", "OK")
-          try:
+          def fx():
+              f=get("https://api.frankfurter.dev/v1/latest?base=USD&symbols=RON,EUR")
+              assert float(f["rates"]["EUR"])>0 and float(f["rates"]["RON"])>0 and f.get("date")
+          def goldprice():
+              a=get("https://api.goldprice.dev/v1/prices")["symbols"]
+              valid={x["symbol"] for x in a if x.get("quote_currency")=="USD" and x.get("unit")=="troy_ounce" and x.get("contract_type")=="spot" and not x.get("is_stale",True) and float(x.get("price",0))>0}
+              assert codes <= valid, "Missing current spot quotes: " + ",".join(sorted(codes-valid))
+          def ounceprice():
               m=get("https://ounceprice.com/data/spot.json")["metals"]
               assert all(float(m[x]["latest"]["usd"])>0 and m[x]["latest"].get("date") for x in ("gold","silver","palladium","platinum"))
-              print("OUNCEPRICE", "OK")
-          except Exception as exc:
-              print("OUNCEPRICE UNAVAILABLE",type(exc).__name__,str(exc))
-              raise
+          for code in sorted(codes):
+              probe("GOLD_API "+code, lambda: gold(code))
+          probe("FX",fx)
+          probe("GOLDPRICE_DEV",goldprice)
+          probe("OUNCEPRICE",ounceprice)
           PYTHON
       - name: Upload verification reports
         if: always()
