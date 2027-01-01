@@ -5,9 +5,6 @@
     <string name="checked_prefix" translatable="false">✓  %1$s</string>
     <string name="checked_suffix" translatable="false">%1$s   ✓</string>
     <string name="dropdown_label" translatable="false">%1$s ▾</string>
-    <string name="navigation_label" translatable="false">%1$s  ›</string>
-    <string name="expanded_label" translatable="false">%1$s  ▴</string>
-    <string name="collapsed_label" translatable="false">%1$s  ▾</string>
     <string name="metal_purity_dropdown" translatable="false">%1$s · %2$s ▾</string>
     <string name="metal_summary_dropdown" translatable="false">%1$s  · %2$s  ▾</string>
     <string name="interval_minutes" translatable="false">%1$d min ▾</string>
@@ -23,7 +20,7 @@
     <string name="fresh_count">Actuale: %1$d/4</string>
     <string name="futures_caption">Yahoo Finance · contracte futures · %1$s/g</string>
     <string name="futures_caption_note">Yahoo Finance · contracte futures · %1$s/g · %2$s</string>
-    <string name="portfolio_history_detail_1117">%1$s · %2$s\nCapital investit: %3$s</string>
+    <string name="portfolio_history_detail_1117">Punct selectat · %1$s · %2$s\nCapital investit: %3$s</string>
     <string name="portfolio_history_value_1117">● Valoare</string>
     <string name="portfolio_history_capital_1117">● Capital investit</string>
     <string name="portfolio_holdings_1118">Deținerile mele</string>

@@ -443,7 +443,7 @@ public class FunctionalAudit1125Test {
         language.edit().putString("lang","ro").commit();
         launch();nav(0);visualShot1126("quotes");
         int brandHeight=screen.dp(88);
-        nav(1);waitFor("visual portfolio",()->ui(()->screen.extra33.findViewWithTag("portfolio-summary-1116")!=null));
+        nav(1);waitFor("visual portfolio",()->ui(()->{View v=screen.extra33.findViewWithTag("portfolio-summary-1116");return v!=null&&v.getWidth()>0&&v.getHeight()>0;}));
         main(()->{
             View brand=screen.shell33.findViewWithTag("brand43");assertTrue(brand.getLayoutParams().height<brandHeight);
             View summary=screen.extra33.findViewWithTag("portfolio-summary-1116"),tools=screen.extra33.findViewWithTag("section-body-1126:tools");
