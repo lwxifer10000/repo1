@@ -49,6 +49,10 @@ for metal in XAU XAG; do
   adb exec-out run-as "$pkg" cat "files/quote-purity-icons-$metal.png" > "$out/quote-purity-icons-$metal.png"
   test -s "$out/quote-purity-icons-$metal.png"
 done
+adb shell am instrument -w -e class 'ro.spotpatru.DeviceRegressionTest#apiDiagnosticCardAndComparisonRender' "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee "$out/api-diagnostic-standard-font.txt"
+grep -Eq 'OK \(1 test\)' "$out/api-diagnostic-standard-font.txt"
+adb exec-out run-as "$pkg" cat files/api-diagnostic-1124.png > "$out/api-diagnostic-1124.png"
+test -s "$out/api-diagnostic-1124.png"
 # Exercise real power saver with animator scale still enabled, on the disposable emulator.
 adb shell dumpsys battery unplug
 adb shell cmd power set-mode 1
@@ -82,6 +86,10 @@ for metal in XAU XAG; do
   adb exec-out run-as "$pkg" cat "files/quote-purity-icons-$metal.png" > "$out/quote-purity-icons-$metal-large-font.png"
   test -s "$out/quote-purity-icons-$metal-large-font.png"
 done
+adb shell am instrument -w -e class 'ro.spotpatru.DeviceRegressionTest#apiDiagnosticCardAndComparisonRender' "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee "$out/api-diagnostic-large-font.txt"
+grep -Eq 'OK \(1 test\)' "$out/api-diagnostic-large-font.txt"
+adb exec-out run-as "$pkg" cat files/api-diagnostic-1124.png > "$out/api-diagnostic-1124-large-font.png"
+test -s "$out/api-diagnostic-1124-large-font.png"
 adb shell am force-stop "$pkg"
 adb shell am start -W -n "$pkg/ro.spotpatru.Spot" | tee "$out/startup.txt"
 grep -q 'Status: ok' "$out/startup.txt"

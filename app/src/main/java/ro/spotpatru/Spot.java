@@ -7,6 +7,8 @@ import android.content.*;
 import android.graphics.Color;
 import android.text.InputType;
 import android.widget.*;
+import android.view.View;
+import android.view.Gravity;
 import org.json.*;
 import javax.net.ssl.HttpsURLConnection;
 import java.net.URL;
@@ -732,9 +734,122 @@ public class Spot extends Activity {
  void alerts38(){org.json.JSONArray a=list33("alerts38");for(int k=0;k<a.length();k++){try{org.json.JSONObject x=a.getJSONObject(k);double q=x.optInt("kind")==0?100*(quote33(x.optInt("m"))/x.optDouble("base")-1):profit38();if(!Double.isFinite(q))continue;boolean hit=x.optBoolean("above")?q>=x.optDouble("v"):q<=-x.optDouble("v");if(hit&&!x.optBoolean("fired")){android.app.NotificationManager nm=(android.app.NotificationManager)getSystemService(NOTIFICATION_SERVICE);nm.createNotificationChannel(new android.app.NotificationChannel("prices38",(java.util.Locale.getDefault().getLanguage().equals("ro")?"Alerte procentuale și profit":"Percentage and profit alerts"),android.app.NotificationManager.IMPORTANCE_HIGH));if(android.os.Build.VERSION.SDK_INT<33||checkSelfPermission("android.permission.POST_NOTIFICATIONS")==android.content.pm.PackageManager.PERMISSION_GRANTED){android.app.Notification.Builder b=new android.app.Notification.Builder(this,"prices38");nm.notify(3800+k,b.setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle((java.util.Locale.getDefault().getLanguage().equals("ro")?"Metal Prices · Prag atins":"Metal Prices · Threshold reached")).setContentText(x.optInt("kind")==0?String.format(java.util.Locale.getDefault(),"%.2f%%",q):money33(q)).setAutoCancel(true).build());x.put("fired",true);}}else if(!hit)x.put("fired",false);}catch(Exception ignored){}}save33("alerts38",a);}
  void settings39(){label33(extra33,tr36("Setări","Settings"),24,Color.WHITE);
  LinearLayout sources=card33(extra33,0xFFE8D6B5);label33(sources,tr36("Surse de cotații","Quote sources"),19,0xFFE8D6B5);android.widget.Switch auto=new android.widget.Switch(this);auto.setText(tr36("Schimbare automată a sursei","Automatic source fallback"));auto.setChecked(prefs.getBoolean("auto44",true));sources.addView(auto);modern46(auto);auto.setOnCheckedChangeListener((b,on)->prefs.edit().putBoolean("auto44",on).apply());settings47(sources);button33(sources,tr36("Cheie opțională GoldPrice.dev","Optional GoldPrice.dev key"),this::goldPriceKey1123);label33(sources,tr36("Surse automate disponibile:","Available automatic sources:"),14,0xFFE8D6B5);for(int i=0;i<providers.length;i++)label33(sources,providers[i]+" · "+(eligible76(i)?tr36("Disponibilă","Eligible"):tr36("Necesită cheie API","API key required")),13,0xFFE8D6B5);
+ apiPanel1124=card33(extra33,0xFFE8D6B5);apiPanel1124.setTag("api-diagnostic-1124");renderApiDiagnostics1124();
  LinearLayout lang=card33(extra33,0xFFE8D6B5);label33(lang,tr36("Limba aplicației","App language"),19,0xFFE8D6B5);row46(lang,new String[]{"Română","English"},new Runnable[]{()->language39("ro"),()->language39("en")});
  LinearLayout sec=card33(extra33,0xFFE8D6B5);label33(sec,tr36("Securitate","Security"),19,0xFFE8D6B5);android.widget.Switch lock=new android.widget.Switch(this);lock.setText(tr36("Autentificare biometrică sau PIN","Biometric or PIN authentication"));lock.setChecked(prefs.getBoolean("lock40",false));sec.addView(lock);modern46(lock);lock.setOnCheckedChangeListener((b,on)->{if(changing40)return;authenticate40(()->{prefs.edit().putBoolean("lock40",on).apply();privacy38();if(!on&&shield40!=null){android.view.ViewGroup parent=(android.view.ViewGroup)shield40.getParent();if(parent!=null)parent.removeView(shield40);shield40=null;}},()->{changing40=true;lock.setChecked(!on);changing40=false;});});android.widget.Switch privacy=new android.widget.Switch(this);privacy.setText(tr36("Blochează capturile de ecran","Block screenshots"));privacy.setChecked(prefs.getBoolean("privacy38",false));sec.addView(privacy);modern46(privacy);privacy.setOnCheckedChangeListener((b,on)->{prefs.edit().putBoolean("privacy38",on).apply();privacy38();});
  LinearLayout data=card33(extra33,0xFFE8D6B5);label33(data,tr36("Date și backup","Data and backup"),19,0xFFE8D6B5);button33(data,tr36("Backup local","Local backup"),()->export36(false));button33(data,tr36("Backup extins criptat","Extended encrypted backup"),this::pickExtendedBackup1122);button33(data,tr36("Restaurare date","Restore data"),()->restore36());button33(data,"Import CSV",()->pick45(451,"text/*"));button33(data,"Export CSV",()->export36(true));button33(data,tr36("Export CSV complet","Full CSV export"),this::pickFullCsv1123);button33(data,"Export PDF",()->pdf38());button33(data,tr36("Raport anual PDF","Annual PDF report"),()->annual45());button33(extra33,tr36("ⓘ Despre aplicație","ⓘ About"),()->about54());}
+ // Premium compact API diagnostics: no credentials or raw response payloads are rendered.
+ LinearLayout apiPanel1124;boolean apiBusy1124;String apiNote1124="";
+ static final int API_GREEN1124=0xFF72D7A7,API_AMBER1124=0xFFEAC875,API_GRAY1124=0xFFAAAAAA;
+ String apiDate1124(long when){return when>0?java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT,java.text.DateFormat.SHORT).format(new Date(when)):"—";}
+ String apiReason1124(String reason){
+    switch(reason){
+      case "AUTH":return tr36("Acces respins (401/403)","Access rejected (401/403)");
+      case "LIMIT":return tr36("Limită API (429)","API rate limit (429)");
+      case "HTTP":return tr36("Eroare HTTP","HTTP error");
+      case "NETWORK":return tr36("Rețea sau răspuns nevalid","Network or invalid response");
+      case "EMPTY":return tr36("Fără cotații valide","No valid quotes");
+      case "KEY":return tr36("Lipsește cheia API","API key missing");
+      case "COOLDOWN":return tr36("Pauză între cereri / reîncercare","Request cooldown / retry");
+      case "DAILY":return tr36("Referință zilnică deja solicitată","Daily reference already requested");
+      case "TIMEOUT":return tr36("Timp de verificare depășit","Check deadline exceeded");
+      case "CONFIG":return tr36("Configurare modificată","Configuration changed");
+      case "OLDER":return tr36("Cotația sursei selectate este mai veche","Selected quote is older");
+      case "NO_METAL":return tr36("Sursa nu a returnat acest metal","Source did not return this metal");
+      case "OFFLINE":return tr36("Rețea indisponibilă · date salvate","Offline · cached data");
+      case "FALLBACK":return tr36("Sursă de rezervă","Fallback source");
+      case "OTHER_SAVED":return tr36("Sursă anterioară · cotație păstrată","Previous source · quote retained");
+      case "PROBE_ONLY":return tr36("Test separat · cotația activă nu a fost modificată","Separate test · active quote unchanged");
+      case "SAVED":return tr36("Cotație salvată / zilnică","Saved / daily quote");
+      case "UNAVAILABLE":return tr36("Cotație indisponibilă","Quote unavailable");
+      case "UNVERIFIED":return tr36("Sursă selectată încă neverificată","Selected source not yet checked");
+      default:return "";
+    }
+ }
+ String apiSource1124(int i){return i>=0&&i<providers.length?providers[i]:tr36("Necunoscută","Unknown");}
+ void apiDivider1124(LinearLayout parent){View line=new View(this);line.setBackgroundColor(0xFF39332A);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(1));lp.setMargins(0,dp(6),0,dp(6));parent.addView(line,lp);}
+ TextView apiChip1124(LinearLayout parent,String text,int color){
+    TextView badge=new TextView(this);badge.setText(text);badge.setTextColor(color);badge.setTextSize(12);badge.setGravity(Gravity.CENTER);badge.setPadding(dp(9),dp(6),dp(9),dp(6));
+    badge.setBackground(frame84(color==API_GREEN1124?0xFF163328:color==API_AMBER1124?0xFF342A17:0xFF242424,color==API_GREEN1124?0xFF275740:color==API_AMBER1124?0xFF66512C:0xFF414141,12));
+    parent.addView(badge,new LinearLayout.LayoutParams(-2,-2));return badge;
+ }
+ void apiMetric1124(LinearLayout parent,String title,String value,int color){
+    LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(0,dp(3),0,dp(3));parent.addView(row,new LinearLayout.LayoutParams(-1,-2));
+    TextView name=new TextView(this);name.setText(title);name.setTextColor(0xFFD8D8D8);name.setTextSize(14);name.setPadding(0,dp(4),dp(7),dp(4));row.addView(name,new LinearLayout.LayoutParams(0,-2,1));
+    apiChip1124(row,value,color);
+ }
+ void renderApiDiagnostics1124(){
+    LinearLayout panel=apiPanel1124;if(panel==null||tab33!=3||panel.getParent()==null)return;
+    panel.removeAllViews();TextView title=label33(panel,tr36("Diagnostic API","API diagnostics"),21,0xFFE8D6B5);title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);title.setPadding(0,dp(2),0,dp(8));
+    JSONObject root=QuoteEngine.read(prefs);long now=QuoteEngine.now(),rev=ProviderBackoff.revision(prefs,provider);boolean online=!offline45();
+    JSONObject attempt=ProviderDiagnostics1124.attempt(root,provider,rev),decision=ProviderDiagnostics1124.decision(root,provider,rev);
+    String keyState=ProviderDiagnostics1124.keyState(provider,keys[provider]!=null&&!keys[provider].trim().isEmpty(),attempt);
+    String keyLabel=keyState.equals("VALID")?tr36("Validă","Valid"):keyState.equals("REJECTED")?tr36("Acces respins","Access rejected"):keyState.equals("MISSING")?tr36("Lipsește","Missing"):keyState.equals("PUBLIC")?tr36("Nu necesită","Not required"):tr36("Neverificată","Unverified");
+    apiMetric1124(panel,tr36("Sursă selectată","Selected source"),apiSource1124(provider),API_AMBER1124);
+    apiMetric1124(panel,tr36("Cheie API","API key"),keyLabel,keyState.equals("VALID")||keyState.equals("PUBLIC")?API_GREEN1124:API_AMBER1124);
+    String state=attempt.optString("state",ProviderDiagnostics1124.NEVER);
+    int received=QuoteEngine.obj(attempt,"received").length();boolean recent=attempt.optLong("at")>0&&now-attempt.optLong("at")>=0&&now-attempt.optLong("at")<=15*60_000L;
+    String connection=apiBusy1124?tr36("Verificare…","Checking…"):!online?tr36("Offline","Offline"):state.equals(ProviderDiagnostics1124.NEVER)?tr36("Neverificată","Unchecked"):received>0?(recent?tr36("Activă","Active"):tr36("Verificată anterior","Previously checked")):tr36("Indisponibilă","Unavailable");
+    apiMetric1124(panel,tr36("Conexiune","Connection"),connection,online&&!apiBusy1124&&received>0&&recent?API_GREEN1124:API_AMBER1124);
+    if(attempt.optLong("elapsed",-1)>=0)apiMetric1124(panel,tr36("Timp răspuns (total)","Response time (total)"),attempt.optLong("elapsed")+" ms",API_GRAY1124);
+    if(attempt.optLong("at")>0){label33(panel,tr36("Ultima verificare: ","Last check: ")+apiDate1124(attempt.optLong("at"))+" · "+received+"/4",12,API_GRAY1124);}
+    String skip=decision.optString("state").equals(ProviderDiagnostics1124.SKIPPED)?apiReason1124(decision.optString("reason")):apiReason1124(attempt.optString("reason"));
+    if(!skip.isEmpty())label33(panel,skip,13,API_AMBER1124);
+    if(!apiNote1124.isEmpty())label33(panel,apiNote1124,13,API_AMBER1124);
+    apiDivider1124(panel);
+    for(int m:new int[]{0,1,3,2}){
+        String code=codes[m];JSONObject active=QuoteEngine.obj(QuoteEngine.obj(root,"metals"),code),selected=ProviderDiagnostics1124.quote(root,provider,code),observed=QuoteEngine.obj(QuoteEngine.obj(attempt,"received"),code);
+        LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(0,dp(8),0,dp(8));panel.addView(row,new LinearLayout.LayoutParams(-1,-2));
+        View badge=new View(this);badge.setBackground(badge77(m));badge.setContentDescription(metalName54(m));row.addView(badge,new LinearLayout.LayoutParams(dp(40),dp(40)));
+        LinearLayout names=new LinearLayout(this);names.setOrientation(LinearLayout.VERTICAL);names.setPadding(dp(9),0,dp(6),0);row.addView(names,new LinearLayout.LayoutParams(0,-2,1));
+        TextView metal=label33(names,metalName54(m),16,0xFFE8D6B5);metal.setPadding(0,0,0,dp(3));metal.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        TextView source=label33(names,QuoteEngine.positive(active.optDouble("usd"))?apiSource1124(active.optInt("source",-1)):tr36("Indisponibil","Unavailable"),12,API_GRAY1124);source.setPadding(0,0,0,0);source.setTag("api-effective-1124-"+code);
+        boolean actual=QuoteEngine.positive(active.optDouble("usd")),got=QuoteEngine.positive(observed.optDouble("usd")),cached=QuoteEngine.positive(selected.optDouble("usd"));
+        String receivedLabel=got?tr36("Recepționat","Received"):cached?tr36("Salvat","Cached"):tr36("Fără date","No data");
+        apiChip1124(row,receivedLabel,got?API_GREEN1124:cached?API_AMBER1124:API_GRAY1124);
+        String reason=apiReason1124(ProviderDiagnostics1124.mismatch(root,provider,code,rev,prefs.getBoolean("auto44",true),online,now));
+        if(actual){TextView market=label33(panel,tr36("Cotație activă: ","Active quote: ")+apiDate1124(QuoteEngine.marketTime(active)),12,API_GRAY1124);market.setPadding(dp(49),0,0,dp(2));}
+        if(cached){TextView own=label33(panel,tr36("Sursa selectată: ","Selected source: ")+apiPrice1124(selected,"USD",1)+" · "+apiDate1124(QuoteEngine.marketTime(selected))+"\n"+tr36("Recepție: ","Received: ")+apiDate1124(selected.optLong("fetched")),12,API_GRAY1124);own.setPadding(dp(49),0,0,dp(2));}
+        if(!reason.isEmpty()){TextView why=label33(panel,reason,12,API_AMBER1124);why.setPadding(dp(49),0,0,dp(5));}
+        if(m!=2)apiDivider1124(panel);
+    }
+    Button test=button33(panel,apiBusy1124?tr36("Se verifică…","Checking…"):tr36("↻ Testează conexiunea API","↻ Test API connection"),()->runApiProbe1124(new int[]{provider},null));test.setGravity(Gravity.CENTER);test.setBackground(frame84(0xFF18150F,0xFF756342,13));test.setText(apiBusy1124?tr36("Se verifică…","Checking…"):tr36("↻ Testează conexiunea API","↻ Test API connection"));test.setEnabled(!apiBusy1124);test.setTag("api-test-1124");
+    Button compare=button33(panel,tr36("Compară cotațiile furnizorilor","Compare provider quotes"),this::chooseApiComparison1124);compare.setTag("api-compare-1124");compare.setEnabled(!apiBusy1124);
+ }
+ String apiPrice1124(JSONObject quote,String unit,double fx){double v=quote.optDouble("usd")*fx/QuoteEngine.OZ;return QuoteEngine.positive(v)?String.format(java.util.Locale.getDefault(),"%,.3f %s/g",v,unit):"—";}
+ void chooseApiComparison1124(){
+    new ThemedBuilder(this).setTitle(tr36("Compară cotațiile","Compare quotes")).setItems(new String[]{metalName54(0),metalName54(1),metalName54(2),metalName54(3)},(d,m)->showApiComparison1124(m)).show();
+ }
+ void showApiComparison1124(int metal){
+    if(isDestroyed()||isFinishing())return;
+    JSONObject root=QuoteEngine.read(prefs);QuoteEngine.Snapshot snap=QuoteEngine.snapshot(prefs);String unit=QuoteEngine.positive(snap.fx(currency))?currency:"USD";double fx=snap.fx(unit);
+    LinearLayout all=new LinearLayout(this);all.setOrientation(LinearLayout.VERTICAL);all.setPadding(dp(5),dp(5),dp(5),dp(5));
+    label33(all,tr36("Aceeași unitate, aceeași monedă. Datele pot avea ore diferite; referințele zilnice nu sunt spot.","Same unit and currency. Market times may differ; daily references are not spot."),13,API_GRAY1124);
+    if(!"USD".equals(unit))label33(all,QuoteEngine.fxStatus1122(prefs,unit,java.util.Locale.getDefault().getLanguage().equals("ro")),12,API_GRAY1124);
+    long now=QuoteEngine.now();JSONObject active=QuoteEngine.obj(QuoteEngine.obj(root,"metals"),codes[metal]);
+    for(int i=0;i<providers.length;i++){
+        JSONObject q=ProviderDiagnostics1124.quote(root,i,codes[metal]);LinearLayout item=card33(all,0xFFE8D6B5);
+        label33(item,apiSource1124(i)+(active.optInt("source",-1)==i?tr36(" · Activă"," · Active"):"")+(provider==i?tr36(" · Selectată"," · Selected"):""),15,0xFFE8D6B5);
+        label33(item,apiPrice1124(q,unit,fx),20,Color.WHITE);
+        if(QuoteEngine.positive(q.optDouble("usd"))){String freshness=i==QuoteEngine.DAILY_SOURCE?tr36("Referință zilnică","Daily reference"):QuoteEngine.fresh(q,now)?tr36("Spot actual","Current spot"):tr36("Salvat / vechi","Cached / stale");label33(item,freshness+" · "+apiDate1124(QuoteEngine.marketTime(q))+"\n"+tr36("Recepție: ","Received: ")+apiDate1124(q.optLong("fetched")),12,API_GRAY1124);}
+        final int source=i;Button single=button33(item,tr36("Testează sursa","Test source"),()->askApiProbe1124(new int[]{source},metal));single.setEnabled(!apiBusy1124);
+    }
+    AlertDialog d=new ThemedBuilder(this).setTitle(tr36("Comparație · ","Comparison · ")+metalName54(metal)).setView(scroll37(all)).setNegativeButton(tr36("Închide","Close"),null).setPositiveButton(tr36("Verifică toate","Check all"),(dialog,w)->{int[] sources=new int[QuoteEngine.SOURCE_COUNT];for(int i=0;i<sources.length;i++)sources[i]=i;askApiProbe1124(sources,metal);}).show();
+    // Individual provider testing closes the comparison before confirming; return after completion.
+    apiComparison1124=d;d.setOnDismissListener(dialog->{if(apiComparison1124==d)apiComparison1124=null;});
+ }
+ AlertDialog apiComparison1124;
+ void askApiProbe1124(int[] sources,int metal){
+    if(apiComparison1124!=null)apiComparison1124.dismiss();
+    new ThemedBuilder(this).setTitle(tr36("Verificare API","API check")).setMessage(tr36("Verificarea folosește cereri API și poate consuma cota furnizorului. Se respectă limitele și pauzele. Cotațiile active și alertele nu sunt modificate de comparație.","Checks use API requests and may consume provider quota. Rate limits and cooldowns are respected. Active quotes and alerts are not changed by comparison.")).setNegativeButton(tr36("Anulează","Cancel"),null).setPositiveButton(tr36("Verifică","Check"),(d,w)->runApiProbe1124(sources,()->showApiComparison1124(metal))).show();
+ }
+ void runApiProbe1124(int[] sources,Runnable finished){
+    if(apiBusy1124)return;if(offline45()){apiNote1124=tr36("Rețea indisponibilă. Datele salvate sunt păstrate.","Network unavailable. Saved data retained.");renderApiDiagnostics1124();return;}
+    apiBusy1124=true;apiNote1124="";renderApiDiagnostics1124();
+    worker119.execute(()->{boolean ok=false;try{RefreshCoordinator.probe1124(prefs,sources,true);ok=true;}catch(InterruptedException e){Thread.currentThread().interrupt();}catch(Exception ignored){}
+        boolean done=ok;runOnUiThread(()->{apiBusy1124=false;if(isDestroyed()||isFinishing())return;apiNote1124=done?tr36("Verificare terminată · consultă rezultatele","Check finished · see results"):tr36("Verificare indisponibilă · date păstrate","Check unavailable · saved data retained");renderApiDiagnostics1124();if(finished!=null&&tab33==3&&visible)finished.run();});
+    });
+ }
  void goldPriceKey1123(){
     EditText field=backupPasswordField1122();field.setHint(tr36("Cheie proprie (opțional)","Your own key (optional)"));
     AlertDialog d=new ThemedBuilder(this).setTitle("GoldPrice.dev").setMessage(tr36("Cheia proprie reduce dependența de limita IP. Fără cheie, sursa rămâne disponibilă în regim public. Câmp gol elimină cheia.","Your own key reduces shared-IP quota dependence. Without a key, public access remains available. Leave blank to remove the key.")).setView(field).setNegativeButton(tr36("Anulează","Cancel"),null).setPositiveButton(tr36("Salvează","Save"),(dialog,w)->{String token=field.getText().toString().trim();field.setText("");if(KeyVault.save(prefs,4,token)){keys[4]=token;reset();}else toast45(tr36("Cheia nu a putut fi salvată","Key storage failed"));}).show();securePassword1114(d);
@@ -947,7 +1062,7 @@ public class Spot extends Activity {
             try{AlertEngine.evaluate(this,prefs);}catch(Exception e){android.util.Log.w("MetalPrices","Alert evaluation failed");}
             runOnUiThread(()->{busy=false;if(isDestroyed()||!visible)return;if(g!=generation){next=0;refresh();return;}
                 String message;switch(completed.state){case COMPLETE:message=tr36("Verificare terminată","Refresh finished");break;case STALE:message=tr36("Verificare terminată · cotații vechi sau zilnice","Refresh finished · stale or daily quotes");break;case PARTIAL:message=tr36("Cotații incomplete · date salvate","Incomplete quotes · cached data");break;case CACHED:message=tr36("Cotații salvate","Cached quotes");break;default:message=completed.reason==RefreshCoordinator.Reason.OFFLINE?tr36("Cotații salvate · rețea indisponibilă","Cached quotes · network unavailable"):completed.reason==RefreshCoordinator.Reason.FX_ONLY?tr36("Curs valutar actualizat · cotații salvate","FX updated · cached quotes"):tr36("Cotații salvate · surse indisponibile sau limitate","Cached quotes · providers unavailable or limited");}
-                next=SystemClock.elapsedRealtime()+completed.delay;draw(message);if(tab33==1||tab33==2)show33(tab33);handler.postDelayed(tick,Math.max(1000,completed.delay));});
+                next=SystemClock.elapsedRealtime()+completed.delay;draw(message);if(tab33==1||tab33==2)show33(tab33);else if(tab33==3)renderApiDiagnostics1124();handler.postDelayed(tick,Math.max(1000,completed.delay));});
         });
     }
  static String metalName54(int i){String[] names=java.util.Locale.getDefault().getLanguage().equals("ro")?new String[]{"Aur","Argint","Paladiu","Platină"}:new String[]{"Gold","Silver","Palladium","Platinum"};return i>=0&&i<names.length?names[i]:"";}

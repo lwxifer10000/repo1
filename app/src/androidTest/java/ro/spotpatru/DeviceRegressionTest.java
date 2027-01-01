@@ -966,4 +966,55 @@ public class DeviceRegressionTest {
     @Test public void dailyReferenceSourceIsThrottled()throws Exception{
         long now=QuoteEngine.now();assertTrue(QuoteEngine.reserveDaily1123(prefs,now));assertFalse(QuoteEngine.reserveDaily1123(prefs,now+QuoteEngine.HOUR));assertTrue(QuoteEngine.reserveDaily1123(prefs,now+24*QuoteEngine.HOUR));
     }
+    @Test public void apiDiagnosticCredentialRevisionAndProbePreservePrice()throws Exception{
+        long now=QuoteEngine.now();
+        JSONObject active=new JSONObject();for(String code:QuoteEngine.METALS)active.put(code,new JSONObject().put("source",1).put("usd",1000).put("market",now).put("fetched",now));
+        QuoteEngine.merge(prefs,new JSONObject().put("metals",active));
+        assertTrue(KeyVault.save(prefs,0,"synthetic-diagnostic-key"));long rev=ProviderBackoff.revision(prefs,0);
+        JSONObject observed=new JSONObject().put("XAU",new JSONObject().put("source",0).put("usd",1200).put("market",now).put("fetched",now));
+        JSONObject response=ProviderDiagnostics1124.outcome(rev,now,true,200,observed,"NONE").put("probe",true);
+        QuoteEngine.merge(prefs,new JSONObject().put(ProviderDiagnostics1124.UPDATES,new JSONObject().put("0",response)));
+        JSONObject root=QuoteEngine.read(prefs);assertEquals("VALID",ProviderDiagnostics1124.keyState(0,true,ProviderDiagnostics1124.attempt(root,0,rev)));assertEquals(1000,QuoteEngine.entry(prefs,"XAU").getDouble("usd"),0);
+        assertEquals(1200,ProviderDiagnostics1124.quote(root,0,"XAU").getDouble("usd"),0);assertFalse(root.toString().contains("synthetic-diagnostic-key"));
+        assertTrue(KeyVault.save(prefs,0,"different-synthetic-key"));assertEquals("UNVERIFIED",ProviderDiagnostics1124.keyState(0,true,ProviderDiagnostics1124.attempt(QuoteEngine.read(prefs),0,ProviderBackoff.revision(prefs,0))));
+        // In-flight observation made with the previous credential cannot restore its validation.
+        QuoteEngine.merge(prefs,new JSONObject().put(ProviderDiagnostics1124.UPDATES,new JSONObject().put("0",response)));
+        assertEquals("UNVERIFIED",ProviderDiagnostics1124.keyState(0,true,ProviderDiagnostics1124.attempt(QuoteEngine.read(prefs),0,ProviderBackoff.revision(prefs,0))));
+        assertFalse(PortableBackup.create(context,prefs).toString().contains("synthetic"));
+        assertTrue(KeyVault.save(prefs,0,""));RefreshCoordinator.probe1124(prefs,new int[]{0},true);
+        assertEquals("KEY",ProviderDiagnostics1124.decision(QuoteEngine.read(prefs),0,ProviderBackoff.revision(prefs,0)).getString("reason"));
+        assertEquals(1000,QuoteEngine.entry(prefs,"XAU").getDouble("usd"),0);
+
+    }
+    @Test public void apiDiagnosticCardAndComparisonRender()throws Exception{
+        long now=QuoteEngine.now();JSONObject active=new JSONObject(),selected=new JSONObject();
+        for(String code:QuoteEngine.METALS){
+            active.put(code,new JSONObject().put("source",1).put("usd",1000).put("market",now).put("fetched",now));
+            selected.put(code,new JSONObject().put("source",0).put("usd",1001).put("market",now-1000).put("fetched",now));
+        }
+        // Public source at launch; the credentialed fixture is displayed locally, never sent to a provider.
+        prefs.edit().putInt("provider",1).putBoolean("auto44",false).apply();
+        QuoteEngine.merge(prefs,new JSONObject().put("metals",active).put("fx",new JSONObject().put("RON",4.5).put("EUR",.9).put("market",now).put("fetched",now)));
+        QuoteEngine.merge(prefs,new JSONObject().put(ProviderDiagnostics1124.UPDATES,new JSONObject().put("0",ProviderDiagnostics1124.outcome(0,now,true,123,selected,"NONE"))));
+        android.app.Instrumentation inst=InstrumentationRegistry.getInstrumentation();
+        Spot screen=(Spot)inst.startActivitySync(new Intent(context,Spot.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        try{
+            waitReady(inst,screen);inst.runOnMainSync(()->{screen.provider=0;screen.keys[0]="synthetic-not-persisted";screen.show33(3);});inst.waitForIdleSync();
+            java.util.concurrent.atomic.AtomicReference<android.graphics.Bitmap> shot=new java.util.concurrent.atomic.AtomicReference<>();
+            inst.runOnMainSync(()->{
+                android.view.View panel=screen.extra33.findViewWithTag("api-diagnostic-1124");assertNotNull(panel);assertTrue(hasText(panel,"Diagnostic API","API diagnostics"));
+                assertTrue(hasText(panel,"Validă","Valid"));assertTrue(hasText(panel,"123 ms"));
+                for(String code:QuoteEngine.METALS){android.widget.TextView source=panel.findViewWithTag("api-effective-1124-"+code);assertNotNull(source);assertEquals("Gold API",source.getText().toString());}
+                assertTrue(hasText(panel,"Cotația sursei selectate este mai veche","Selected quote is older"));assertTrue(hasText(panel,"Recepționat","Received"));
+                assertNotNull(panel.findViewWithTag("api-test-1124"));assertNotNull(panel.findViewWithTag("api-compare-1124"));
+                android.graphics.Bitmap image=android.graphics.Bitmap.createBitmap(panel.getWidth(),panel.getHeight(),android.graphics.Bitmap.Config.ARGB_8888);panel.draw(new android.graphics.Canvas(image));shot.set(image);
+                screen.showApiComparison1124(0);assertNotNull(screen.apiComparison1124);assertTrue(screen.apiComparison1124.isShowing());
+                assertTrue(hasText(screen.apiComparison1124.getWindow().getDecorView(),"MetalpriceAPI · Selectată","MetalpriceAPI · Selected"));
+                screen.apiComparison1124.dismiss();
+                screen.keys[0]="";screen.renderApiDiagnostics1124();
+                assertTrue(hasText(panel,"Lipsește","Missing"));screen.provider=1; // keep the actual persisted source unchanged
+            });
+            savePortfolioShot1118(shot.get(),"api-diagnostic-1124.png");
+        }finally{inst.runOnMainSync(screen::finish);inst.waitForIdleSync();}
+    }
 }

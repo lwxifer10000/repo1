@@ -1,4 +1,4 @@
-# Metal Prices 11.23 Stable — candidate
+# Metal Prices 11.24 Stable — candidate
 Native Android FOSS application for Au, Ag, Pd and Pt quotes, precious-metal calculators, portfolio, alerts, sales and historical futures charts. GPL-3.0-only. No gemstone evaluation or AI service integrations. In-app GitHub update checks remain removed.
 
 The earlier 11.13 candidate increments versionCode to 112 and uses versionName 11.13. The source branch is dedicated to validation; the existing 11.12 Stable APK and tag remain unchanged. The application ID, encrypted ledger format, settings keys, attachment storage, backup schema and permanent signing identity remain unchanged. No signing or publication occurs in validation workflows. Reusable CI checks validate the APK package, version, target SDK, debuggable flag and unsigned state. The upgrade fixture derives its expected version from Gradle; signing/publication remain separate authorized operations.
@@ -16,7 +16,7 @@ JDK 17, Android SDK 37, Android Gradle Plugin 9.5.3, checksum-pinned Gradle wrap
 ```sh
 bash gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleRelease
 ```
-The 11.23 candidate uses versionCode 122. The release APK is unsigned unless the existing production keystore is supplied via `METAL_KEYSTORE`, `METAL_STORE_PASSWORD`, `METAL_KEY_ALIAS`, and `METAL_KEY_PASSWORD`. Never publish the CI debug APK. Existing debug-signed installs may require certificate-compatible signing or a verified export/reinstall/restore migration. Validation workflows never publish releases. Prior published tags are immutable; validation does not automatically publish. Release publication requires a new version and verified permanent key.
+The 11.24 candidate uses versionCode 123. The release APK is unsigned unless the existing production keystore is supplied via `METAL_KEYSTORE`, `METAL_STORE_PASSWORD`, `METAL_KEY_ALIAS`, and `METAL_KEY_PASSWORD`. Never publish the CI debug APK. Existing debug-signed installs may require certificate-compatible signing or a verified export/reinstall/restore migration. Validation workflows never publish releases. Prior published tags are immutable; validation does not automatically publish. Release publication requires a new version and verified permanent key.
 
 Quotes are attributed per metal; source dates and fetch dates differ. The app preserves cached values for offline use but evaluates alerts only on verified fresh data. Daily benchmark and futures prices are not live spot prices. Jobs can be delayed by Android. The ledger migrates legacy preferences to authenticated encrypted SQLite storage. Portable encrypted JSON backup is optional, and the password cannot be recovered. Backup includes holdings, sales, price alerts, portfolio history, selected non-secret settings and readable attachments (up to 24 MiB). API credentials are stored in Android Keystore-protected envelopes and never exported. Export a verified backup before testing updates and record the signing certificate.
 
@@ -127,3 +127,11 @@ The owner authorized configuration of the four private secrets in the GitHub Act
 - GoldPrice.dev supports a scoped optional token and current response format; XAUS adds a separately attributed gold-only source. Daily benchmarks remain daily and are not represented as live spot; fallback, attribution, freshness and FX status remain explicit.
 - Extended backup enforces the aggregate 256 MiB document limit before staging, with the original 24 MiB per-file limit. Regression fixtures cover the exact limit and rejection above it.
 - No production release/signing changes. Validation upgrades from the previous published Stable using a disposable test identity. Device-specific battery/biometric and animation-perceptibility checks still require physical devices.
+
+
+### 11.24 Stable — candidate
+
+- API diagnostics in Settings: selected source, credential validation evidence (revision-scoped), connection result, response time, source actually displayed per metal, reception date and why a cached or fallback price was retained. Public-only sources need no key.
+- Each provider has a bounded independent quote cache (four metals, latest valid timestamp); pre-existing active quotes seed that cache without inventing credential validation. The authoritative quote snapshot continues to reject older marks for portfolio valuation and alerts.
+- User-initiated single-provider and all-provider comparison probes share the ordinary refresh lane, use existing backoff and daily reference quotas, and never replace the active portfolio/alert quote merely by testing a connection. Comparison displays the same units/currency with timestamps and clearly labels daily and stale data.
+- No API keys, raw responses, exception strings or request URLs in diagnostic records; key changes invalidate authentication evidence. Live private credentials are not included in CI. No schema or signing identity change.

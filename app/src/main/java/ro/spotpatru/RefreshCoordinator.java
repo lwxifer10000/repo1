@@ -71,7 +71,7 @@ final class RefreshCoordinator {
             if(!force&&(!same&&completed<0||same&&failures==0)&&!QuoteEngine.needs(p,minutes)&&!QuoteEngine.fxDue(p,QuoteEngine.now()))return new Result(State.CACHED,Math.max(1000,QuoteEngine.dueIn(p,minutes,QuoteEngine.now())));
             if(!same){config=requested;failures=0;}
             JSONObject incoming=null;boolean attemptedFx=QuoteEngine.fxDue(p,QuoteEngine.now());
-            try{incoming=bounded(loader,MAX_REQUEST);if(!valid.getAsBoolean())return new Result(State.CACHED,1000);QuoteEngine.merge(p,incoming);}
+            try{incoming=bounded(loader,MAX_REQUEST);synchronized(ProviderBackoff.class){if(!valid.getAsBoolean())return new Result(State.CACHED,1000);QuoteEngine.merge(p,incoming);}}
             catch(InterruptedException e){throw e;}
             catch(Exception e){/* preserve last valid snapshot; no provider URLs or secrets in diagnostics */}
             if(!valid.getAsBoolean())return new Result(State.CACHED,1000);
@@ -79,6 +79,17 @@ final class RefreshCoordinator {
             if(attemptedFx)fxAttempt=clock.millis();
             failures=(last==State.COMPLETE||last==State.STALE)?0:Math.min(6,failures+1);completed=clock.millis();
             return new Result(last,delay(failures,minutes),lastReason);
+        }finally{lane.unlock();}
+    }
+    static void probe1124(SharedPreferences p,int[] sources,boolean online)throws Exception{INSTANCE.probeSources1124(p,sources,online);}
+    private void probeSources1124(SharedPreferences p,int[] sources,boolean online)throws Exception{
+        if(!online)throw new IOException("Network unavailable");
+        lane.lockInterruptibly();try{
+            long[] revisions=new long[QuoteEngine.SOURCE_COUNT];String[] keys=new String[QuoteEngine.SOURCE_COUNT];
+            synchronized(ProviderBackoff.class){for(int i=0;i<keys.length;i++){revisions[i]=ProviderBackoff.revision(p,i);keys[i]=KeyVault.read(p,i);}}
+            JSONObject incoming=bounded(budget->QuoteEngine.probe1124(p,sources,keys,budget,revisions),sources.length==1?55_000:MAX_REQUEST);
+            // Merge only diagnostic data; no changes to portfolio/alert price snapshot.
+            synchronized(ProviderBackoff.class){QuoteEngine.merge(p,incoming);}
         }finally{lane.unlock();}
     }
     static boolean refreshFx(SharedPreferences p)throws Exception{return INSTANCE.fxOnly(p);}
