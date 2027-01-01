@@ -626,7 +626,7 @@ public class DeviceRegressionTest {
                 assertNull(screen.extra33.findViewWithTag("portfolio-holding-1118:"+lastId));
                 android.view.View row=screen.extra33.findViewWithTag("portfolio-holding-1118:"+firstId);
                 android.view.View body=row.findViewWithTag("portfolio-holding-details-1118"),toggle=row.findViewWithTag("portfolio-holding-toggle-1118");
-                assertEquals(android.view.View.GONE,body.getVisibility());
+                assertEquals(android.view.View.GONE,body.getVisibility());assertEquals(0,((android.view.ViewGroup)body).getChildCount());
                 assertTrue(hasText(row,screen.getString(R.string.portfolio_holding_quantity_1118,Spot.grossWeight1116(8,java.util.Locale.getDefault()),"999")));
                 android.graphics.Bitmap image=android.graphics.Bitmap.createBitmap(screen.shell33.getWidth(),screen.shell33.getHeight(),android.graphics.Bitmap.Config.ARGB_8888);
                 screen.shell33.draw(new android.graphics.Canvas(image));compact.set(image);

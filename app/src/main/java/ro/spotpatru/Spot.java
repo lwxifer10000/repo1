@@ -236,7 +236,10 @@ public class Spot extends Activity {
  int holdingPage1111=0,salesPage1111=0;
  static final int PAGE1111=35;
  void show33(int tab){
- if(tab==1&&tab33==1&&portfolioPanel1118!=0&&renderedPortfolioPanel1118==portfolioPanel1118)portfolioDetailScroll1118=portfolioScroll1118();
+ if(tab==1&&tab33==1&&renderedPortfolioPanel1118==portfolioPanel1118){
+   if(portfolioPanel1118!=0)portfolioDetailScroll1118=portfolioScroll1118();
+   else if(pendingPortfolioScroll1117<0){portfolioOverviewScroll1118=portfolioScroll1118();restorePortfolioOverview1118=true;}
+ }
  if(tab!=1){pendingPortfolioScroll1117=-1;portfolioPanel1118=0;portfolioDetailScroll1118=0;portfolioOverviewScroll1118=0;restorePortfolioOverview1118=false;}
  if(tab==1&&prefs.getBoolean("hide45",false)){portfolioPanel1118=0;restorePortfolioOverview1118=false;}
  renderedPortfolioPanel1118=-1;long view=++portfolioGeneration1112;if(portfolioLoad1112!=null)portfolioLoad1112.cancel(true);portfolioWorker1112.purge();if(tab==0&&home33!=null)home33.post(()->clean47(home33));
@@ -274,7 +277,12 @@ public class Spot extends Activity {
   static final int HOLDINGS_1118=1,SALES_1118=2;
   int portfolioPanel1118=0,renderedPortfolioPanel1118=-1,portfolioOverviewScroll1118=0,portfolioDetailScroll1118=0;
   boolean restorePortfolioOverview1118;
-  private android.window.OnBackInvokedCallback portfolioBack1118;
+  private Object portfolioBack1118;
+  // Keep API 33-specific types out of the Activity's fields on older Android versions.
+  @android.annotation.TargetApi(33) private static final class PortfolioBackApi1118 {
+    static Object register(Spot screen,Runnable action){android.window.OnBackInvokedCallback callback=action::run;screen.getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,callback);return callback;}
+    static void unregister(Spot screen,Object callback){screen.getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback((android.window.OnBackInvokedCallback)callback);}
+  }
   int portfolioScroll1118(){return extra33!=null&&extra33.getParent() instanceof ScrollView?((ScrollView)extra33.getParent()).getScrollY():0;}
   void openPortfolioPanel1118(int panel){
     if(tab33!=1||prefs.getBoolean("hide45",false)||panel<1||panel>2)return;
@@ -291,9 +299,8 @@ public class Spot extends Activity {
     if(Build.VERSION.SDK_INT>=33){
       boolean active=tab33==1&&portfolioPanel1118!=0;
       if(active&&portfolioBack1118==null){
-        portfolioBack1118=()->{if(shield40==null)closePortfolioPanel1118();else finish();};
-        getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,portfolioBack1118);
-      }else if(!active&&portfolioBack1118!=null){getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(portfolioBack1118);portfolioBack1118=null;}
+        portfolioBack1118=PortfolioBackApi1118.register(this,()->{if(shield40==null)closePortfolioPanel1118();else finish();});
+      }else if(!active&&portfolioBack1118!=null){PortfolioBackApi1118.unregister(this,portfolioBack1118);portfolioBack1118=null;}
     }
   }
   @SuppressWarnings("deprecation") @Override public void onBackPressed(){if(tab33==1&&portfolioPanel1118!=0&&shield40==null){closePortfolioPanel1118();return;}super.onBackPressed();}
@@ -345,19 +352,27 @@ public class Spot extends Activity {
     toggle.setCompoundDrawables(badge,null,chevron118(expanded),null);
     toggle.setContentDescription(title);if(Build.VERSION.SDK_INT>=30)toggle.setStateDescription(getString(expanded?R.string.portfolio_expanded_1118:R.string.portfolio_collapsed_1118));
     double pure=x.optDouble("g")*x.optDouble("p")/1000,val=metrics.prices[m]*pure;
-    TextView quantity=label33(card,getString(R.string.portfolio_holding_quantity_1118,grossWeight1116(x.optDouble("g"),Locale.getDefault()),NumberFormat.getNumberInstance(Locale.getDefault()).format(x.optDouble("p"))),14,0xFFAAAAAA);quantity.setPadding(dp(7),0,dp(7),dp(2));
-    TextView value=label33(card,moneyPortfolio42(val),17,rows[m].getCurrentTextColor());value.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);value.setPadding(dp(7),dp(2),dp(7),dp(5));
+    NumberFormat number=NumberFormat.getNumberInstance(Locale.getDefault());number.setMaximumFractionDigits(340);
+    TextView quantity=label33(card,getString(R.string.portfolio_holding_quantity_1118,number.format(x.optDouble("g"))+" g",number.format(x.optDouble("p"))),14,0xFFAAAAAA);quantity.setPadding(dp(7),0,dp(7),dp(2));
+    TextView value=label33(card,tr36("Valoare: ","Value: ")+moneyPortfolio42(val),17,rows[m].getCurrentTextColor());value.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);value.setPadding(dp(7),dp(2),dp(7),dp(5));
     LinearLayout body=new LinearLayout(this);body.setOrientation(LinearLayout.VERTICAL);body.setTag("portfolio-holding-details-1118");card.addView(body);
+    // Format details using the same view snapshot even if they are inflated later.
+    final String purchase=moneyPortfolio42(x.optDouble("cost")),breakEven=moneyPortfolio42(x.optDouble("cost")/pure);
+    final double gain=val-x.optDouble("cost");final String profit=moneyPortfolio42(gain);
+    Runnable populate=()->{if(body.getChildCount()==0){holdingDetails1118(body,x,m,id,name,purchase,breakEven,gain,profit);stylePortfolio113(body);}};
+    if(expanded)populate.run();
+    body.setVisibility(expanded?android.view.View.VISIBLE:android.view.View.GONE);
+    toggle.setOnClickListener(v->{boolean next=body.getVisibility()!=android.view.View.VISIBLE;if(next)populate.run();body.setVisibility(next?android.view.View.VISIBLE:android.view.View.GONE);toggle.setCompoundDrawables(badge,null,chevron118(next),null);if(Build.VERSION.SDK_INT>=30)toggle.setStateDescription(getString(next?R.string.portfolio_expanded_1118:R.string.portfolio_collapsed_1118));prefs.edit().putBoolean(state,next).apply();});
+  }
+  void holdingDetails1118(LinearLayout body,JSONObject x,int m,String id,String name,String purchase,String breakEven,double gain,String profit){
     if(!name.isEmpty())label33(body,name,15,rows[m].getCurrentTextColor());
     for(String key:new String[]{"maker","serial","date","shop"})if(!x.optString(key).isEmpty())label33(body,x.optString(key),14,Color.WHITE);
-    label33(body,tr36("Achiziție: ","Purchase: ")+moneyPortfolio42(x.optDouble("cost")),15,Color.WHITE);
-    label33(body,tr36("Prag rentabilitate: ","Break-even: ")+moneyPortfolio42(x.optDouble("cost")/pure)+"/g",14,Color.WHITE);
-    double gain=val-x.optDouble("cost");label33(body,tr36("Profit / pierdere: ","Profit / loss: ")+moneyPortfolio42(gain),15,!Double.isFinite(gain)?0xFFAAAAAA:gain>=0?0xFF66C99A:0xFFE56B75);
+    label33(body,tr36("Achiziție: ","Purchase: ")+purchase,15,Color.WHITE);
+    label33(body,tr36("Prag rentabilitate: ","Break-even: ")+breakEven+"/g",14,Color.WHITE);
+    label33(body,tr36("Profit / pierdere: ","Profit / loss: ")+profit,15,!Double.isFinite(gain)?0xFFAAAAAA:gain>=0?0xFF66C99A:0xFFE56B75);
     button33(body,tr36("Înregistrează vânzare","Record sale"),()->sell38Row(x)).setTag("portfolio-holding-sell-1118");
     button33(body,tr36("Editează","Edit"),()->edit36Row(false,x)).setTag("portfolio-holding-edit-1118");
     button33(body,tr36("Șterge","Delete"),()->delete119("hold33",id,1)).setTag("portfolio-holding-delete-1118");
-    body.setVisibility(expanded?android.view.View.VISIBLE:android.view.View.GONE);
-    toggle.setOnClickListener(v->{boolean next=body.getVisibility()!=android.view.View.VISIBLE;body.setVisibility(next?android.view.View.VISIBLE:android.view.View.GONE);toggle.setCompoundDrawables(badge,null,chevron118(next),null);if(Build.VERSION.SDK_INT>=30)toggle.setStateDescription(getString(next?R.string.portfolio_expanded_1118:R.string.portfolio_collapsed_1118));prefs.edit().putBoolean(state,next).apply();});
   }
   void renderPortfolio1112(PortfolioViewData data){renderFx1112=data.fx;try{
     portfolio42=prefs.getString("portfolio42","RON");
@@ -1024,7 +1039,7 @@ public class Spot extends Activity {
         try{java.security.KeyStore ks=java.security.KeyStore.getInstance("AndroidKeyStore");ks.load(null);if(ks.containsAlias("metal-nv70"))ks.deleteEntry("metal-nv70");}catch(Exception e){android.util.Log.w("MetalPrices","Legacy key cleanup",e);}
     }
     void secure119(android.app.Dialog d){if(prefs!=null&&(prefs.getBoolean("privacy38",false)||prefs.getBoolean("lock40",false))&&d.getWindow()!=null)d.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);}
-    @Override protected void onDestroy(){if(Build.VERSION.SDK_INT>=33&&portfolioBack1118!=null){getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(portfolioBack1118);portfolioBack1118=null;}handler.removeCallbacksAndMessages(null);midnight113.removeCallbacksAndMessages(null);worker119.shutdownNow();portfolioWorker1112.shutdownNow();super.onDestroy();}
+    @Override protected void onDestroy(){if(Build.VERSION.SDK_INT>=33&&portfolioBack1118!=null){PortfolioBackApi1118.unregister(this,portfolioBack1118);portfolioBack1118=null;}handler.removeCallbacksAndMessages(null);midnight113.removeCallbacksAndMessages(null);worker119.shutdownNow();portfolioWorker1112.shutdownNow();super.onDestroy();}
     void commit1113(LedgerActions.Change change,Runnable success,Runnable failure){
         LedgerActions.WRITES.execute(()->{try{change.run();runOnUiThread(()->{if(!isDestroyed()&&!isFinishing())success.run();});}
             catch(Exception e){runOnUiThread(()->{if(!isDestroyed()&&!isFinishing())failure.run();});}});
