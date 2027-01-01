@@ -303,7 +303,13 @@ public class Spot extends Activity {
       }else if(!active&&portfolioBack1118!=null){PortfolioBackApi1118.unregister(this,portfolioBack1118);portfolioBack1118=null;}
     }
   }
-  @SuppressWarnings("deprecation") @Override public void onBackPressed(){if(tab33==1&&portfolioPanel1118!=0&&shield40==null){closePortfolioPanel1118();return;}super.onBackPressed();}
+  // API 33+ uses the native OnBackInvokedDispatcher above. This override only
+  // supplies the legacy Back button/gesture fallback for Android 26-32.
+  @android.annotation.SuppressLint("GestureBackNavigation")
+  @SuppressWarnings("deprecation") @Override public void onBackPressed(){
+    if(Build.VERSION.SDK_INT<33&&tab33==1&&portfolioPanel1118!=0&&shield40==null){closePortfolioPanel1118();return;}
+    super.onBackPressed();
+  }
   String countPortfolio1118(int count,boolean sales){return getResources().getQuantityString(sales?R.plurals.portfolio_sales_count_1118:R.plurals.portfolio_holdings_count_1118,count,count);}
   void portfolioHeading1118(LinearLayout parent,String title,String subtitle){
     TextView header=label33(parent,title,21,0xFFE8D6B5);header.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);header.setPadding(dp(6),dp(7),dp(6),dp(2));
