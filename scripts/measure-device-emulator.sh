@@ -43,6 +43,12 @@ adb shell am instrument -w -e class 'ro.spotpatru.DeviceRegressionTest#metalTapS
 grep -Eq 'OK \(1 test\)' "$out/purity-standard-font.txt"
 adb exec-out run-as "$pkg" cat files/portfolio-purity-breakdown.png > "$out/portfolio-purity-breakdown.png"
 test -s "$out/portfolio-purity-breakdown.png"
+adb shell am instrument -w -e class 'ro.spotpatru.DeviceRegressionTest#quotePurityUsesOriginalMetalIconsAndKeepsCalculatorWorking' "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee "$out/quote-purity-icons-standard-font.txt"
+grep -Eq 'OK \(1 test\)' "$out/quote-purity-icons-standard-font.txt"
+for metal in XAU XAG; do
+  adb exec-out run-as "$pkg" cat "files/quote-purity-icons-$metal.png" > "$out/quote-purity-icons-$metal.png"
+  test -s "$out/quote-purity-icons-$metal.png"
+done
 # Exercise real power saver with animator scale still enabled, on the disposable emulator.
 adb shell dumpsys battery unplug
 adb shell cmd power set-mode 1
@@ -70,6 +76,12 @@ adb shell am instrument -w -e class 'ro.spotpatru.DeviceRegressionTest#metalTapS
 grep -Eq 'OK \(1 test\)' "$out/purity-large-font.txt"
 adb exec-out run-as "$pkg" cat files/portfolio-purity-breakdown.png > "$out/portfolio-purity-breakdown-large-font.png"
 test -s "$out/portfolio-purity-breakdown-large-font.png"
+adb shell am instrument -w -e class 'ro.spotpatru.DeviceRegressionTest#quotePurityUsesOriginalMetalIconsAndKeepsCalculatorWorking' "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee "$out/quote-purity-icons-large-font.txt"
+grep -Eq 'OK \(1 test\)' "$out/quote-purity-icons-large-font.txt"
+for metal in XAU XAG; do
+  adb exec-out run-as "$pkg" cat "files/quote-purity-icons-$metal.png" > "$out/quote-purity-icons-$metal-large-font.png"
+  test -s "$out/quote-purity-icons-$metal-large-font.png"
+done
 adb shell am force-stop "$pkg"
 adb shell am start -W -n "$pkg/ro.spotpatru.Spot" | tee "$out/startup.txt"
 grep -q 'Status: ok' "$out/startup.txt"

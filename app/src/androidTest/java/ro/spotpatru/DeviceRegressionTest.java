@@ -484,7 +484,12 @@ public class DeviceRegressionTest {
                 for(int n=0;n<150;n++){
                     java.util.concurrent.atomic.AtomicBoolean loaded=new java.util.concurrent.atomic.AtomicBoolean();
                     inst.runOnMainSync(()->{
-                        android.view.View gold=screen.extra33.findViewWithTag("portfolio-metal-total-XAU");
+                        for(int m=0;m<Spot.codes.length;m++){
+                    android.widget.ImageView badge=screen.extra33.findViewWithTag("portfolio-metal-badge-1120-"+Spot.codes[m]);
+                    assertNotNull(badge);assertEquals(android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO,badge.getImportantForAccessibility());
+                    assertMetalIcon1120(screen,m,badge.getDrawable());
+                }
+                android.view.View gold=screen.extra33.findViewWithTag("portfolio-metal-total-XAU");
                         loaded.set(gold!=null&&hasText(gold,expected));
                     });
                     if(loaded.get()){done=true;break;}android.os.SystemClock.sleep(100);
@@ -640,6 +645,74 @@ public class DeviceRegressionTest {
             });
             assertEquals(54,ledger.visible("hold33").length());
         }finally{inst.runOnMainSync(screen::finish);inst.waitForIdleSync();context.getSystemService(JobScheduler.class).cancelAll();}
+    }
+    @Test public void quotePurityUsesOriginalMetalIconsAndKeepsCalculatorWorking()throws Exception{
+        long now=QuoteEngine.now();setQuotes(31.1034768,now);
+        SharedPreferences.Editor settings=prefs.edit().putBoolean("bg47",false).putBoolean("auto44",false);
+        for(int m=0;m<Spot.codes.length;m++)settings.putBoolean("open58:"+m,true).putBoolean("calcOpen93:"+m,true);
+        assertTrue(settings.commit());
+        android.app.Instrumentation inst=InstrumentationRegistry.getInstrumentation();
+        Spot screen=(Spot)inst.startActivitySync(new Intent(context,Spot.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        java.util.concurrent.atomic.AtomicReference<android.app.AlertDialog> active=new java.util.concurrent.atomic.AtomicReference<>();
+        try{
+            waitReady(inst,screen);inst.waitForIdleSync();
+            for(int m=0;m<Spot.codes.length;m++){
+                final int metal=m;String code=Spot.codes[metal];String[] options=java.util.Arrays.copyOfRange(screen.purityNames32[metal],1,screen.purityNames32[metal].length);
+                inst.runOnMainSync(()->{
+                    android.widget.Button pick=screen.details81[metal].findViewWithTag("quote-purity-picker-1120-"+code);
+                    assertNotNull(pick);assertTrue(pick.isShown());assertTrue(pick.hasOnClickListeners());
+                    assertMetalIcon1120(screen,metal,pick.getCompoundDrawablesRelative()[0]);
+                    assertEquals(options[0],pick.getText().toString());
+                    screen.calcWeight83[metal].setText("10");
+                    active.set(screen.purity86(metal,screen.calcPurity83[metal],pick,options));
+                    android.view.View decor=active.get().getWindow().getDecorView();
+                    android.widget.TextView heading=decor.findViewWithTag("quote-purity-heading-1120-"+code);
+                    assertNotNull(heading);assertMetalIcon1120(screen,metal,heading.getCompoundDrawables()[1]);
+                    for(int i=0;i<options.length;i++){
+                        android.widget.LinearLayout option=decor.findViewWithTag("quote-purity-option-1120-"+code+"-"+i);
+                        assertNotNull(option);assertEquals(i==0,option.isSelected());
+                        assertTrue(hasText(option,options[i]));
+                        assertMetalIcon1120(screen,metal,((android.widget.ImageView)option.getChildAt(0)).getDrawable());
+                    }
+                });
+                inst.waitForIdleSync();
+                java.util.concurrent.atomic.AtomicReference<android.graphics.Bitmap> shot=new java.util.concurrent.atomic.AtomicReference<>();
+                inst.runOnMainSync(()->{
+                    android.view.View decor=active.get().getWindow().getDecorView();
+                    if(metal<2){
+                        assertTrue(decor.getWidth()>0&&decor.getHeight()>0);
+                        android.graphics.Bitmap image=android.graphics.Bitmap.createBitmap(decor.getWidth(),decor.getHeight(),android.graphics.Bitmap.Config.ARGB_8888);
+                        decor.draw(new android.graphics.Canvas(image));shot.set(image);
+                    }
+                    android.view.View last=decor.findViewWithTag("quote-purity-option-1120-"+code+"-"+(options.length-1));
+                    assertTrue(last.performClick());assertFalse(active.get().isShowing());active.set(null);
+                });
+                if(shot.get()!=null)savePortfolioShot1118(shot.get(),"quote-purity-icons-"+code+".png");
+                inst.waitForIdleSync();
+                inst.runOnMainSync(()->{
+                    android.widget.Button pick=screen.details81[metal].findViewWithTag("quote-purity-picker-1120-"+code);
+                    assertEquals(options[options.length-1],pick.getText().toString());
+                    assertEquals(options.length-1,screen.calcPurity83[metal].getSelectedItemPosition());
+                    assertMetalIcon1120(screen,metal,pick.getCompoundDrawablesRelative()[0]);
+                    double rate="EUR".equals(screen.currency)?.9:"USD".equals(screen.currency)?1:4.5;
+                    String expected=String.format(java.util.Locale.getDefault(),"%.2f %s",10*rate*screen.purityValues32[metal][options.length]/1000,screen.currency);
+                    assertEquals(expected,screen.calcResult83[metal].getText().toString());
+                });
+            }
+        }finally{inst.runOnMainSync(()->{if(active.get()!=null)active.get().dismiss();screen.finish();});inst.waitForIdleSync();context.getSystemService(JobScheduler.class).cancelAll();}
+    }
+    private static void assertMetalIcon1120(Spot screen,int metal,android.graphics.drawable.Drawable actual){
+        assertNotNull("Missing metal badge "+Spot.codes[metal],actual);
+        android.graphics.Bitmap rendered=drawBadge1120(actual),expected=drawBadge1120(screen.badge77(metal));
+        android.graphics.Bitmap other=drawBadge1120(screen.badge77((metal+1)%Spot.codes.length));
+        try{assertTrue("Must reuse exact original badge for "+Spot.codes[metal],rendered.sameAs(expected));assertFalse("Metal badges must remain distinct",rendered.sameAs(other));}
+        finally{rendered.recycle();expected.recycle();other.recycle();}
+    }
+    private static android.graphics.Bitmap drawBadge1120(android.graphics.drawable.Drawable drawable){
+        android.graphics.Rect saved=new android.graphics.Rect(drawable.getBounds());
+        android.graphics.Bitmap bmp=android.graphics.Bitmap.createBitmap(90,90,android.graphics.Bitmap.Config.ARGB_8888);
+        try{drawable.setBounds(0,0,90,90);drawable.draw(new android.graphics.Canvas(bmp));}finally{drawable.setBounds(saved);}
+        return bmp;
     }
     private void assertPurity1119(Spot screen,String metal,double purity,double grams,double amount,String unit){
         String key=MoneyMath.decimal(purity).stripTrailingZeros().toPlainString();android.view.View group=screen.extra33.findViewWithTag("portfolio-purity-1119-"+metal+"-"+key);
