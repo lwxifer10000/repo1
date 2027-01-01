@@ -423,6 +423,17 @@ public class FunctionalAudit1125Test {
 
     private void visualShot1126(String name)throws Exception{
         awaitActivityFocus();inst.waitForIdleSync();
+        // Wait for the rendered frame rather than capturing the prior display buffer.
+        java.util.concurrent.CountDownLatch frame=new java.util.concurrent.CountDownLatch(1);
+        inst.runOnMainSync(()->{
+            View decor=screen.getWindow().getDecorView();
+            if(android.os.Build.VERSION.SDK_INT>=29&&decor.isHardwareAccelerated())
+                decor.getViewTreeObserver().registerFrameCommitCallback(frame::countDown);
+            else decor.postOnAnimation(()->decor.postOnAnimation(frame::countDown));
+            decor.invalidate();
+        });
+        assertTrue("Visual frame committed",frame.await(8,java.util.concurrent.TimeUnit.SECONDS));
+        SystemClock.sleep(150);
         android.graphics.Bitmap image=inst.getUiAutomation().takeScreenshot();
         assertNotNull("Actual emulator screenshot",image);
         try(java.io.OutputStream out=context.openFileOutput("visual-1126-"+name+".png",Context.MODE_PRIVATE)){
@@ -430,7 +441,16 @@ public class FunctionalAudit1125Test {
         }finally{image.recycle();}
     }
     private void scrollTo1126(View target){
-        main(()->{assertNotNull(target);target.requestRectangleOnScreen(new android.graphics.Rect(0,0,target.getWidth(),Math.min(target.getHeight(),screen.dp(180))),true);});
+        assertNotNull(target);String tag=String.valueOf(target.getTag());
+        waitFor("visual target measured "+tag,()->ui(()->{View v=screen.extra33.findViewWithTag(tag);return v!=null&&v.getWidth()>0&&v.getHeight()>0;}));
+        main(()->{
+            View v=screen.extra33.findViewWithTag(tag);
+            android.graphics.Rect rect=new android.graphics.Rect(0,0,v.getWidth(),Math.min(v.getHeight(),screen.dp(180)));
+            screen.extra33.offsetDescendantRectToMyCoords(v,rect);
+            android.widget.ScrollView scroll=(android.widget.ScrollView)screen.extra33.getParent();
+            scroll.scrollTo(0,Math.max(0,rect.top));
+        });
+        waitFor("visual target visible "+tag,()->ui(()->{View v=screen.extra33.findViewWithTag(tag);return v!=null&&v.getGlobalVisibleRect(new android.graphics.Rect());}));
     }
     @Test public void visualLayoutAndControls1126()throws Exception{
         // All displayed values are synthetic, never from the user's real portfolio or private API keys.
@@ -441,7 +461,21 @@ public class FunctionalAudit1125Test {
         }
         ledger.write("hold33",holdings);ledger.write("alerts33",alerts);
         language.edit().putString("lang","ro").commit();
-        launch();nav(0);visualShot1126("quotes");
+        launch();nav(0);waitFor("navigation laid out",()->ui(()->screen.nav33.getWidth()>0&&((TextView)((android.widget.LinearLayout)screen.nav33.getChildAt(1)).getChildAt(1)).getLayout()!=null));
+        main(()->{
+            for(int i=0;i<4;i++){
+                View source=screen.home33.findViewWithTag("quote-status-1126-"+Spot.codes[i]);
+                assertNotNull(source);assertTrue("Quote source has full card width",source.getLayoutParams().width==-1);
+                android.widget.LinearLayout item=(android.widget.LinearLayout)screen.nav33.getChildAt(i);
+                TextView label=(TextView)item.getChildAt(1);
+                assertNotNull(label.getLayout());
+                int last=label.getLayout().getLineCount()-1;
+                assertTrue(last>=0);assertEquals("Full navigation label",label.getText().length(),label.getLayout().getLineEnd(last));
+                assertEquals(0,label.getLayout().getEllipsisCount(last));
+                assertTrue("Navigation label fully inside item",label.getBottom()<=item.getHeight());
+            }
+        });
+        visualShot1126("quotes");
         int brandHeight=screen.dp(88);
         nav(1);waitFor("visual portfolio",()->ui(()->{View v=screen.extra33.findViewWithTag("portfolio-summary-1116");return v!=null&&v.getWidth()>0&&v.getHeight()>0;}));
         main(()->{
@@ -458,13 +492,16 @@ public class FunctionalAudit1125Test {
         AtomicReference<View> group=new AtomicReference<>();main(()->group.set(screen.extra33.findViewWithTag("portfolio-purity-details-1119-XAU")));scrollTo1126(group.get());visualShot1126("purity");
         openSection("tools");main(()->assertTrue(screen.extra33.findViewWithTag("section-body-1126:tools").isShown()));
         main(()->assertTrue(screen.extra33.findViewWithTag("portfolio-open-holdings-1118").performClick()));
-        waitFor("visual holdings",()->ui(()->screen.extra33.findViewWithTag("portfolio-holdings-list-1118")!=null));visualShot1126("holdings");
-        nav(2);waitFor("visual alerts",()->ui(()->screen.extra33.findViewWithTag("alert-metal-1126-XAU")!=null));
+        waitFor("visual holdings",()->ui(()->{View v=screen.extra33.findViewWithTag("portfolio-holdings-list-1118");return v!=null&&v.getWidth()>0;}));visualShot1126("holdings");
+        nav(2);waitFor("visual alerts",()->ui(()->{View v=screen.extra33.findViewWithTag("alert-metal-1126-XAU");return v!=null&&v.getWidth()>0;}));
         main(()->{
             View add=screen.extra33.findViewWithTag("alert-add-1126"),metal=screen.extra33.findViewWithTag("alert-metal-1126-XAU");
             View alertList=(View)((View)metal.getParent()).getParent();assertTrue(screen.extra33.indexOfChild(add)<screen.extra33.indexOfChild(alertList));
             for(String code:Spot.codes){android.widget.Button button=screen.extra33.findViewWithTag("alert-metal-1126-"+code);assertNotNull(button.getCompoundDrawables()[0]);}
-        });visualShot1126("alerts");
+        });
+        AtomicReference<View> firstAlert=new AtomicReference<>();main(()->firstAlert.set(screen.extra33.findViewWithTag("alert-card-1126-0")));
+        if(!ui(()->firstAlert.get().getGlobalVisibleRect(new android.graphics.Rect())))scrollTo1126(firstAlert.get());
+        visualShot1126("alerts");
         nav(3);
         main(()->{
             assertEquals(View.GONE,screen.extra33.findViewWithTag("section-body-1126:settings-data").getVisibility());
