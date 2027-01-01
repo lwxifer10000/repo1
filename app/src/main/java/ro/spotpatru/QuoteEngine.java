@@ -161,6 +161,12 @@ final class QuoteEngine {
         snapshot.put("metals",saved);JSONObject newFx=incoming.optJSONObject("fx"),oldFx=snapshot.optJSONObject("fx");if(validFx(newFx,at)&&(!validFx(oldFx,at)||newer(newFx,oldFx)))snapshot.put("fx",newFx);
         p.edit().putString(CACHE,snapshot.toString()).apply();
     }
+    static String fxStatus1122(SharedPreferences p,String unit,boolean ro){
+        if("USD".equals(unit))return "";
+        Snapshot snap=snapshot(p);if(!positive(snap.fx(unit)))return ro?" · Curs valutar indisponibil":" · FX unavailable";if(snap.fxMarket<=0)return ro?" · Curs salvat, dată necunoscută":" · Cached FX, date unknown";
+        String day=Instant.ofEpochMilli(snap.fxMarket).atZone(ZoneOffset.UTC).toLocalDate().toString();
+        return (ro?"\nCurs valutar: ":"\nExchange rate: ")+day+" · "+(snap.fxFresh(unit,now())?(ro?"actual":"current"):(ro?"salvat / vechi":"cached / stale"));
+    }
     static String status(SharedPreferences p,String code,String[] sources,boolean ro){
         JSONObject q=entry(p,code);if(!positive(q.optDouble("usd"))){for(String unit:UNITS)if(positive(objJson(p.getString("last44:"+unit,"{}")).optDouble(unit+code)))return ro?"Date migrate · sursă necunoscută":"Migrated cache · source unknown";return ro?"Indisponibil":"Unavailable";}
         int i=q.optInt("source",-1);String name=i>=0&&i<sources.length?sources[i]:(ro?"Date migrate":"Migrated");

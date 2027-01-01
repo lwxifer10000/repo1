@@ -85,9 +85,14 @@ final class Ledger extends SQLiteOpenHelper {
         }
     }
     synchronized JSONArray visible(String name){JSONArray all=read(name),v=new JSONArray();for(int i=0;i<all.length();i++){JSONObject x=all.optJSONObject(i);if(x!=null&&x.optInt("m",-1)!=4)v.put(x);}return v;}
-    JSONArray preserve(String name,JSONArray next){JSONArray original=read(name);for(int i=0;i<original.length();i++){JSONObject x=original.optJSONObject(i);if(x!=null&&x.optInt("m",-1)==4)next.put(x);}return next;}
-    synchronized void write(String name,JSONArray a){try{JSONArray next=preserve(name,a);put(getWritableDatabase(),name,next);remember(name,next.toString());}catch(Exception e){throw new IllegalStateException("Ledger write failed",e);}}
-    synchronized void pair(String first,JSONArray a,String second,JSONArray b){SQLiteDatabase db=getWritableDatabase();JSONArray aa=preserve(first,a),bb=preserve(second,b);db.beginTransaction();try{put(db,first,aa);put(db,second,bb);db.setTransactionSuccessful();}catch(Exception e){throw new IllegalStateException("Ledger write failed",e);}finally{db.endTransaction();invalidate(first,second);}}
+    JSONArray preserve(String name,JSONArray next){return preserve(read(name),next);}
+    JSONArray preserve(JSONArray original,JSONArray next){for(int i=0;i<original.length();i++){JSONObject x=original.optJSONObject(i);if(x!=null&&x.optInt("m",-1)==4)next.put(x);}return next;}
+    static int recordLimit(String collection){return "history37".equals(collection)?200000:100000;}
+    static void checkGrowth(String collection,int oldCount,int nextCount)throws java.io.IOException{
+        if(nextCount>oldCount&&nextCount>recordLimit(collection))throw new java.io.IOException("Record limit: "+collection);
+    }
+    synchronized void write(String name,JSONArray a){try{JSONArray original=read(name);int oldCount=original.length();JSONArray next=preserve(original,a);checkGrowth(name,oldCount,next.length());put(getWritableDatabase(),name,next);remember(name,next.toString());}catch(Exception e){throw new IllegalStateException("Ledger write failed",e);}}
+    synchronized void pair(String first,JSONArray a,String second,JSONArray b){SQLiteDatabase db=getWritableDatabase();JSONArray beforeA=read(first),beforeB=read(second);JSONArray aa=preserve(beforeA,a),bb=preserve(beforeB,b);db.beginTransaction();try{checkGrowth(first,beforeA.length(),aa.length());checkGrowth(second,beforeB.length(),bb.length());put(db,first,aa);put(db,second,bb);db.setTransactionSuccessful();}catch(Exception e){throw new IllegalStateException("Ledger write failed",e);}finally{db.endTransaction();invalidate(first,second);}}
     synchronized JSONObject backup()throws JSONException{JSONObject root=new JSONObject().put("schema",2);for(String collection:COLLECTIONS)root.put(collection,read(collection));return root;}
     synchronized void restore(JSONObject root)throws Exception{
         restore(root,null);

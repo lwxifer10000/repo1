@@ -16,6 +16,7 @@ final class PortableBackup {
         if(expected.length!=actual.length||!java.security.MessageDigest.isEqual(d.digest(expected),d.digest(actual)))throw new IOException("Backup read-back mismatch");
     }
     static void writeVerified(Context c,Uri uri,JSONObject data,char[] password)throws Exception{
+        validate(rootCopy1122(data));validateStructure1122(data,0,new int[]{0},false);
         java.security.MessageDigest digest=java.security.MessageDigest.getInstance("SHA-256");
         // Preflight length without generating or writing an archive-sized temporary buffer.
         final long[] plain={0};BackupCodec.writeJson(data,new OutputStream(){
@@ -40,10 +41,19 @@ final class PortableBackup {
             if(count!=written[0]||!java.security.MessageDigest.isEqual(checksum,digest.digest()))throw new IOException("Backup read-back mismatch");
         }finally{Arrays.fill(buffer,(byte)0);}
     }
+    static JSONObject rootCopy1122(JSONObject data)throws Exception{
+        JSONObject copy=new JSONObject();for(java.util.Iterator<String> keys=data.keys();keys.hasNext();){String k=keys.next();Object v=data.get(k);copy.put(k,"alerts33".equals(k)?new JSONArray(v.toString()):v);}return copy;
+    }
+    static void validateStructure1122(Object value,int depth,int[] nodes,boolean attachments)throws Exception{
+        if(++nodes[0]>3000000||depth>64)throw new IOException("Archive structure limit");
+        if(value instanceof JSONObject){JSONObject x=(JSONObject)value;if(x.length()>(attachments?200000:256))throw new IOException("Object field limit");
+            for(Iterator<String> it=x.keys();it.hasNext();){String k=it.next();validateStructure1122(x.get(k),depth+1,nodes,depth==0&&k.equals("attachments"));}}
+        else if(value instanceof JSONArray){JSONArray a=(JSONArray)value;if(a.length()>200000)throw new IOException("Array limit");for(int i=0;i<a.length();i++)validateStructure1122(a.get(i),depth+1,nodes,false);}
+    }
     static JSONObject create(Context c,SharedPreferences p)throws Exception{
         Ledger ledger=Ledger.get(c);JSONObject root,settings=new JSONObject(),files=new JSONObject();int size=0;Set<String> pinned=new HashSet<>();
         synchronized(ledger){
-            ledger.recoverSettings(p);root=ledger.backup();
+            ledger.recoverSettings(p);root=ledger.backup();validate(root);
             Map<String,?> all=p.getAll();for(String k:SETTINGS)if(all.containsKey(k))settings.put(k,all.get(k));root.put("settings",settings);
             for(String name:new String[]{"hold33","sales38"}){JSONArray rows=root.getJSONArray(name);for(int i=0;i<rows.length();i++){JSONObject x=rows.getJSONObject(i);for(String field:new String[]{"photo45","invoice45"}){String uri=x.optString(field);if(!uri.isEmpty())pinned.add(uri);}}}
             AttachmentProvider.pin(pinned);
@@ -64,7 +74,7 @@ final class PortableBackup {
         if(root.has("holdings")){if(root.has("hold33")||root.has("alerts33"))throw new JSONException("Conflicting backup collections");root.put("hold33",root.getJSONArray("holdings"));root.put("alerts33",root.getJSONArray("alerts"));root.remove("holdings");root.remove("alerts");}
         if(!root.has("hold33")||!root.has("alerts33"))throw new JSONException("Incomplete backup");
         if(root.has("schema")&&root.getInt("schema")!=2)throw new JSONException("Unsupported backup");
-        for(String type:Ledger.COLLECTIONS){JSONArray a=root.optJSONArray(type);if(a==null){if(root.has(type))throw new JSONException("Invalid collection");continue;}if(a.length()>(type.equals("history37")?200000:100000))throw new JSONException("Too many records");for(int i=0;i<a.length();i++){JSONObject x=a.getJSONObject(i);
+        for(String type:Ledger.COLLECTIONS){JSONArray a=root.optJSONArray(type);if(a==null){if(root.has(type))throw new JSONException("Invalid collection");continue;}if(a.length()>(Ledger.recordLimit(type)))throw new JSONException("Too many records");for(int i=0;i<a.length();i++){JSONObject x=a.getJSONObject(i);
             if(type.equals("sales38")&&(!Double.isFinite(x.optDouble("sale"))||x.optDouble("sale")<0||x.optLong("sold")<=0))throw new JSONException("Invalid sale");
             if(type.equals("history37")){if(x.optLong("time")<=0||!Double.isFinite(x.optDouble("value"))||!Double.isFinite(x.optDouble("cost")))throw new JSONException("Invalid history");continue;}
             if(type.equals("alerts38"))continue;int m=x.optInt("m",-1);if(m<0||m>4)throw new JSONException("Invalid metal");

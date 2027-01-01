@@ -868,4 +868,47 @@ public class DeviceRegressionTest {
         android.view.MotionEvent u=android.view.MotionEvent.obtain(at,at+30,android.view.MotionEvent.ACTION_UP,x,y,0);
         try{assertTrue(view.onTouchEvent(d));assertTrue(view.onTouchEvent(u));}finally{d.recycle();u.recycle();}
     }
+
+    @Test public void extendedBackupRestoresBeyondJsonAttachmentBudgetAndRejectsTamper()throws Exception{
+        byte[] bytes=new byte[13*1024*1024];String[] digests=new String[2];JSONArray holdings=new JSONArray();
+        for(int i=0;i<2;i++){new java.util.Random(1122+i).nextBytes(bytes);digests[i]=PortableBackup.digest(bytes);String ref=AttachmentProvider.store(context,bytes,"image/png");holdings.put(holding(i).put("photo45",ref));}
+        java.util.Arrays.fill(bytes,(byte)0);ledger.write("hold33",holdings);
+        java.io.File file=new java.io.File(context.getCacheDir(),"extended-fixture.mpbackup");Uri uri=Uri.fromFile(file);char[] password="test-extended-only".toCharArray();
+        try{
+            try{PortableBackup.create(context,prefs);fail("JSON unexpectedly accepted >24 MiB");}catch(java.io.IOException expected){}
+            ExtendedBackup1122.write(context,prefs,uri,password);
+            assertTrue(ExtendedBackup1122.matches(new java.io.FileInputStream(file)));assertTrue(file.length()>24*1024*1024);
+            ExtendedBackup1122.Preview preview=ExtendedBackup1122.preview(context,uri,password);assertEquals(2,preview.docs.length());
+            try{ExtendedBackup1122.preview(context,uri,"wrong-password".toCharArray());fail("Wrong password accepted");}catch(Exception expected){}
+            ledger.write("hold33",new JSONArray().put(holding(2)));
+            // Corrupt authenticated end marker. Original ledger must not change.
+            int original;try(java.io.RandomAccessFile f=new java.io.RandomAccessFile(file,"rw")){f.seek(f.length()-1);original=f.read();f.seek(f.length()-1);f.write(original^1);}
+            try{ExtendedBackup1122.restore(context,prefs,uri,password,preview.fingerprint);fail("Corrupt extended backup accepted");}catch(Exception expected){}
+            assertEquals(1,ledger.visible("hold33").length());assertEquals(2,ledger.visible("hold33").getJSONObject(0).getInt("m"));
+            try(java.io.RandomAccessFile f=new java.io.RandomAccessFile(file,"rw")){f.seek(f.length()-1);f.write(original);}
+            ExtendedBackup1122.restore(context,prefs,uri,password,preview.fingerprint);
+            JSONArray restored=ledger.visible("hold33");assertEquals(2,restored.length());
+            for(int i=0;i<2;i++){byte[] verified=AttachmentProvider.readVerified(context,Uri.parse(restored.getJSONObject(i).getString("photo45")),PortableBackup.MAX_BYTES);assertEquals(digests[i],PortableBackup.digest(verified));java.util.Arrays.fill(verified,(byte)0);}
+        }finally{file.delete();java.util.Arrays.fill(password,'\0');}
+    }
+    @Test public void starsAtomicAppendDuplicateAndConflict()throws Exception{
+        StarsCsv1122.Result incoming=new StarsCsv1122.Result("EUR");
+        incoming.holdings.put(holding(1).put("stars1122","purchase:1").put("starsFingerprint1122","fixture-H").put("costUnit61","EUR"));
+        incoming.sales.put(holding(1).put("sale",2500).put("sold",QuoteEngine.now()).put("stars1122","allocation:1").put("starsFingerprint1122","fixture-S").put("costUnit61","EUR"));
+        LedgerActions.ImportPlan preview=LedgerActions.importPlan(ledger,incoming,false);assertEquals(1,preview.addedHoldings);assertEquals(1,preview.addedSales);assertEquals(0,ledger.visible("hold33").length());
+        LedgerActions.importPlan(ledger,incoming,true);
+        assertEquals(1,ledger.visible("hold33").length());assertEquals(1,ledger.visible("sales38").length());
+        assertEquals(2,LedgerActions.importPlan(ledger,incoming,true).duplicates);
+        incoming.holdings.getJSONObject(0).put("starsFingerprint1122","different");
+        try{LedgerActions.importPlan(ledger,incoming,true);fail("Conflicting record accepted");}catch(java.io.IOException expected){}
+        assertEquals(1,ledger.visible("hold33").length());assertEquals(1,ledger.visible("sales38").length());
+    }
+    @Test public void portfolioLiquidationRecordsZeroAndDetailScopesHistory()throws Exception{
+        long now=QuoteEngine.now();setQuotes(31.1034768,now);ledger.write("hold33",new JSONArray().put(holding(0)));
+        assertTrue(PortfolioHistory.record(context,prefs,now));
+        String id=ledger.visible("hold33").getJSONObject(0).getString("id119");double grams=ledger.visible("hold33").getJSONObject(0).getDouble("g");
+        android.os.SystemClock.sleep(10);LedgerActions.sell(ledger,id,grams,20,"RON",1,QuoteEngine.now());
+        JSONArray history=ledger.visible("history37");assertTrue(history.length()>=2);assertEquals(0,history.getJSONObject(history.length()-1).getDouble("value"),0);assertEquals(0,history.getJSONObject(history.length()-1).getDouble("cost"),0);
+        PortfolioViewData detail=PortfolioViewData.load(ledger,prefs,"RON",2,0,"");assertEquals(1,detail.sales.length());assertEquals(0,detail.holdings.length());assertEquals(0,detail.historyGraph.times.length);
+    }
 }

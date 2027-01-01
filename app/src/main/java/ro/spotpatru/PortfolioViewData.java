@@ -56,12 +56,29 @@ final class PortfolioViewData {
         private static double number(JSONObject x,String key){double v=x.optDouble(key,0);return Double.isFinite(v)?v:0;}
         float fraction(int i){if(times.length<2)return 0;double span=(double)times[times.length-1]-times[0];return span>0?(float)(((double)times[i]-times[0])/span):i/(float)(times.length-1);}
     }
-    static PortfolioViewData load(Ledger ledger,SharedPreferences prefs,String unit){
+    static JSONArray filter1122(JSONArray source,int metal,String query){
+        if(metal<0&&(query==null||query.trim().isEmpty()))return source;
+        String q=query==null?"":query.trim().toLowerCase(java.util.Locale.ROOT);JSONArray result=new JSONArray();
+        for(int i=0;i<source.length();i++){
+            JSONObject row=source.optJSONObject(i);if(row==null||metal>=0&&row.optInt("m",-1)!=metal)continue;
+            String value=(row.optString("name")+" "+row.optString("maker")+" "+row.optString("serial")+" "+row.optString("shop")+" "+row.optString("date")).toLowerCase(java.util.Locale.ROOT);
+            if(q.isEmpty()||value.contains(q))result.put(row);
+        }
+        return result;
+    }
+    static PortfolioViewData load(Ledger ledger,SharedPreferences prefs,String unit){return load(ledger,prefs,unit,0,-1,"");}
+    /** A detail page does not load or decimate history or the other record collection. */
+    static PortfolioViewData load(Ledger ledger,SharedPreferences prefs,String unit,int panel,int metal,String query){
         JSONArray holding,sold,history;QuoteEngine.Snapshot snap;long at;
-        synchronized(ledger){holding=ledger.visible("hold33");sold=ledger.visible("sales38");history=ledger.visible("history37");snap=QuoteEngine.snapshot(prefs);at=QuoteEngine.now();}
-            double realized=MoneyMath.realized(sold);
-            double[] marks=new double[4];boolean[] fresh=new boolean[4];
-            for(int i=0;i<marks.length;i++){marks[i]=QuoteEngine.price(prefs,snap,QuoteEngine.METALS[i],"RON",false,at);fresh[i]=QuoteEngine.positive(QuoteEngine.price(prefs,snap,QuoteEngine.METALS[i],"RON",true,at));}
-            return new PortfolioViewData(holding,sold,history,PortfolioMetrics.compute(holding,marks,fresh),realized,QuoteEngine.ronFx(snap,unit),new double[]{QuoteEngine.ronFx(snap,"RON"),QuoteEngine.ronFx(snap,"EUR"),QuoteEngine.ronFx(snap,"USD")});
+        synchronized(ledger){
+            holding=panel==2?new JSONArray():ledger.visible("hold33");sold=panel==1?new JSONArray():ledger.visible("sales38");history=panel==0?ledger.visible("history37"):new JSONArray();
+            snap=QuoteEngine.snapshot(prefs);at=QuoteEngine.now();
+        }
+        if(panel==1)holding=filter1122(holding,metal,query);
+        if(panel==2)sold=filter1122(sold,metal,query);
+        double realized=MoneyMath.realized(sold);
+        double[] marks=new double[4];boolean[] fresh=new boolean[4];
+        for(int i=0;i<marks.length;i++){marks[i]=QuoteEngine.price(prefs,snap,QuoteEngine.METALS[i],"RON",false,at);fresh[i]=QuoteEngine.positive(QuoteEngine.price(prefs,snap,QuoteEngine.METALS[i],"RON",true,at));}
+        return new PortfolioViewData(holding,sold,history,PortfolioMetrics.compute(holding,marks,fresh),realized,QuoteEngine.ronFx(snap,unit),new double[]{QuoteEngine.ronFx(snap,"RON"),QuoteEngine.ronFx(snap,"EUR"),QuoteEngine.ronFx(snap,"USD")});
     }
 }
