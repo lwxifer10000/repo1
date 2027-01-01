@@ -469,6 +469,10 @@ public class FunctionalAudit1125Test {
                 android.widget.LinearLayout item=(android.widget.LinearLayout)screen.nav33.getChildAt(i);
                 TextView label=(TextView)item.getChildAt(1);
                 assertNotNull(label.getLayout());
+                assertEquals("Navigation stays on one line: "+label.getText(),1,label.getLayout().getLineCount());
+                assertTrue("Navigation text fits",label.getLayout().getLineWidth(0)<=label.getWidth()+1);
+                assertTrue("Accessible navigation target",item.getWidth()>=screen.dp(48));
+                assertEquals("Consistent icon alignment",screen.nav33.getChildAt(0).getTop()+((android.view.ViewGroup)screen.nav33.getChildAt(0)).getChildAt(0).getTop(),item.getTop()+item.getChildAt(0).getTop());
                 int last=label.getLayout().getLineCount()-1;
                 assertTrue(last>=0);assertEquals("Full navigation label",label.getText().length(),label.getLayout().getLineEnd(last));
                 assertEquals(0,label.getLayout().getEllipsisCount(last));

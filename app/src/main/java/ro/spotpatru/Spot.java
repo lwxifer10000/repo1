@@ -219,6 +219,54 @@ public class Spot extends Activity {
  for(int i=0;i<4;i++){if(labels32[i]==null)continue;int k=Math.max(0,Math.min(purityNames32[i].length-1,prefs.getInt("purity32:"+i,0)));labels32[i].setText(k==0?getString(R.string.dropdown_label,metalName54(i)):getString(R.string.metal_purity_dropdown,metalName54(i),purityNames32[i][k]));double q=rates==null?Double.NaN:rates.optDouble(currency+codes[i],Double.NaN);values32[i].setText(q>0&&Double.isFinite(q)?fmt.format(q/31.1034768*weight*purityValues32[i][k]/1000)+" "+currency:"—");}
  }
     LinearLayout shell33,nav33,extra33; android.view.View home33; int tab33=0;
+    // Keep equal tabs when possible. At large font scales let longer labels
+    // borrow space from shorter ones before reducing the shared type size.
+    private final class NavigationBar1126 extends LinearLayout {
+        private final android.text.TextPaint measure = new android.text.TextPaint();
+        private final int[] widths = new int[4];
+
+        NavigationBar1126() { super(Spot.this); }
+
+        private TextView labelAt(int index) {
+            return (TextView)((LinearLayout)getChildAt(index)).getChildAt(1);
+        }
+
+        private int requiredWidth(float size, int minimum) {
+            int total = 0;
+            for (int i = 0; i < widths.length; i++) {
+                TextView label = labelAt(i);
+                measure.set(label.getPaint());
+                measure.setTextSize(size);
+                int text = (int)Math.ceil(android.text.Layout.getDesiredWidth(label.getText(), measure));
+                widths[i] = Math.max(minimum, text + dp(6));
+                total += widths[i];
+            }
+            return total;
+        }
+
+        @Override protected void onMeasure(int widthSpec, int heightSpec) {
+            int available = MeasureSpec.getSize(widthSpec) - getPaddingLeft() - getPaddingRight();
+            if (getChildCount() == 4 && MeasureSpec.getMode(widthSpec) == MeasureSpec.EXACTLY
+                    && available >= 4 * dp(48)) {
+                float size = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP,
+                        12, getResources().getDisplayMetrics());
+                float floor = Math.min(size, dp(12));
+                int minimum = dp(48);
+                while (requiredWidth(size, minimum) > available && size > floor) {
+                    size = Math.max(floor, size - Math.max(1, dp(1)));
+                }
+                boolean equal = true;
+                for (int width : widths) if (width > available / 4) equal = false;
+                for (int i = 0; i < widths.length; i++) {
+                    labelAt(i).setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, size);
+                    // The existing equal weights distribute the remaining pixels.
+                    getChildAt(i).getLayoutParams().width = equal ? 0 : widths[i];
+                }
+            }
+            super.onMeasure(widthSpec, heightSpec);
+        }
+    }
+
  void install33(LinearLayout parent){
  if(shell33!=null)return;
  android.view.ViewGroup content=findViewById(android.R.id.content);
@@ -226,12 +274,12 @@ public class Spot extends Activity {
  home33=content.getChildAt(0);content.removeView(home33);
  shell33=new LinearLayout(this);shell33.setOrientation(LinearLayout.VERTICAL);shell33.setBackgroundColor(Color.BLACK);content.addView(shell33,new android.view.ViewGroup.LayoutParams(-1,-1));
  android.view.View oldBrand=home33.findViewWithTag("brand43");if(oldBrand!=null&&oldBrand.getParent() instanceof android.view.ViewGroup)((android.view.ViewGroup)oldBrand.getParent()).removeView(oldBrand);header35(shell33);shell33.addView(home33,new LinearLayout.LayoutParams(-1,0,1));
- nav33=new LinearLayout(this);nav33.setGravity(android.view.Gravity.CENTER);nav33.setPadding(dp(6),dp(4),dp(6),dp(4));
+ nav33=new NavigationBar1126();nav33.setGravity(android.view.Gravity.CENTER);nav33.setPadding(dp(6),dp(4),dp(6),dp(4));
  android.graphics.drawable.GradientDrawable bar=new android.graphics.drawable.GradientDrawable();bar.setColor(0xFF15171A);bar.setCornerRadius(dp(26));bar.setStroke(dp(1),0xFF302A20);nav33.setBackgroundColor(Color.BLACK);nav33.setElevation(0);nav33.setOutlineProvider(null);shell33.setBackgroundColor(Color.BLACK);nav33.setTranslationZ(0);nav33.setStateListAnimator(null);
  nav33.setMinimumHeight(dp(68));LinearLayout.LayoutParams navParams=new LinearLayout.LayoutParams(-1,-2);navParams.setMargins(0,0,0,0);shell33.addView(nav33,navParams);
  for(int i=0;i<4;i++){final int k=i;LinearLayout item=new LinearLayout(this);item.setOrientation(LinearLayout.VERTICAL);item.setGravity(android.view.Gravity.CENTER);item.setMinimumHeight(dp(60));nav33.addView(item,new LinearLayout.LayoutParams(0,-2,1));
  android.view.View icon=new android.view.View(this){final android.graphics.Paint p=new android.graphics.Paint(3);final android.graphics.Path path=new android.graphics.Path();protected void onDraw(android.graphics.Canvas c){super.onDraw(c);p.setColor(tab33==k?0xFFE8D6B5:0xFFB8B8B8);p.setStyle(android.graphics.Paint.Style.STROKE);p.setStrokeWidth(dp(2));p.setStrokeCap(android.graphics.Paint.Cap.ROUND);p.setStrokeJoin(android.graphics.Paint.Join.ROUND);c.save();c.translate(getWidth()/2f-dp(12),getHeight()/2f-dp(12));c.scale(dp(24)/24f,dp(24)/24f);p.setStrokeWidth(1.7f);path.reset();if(k==0){path.moveTo(3,19);path.lineTo(3,5);path.moveTo(3,19);path.lineTo(21,19);path.moveTo(6,15);path.lineTo(11,10);path.lineTo(15,13);path.lineTo(21,5);c.drawPath(path,p);}else if(k==1){c.drawRoundRect(3,5,21,20,3,3,p);c.drawRoundRect(14,10,22,15,2,2,p);c.drawPoint(17,12.5f,p);}else if(k==3){c.drawCircle(12,12,7,p);c.drawCircle(12,12,3,p);for(int z=0;z<8;z++){double a=z*Math.PI/4;c.drawLine((float)(12+7*Math.cos(a)),(float)(12+7*Math.sin(a)),(float)(12+10*Math.cos(a)),(float)(12+10*Math.sin(a)),p);}}else{path.moveTo(4,17);path.lineTo(6,14);path.lineTo(6,9);path.cubicTo(6,1,18,1,18,9);path.lineTo(18,14);path.lineTo(20,17);path.close();c.drawPath(path,p);c.drawArc(10,18,14,22,0,180,false,p);}c.restore();}};
- item.addView(icon,new LinearLayout.LayoutParams(dp(64),dp(36)));TextView label=new TextView(this);label.setText(new String[]{(java.util.Locale.getDefault().getLanguage().equals("ro")?"Cotații":"Quotes"),(java.util.Locale.getDefault().getLanguage().equals("ro")?"Portofoliu":"Portfolio"),(java.util.Locale.getDefault().getLanguage().equals("ro")?"Alerte":"Alerts"),(java.util.Locale.getDefault().getLanguage().equals("ro")?"Setări":"Settings")}[i]);label.setTextSize(12);label.setGravity(android.view.Gravity.CENTER);label.setSingleLine(false);label.setMaxLines(3);if(Build.VERSION.SDK_INT>=29)label.setBreakStrategy(android.graphics.text.LineBreaker.BREAK_STRATEGY_SIMPLE);item.addView(label,new LinearLayout.LayoutParams(-1,-2));item.setFocusable(true);item.setContentDescription(label.getText());label.setImportantForAccessibility(android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO);icon.setImportantForAccessibility(android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO);item.setOnClickListener(v->{if(k==1&&tab33==1&&portfolioPanel1118!=0)closePortfolioPanel1118();else show33(k);for(int j=0;j<nav33.getChildCount();j++){android.view.View child=nav33.getChildAt(j);if(child instanceof LinearLayout){LinearLayout item77=(LinearLayout)child;item77.getChildAt(0).invalidate();}}});}
+ icon.setMinimumWidth(dp(64));item.addView(icon,new LinearLayout.LayoutParams(-2,dp(36)));TextView label=new TextView(this);label.setText(new String[]{(java.util.Locale.getDefault().getLanguage().equals("ro")?"Cotații":"Quotes"),(java.util.Locale.getDefault().getLanguage().equals("ro")?"Portofoliu":"Portfolio"),(java.util.Locale.getDefault().getLanguage().equals("ro")?"Alerte":"Alerts"),(java.util.Locale.getDefault().getLanguage().equals("ro")?"Setări":"Settings")}[i]);label.setTextSize(12);label.setGravity(android.view.Gravity.CENTER);label.setSingleLine(false);label.setMaxLines(3);if(Build.VERSION.SDK_INT>=29)label.setBreakStrategy(android.graphics.text.LineBreaker.BREAK_STRATEGY_SIMPLE);item.addView(label,new LinearLayout.LayoutParams(-1,-2));item.setFocusable(true);item.setContentDescription(label.getText());label.setImportantForAccessibility(android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO);icon.setImportantForAccessibility(android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO);item.setOnClickListener(v->{if(k==1&&tab33==1&&portfolioPanel1118!=0)closePortfolioPanel1118();else show33(k);for(int j=0;j<nav33.getChildCount();j++){android.view.View child=nav33.getChildAt(j);if(child instanceof LinearLayout){LinearLayout item77=(LinearLayout)child;item77.getChildAt(0).invalidate();}}});}
  privacy38();watch38(home33);show33(restoreTab1114);if(shield40!=null)shield40.bringToFront();
  }
  org.json.JSONArray listRaw72(String id){return Ledger.get(this).read(id);}
