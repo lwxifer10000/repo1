@@ -88,7 +88,7 @@ final class PortfolioCharts {
         private final double fx;
         private final HistorySelection callback;
         private final Path valuePath=new Path(),costPath=new Path(),area=new Path();
-        private final RectF plot=new RectF(),background=new RectF(),tip=new RectF();
+        private final RectF plot=new RectF(),background=new RectF();
         private float[] px=new float[0],py=new float[0];
         private final String[] ticks=new String[5],dates=new String[3];
         private LinearGradient areaGradient;private Picture gridPicture;
@@ -173,12 +173,9 @@ final class PortfolioCharts {
             float x=px[marker],y=py[marker];stroke(0x887D673E,1);c.drawLine(x,plot.top,x,plot.bottom,paint);
             float pulse=progress<1?3f*(float)Math.sin(progress*Math.PI):0;
             fill(0x33EBC17A);c.drawCircle(x,y,dp(9+pulse),paint);stroke(0x99EBC17A,1);c.drawCircle(x,y,dp(7+pulse),paint);fill(GOLD_TEXT);c.drawCircle(x,y,dp(3.6f),paint);
-            if(progress>=1){
-                paint.setTypeface(Typeface.DEFAULT_BOLD);paint.setTextSize(sp(11));float width=Math.min(plot.width()-dp(4),Math.max(dp(80),paint.measureText(selectedMoney)+dp(16)));
-                float left=Math.max(plot.left,Math.min(plot.right-width,x-width/2));float height=Math.max(dp(25),sp(14)+dp(10));float top=Math.max(plot.top,Math.min(plot.bottom-height,y-height-dp(7)));
-                tip.set(left,top,left+width,top+height);fill(0xFF1C1914);c.drawRoundRect(tip,dp(7),dp(7),paint);stroke(0xFF967646,1);c.drawRoundRect(tip,dp(7),dp(7),paint);
-                label(c,selectedMoney,tip.centerX(),tip.centerY()+sp(3.5f),11,GOLD_TEXT,Paint.Align.CENTER,true,width-dp(12));
-            }
+            // The exact selected value is shown in a native text row above the graph.
+            // Keeping the plot free of floating boxes prevents occlusion at large fonts.
+
         }
         private void scrub(float x){if(graph.times.length>0&&plot.width()>0)select(PortfolioChartModel.nearest(graph,(x-plot.left)/plot.width()),true);}
         @Override public boolean performClick(){return super.performClick();}

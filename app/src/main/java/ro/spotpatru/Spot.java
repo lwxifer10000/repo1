@@ -8,6 +8,7 @@ import android.graphics.Color;
 import android.text.InputType;
 import android.widget.*;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.Gravity;
 import org.json.*;
 import javax.net.ssl.HttpsURLConnection;
@@ -53,17 +54,21 @@ public class Spot extends Activity {
  int index=parent.indexOfChild(currency31);parent.removeView(currency31);parent.removeView(source);
  LinearLayout selectors31=new LinearLayout(this);parent.addView(selectors31,Math.min(index,parent.getChildCount()));
  selectors31.setBackground(frame84(0xFF101010,0xFF39332A,18));selectors31.setGravity(android.view.Gravity.CENTER_VERTICAL);selectors31.setPadding(dp(6),0,dp(6),0);
- for(Button choice:new Button[]{currency31,source}){if(choice==source){android.view.View sep=new android.view.View(this);sep.setBackgroundColor(0xFF39332A);selectors31.addView(sep,new LinearLayout.LayoutParams(dp(1),dp(26)));}LinearLayout.LayoutParams lp31=new LinearLayout.LayoutParams(0,dp(48),1f);selectors31.addView(choice,lp31);choice.setBackgroundColor(Color.TRANSPARENT);choice.setTextColor(Color.WHITE);choice.setTextSize(13);choice.setAllCaps(false);choice.setPadding(dp(8),0,dp(8),0);choice.setCompoundDrawablePadding(dp(6));choice.setCompoundDrawables(null,null,null,null);choice.setGravity(android.view.Gravity.CENTER);choice.setSingleLine(true);choice.setMinWidth(0);choice.setMinimumWidth(0);choice.setPadding(0,0,0,0);choice.setTextColor(android.graphics.Color.TRANSPARENT);final boolean db111=choice==source;choice.setBackground(new android.graphics.drawable.Drawable(){final android.graphics.Paint paint=new android.graphics.Paint(3);public void draw(android.graphics.Canvas c){String name=choice.getText().toString().replace("▾","").replace("⌄","").trim();paint.setTypeface(choice.getTypeface());paint.setTextSize(choice.getTextSize());paint.setColor(0xFFFFFFFF);float gap=dp(7),size=dp(20),available=Math.max(dp(20),getBounds().width()-size-gap-dp(8)),width=paint.measureText(name);if(width>available){paint.setTextSize(Math.max(dp(10),paint.getTextSize()*available/width));width=paint.measureText(name);}float x=getBounds().exactCenterX()-(size+gap+width)/2f,y=getBounds().exactCenterY();android.graphics.drawable.Drawable icon=icon84(db111);icon.setBounds(Math.round(x),Math.round(y-size/2),Math.round(x+size),Math.round(y+size/2));icon.draw(c);c.drawText(name,x+size+gap,y-(paint.ascent()+paint.descent())/2,paint);}public void setAlpha(int a){paint.setAlpha(a);}public void setColorFilter(android.graphics.ColorFilter f){paint.setColorFilter(f);}public int getOpacity(){return android.graphics.PixelFormat.TRANSLUCENT;}});choice.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int c,int f){}public void onTextChanged(CharSequence s,int a,int b,int c){choice.invalidate();}public void afterTextChanged(android.text.Editable e){}});}
- 
+ boolean selectorStack=adaptive1126();selectors31.setOrientation(selectorStack?LinearLayout.VERTICAL:LinearLayout.HORIZONTAL);
+ for(Button choice:new Button[]{currency31,source}){
+  LinearLayout.LayoutParams lp31=new LinearLayout.LayoutParams(selectorStack?-1:0,-2,selectorStack?0:1);lp31.setMargins(dp(3),dp(3),dp(3),dp(3));selectors31.addView(choice,lp31);
+  choice.setSingleLine(false);choice.setAllCaps(false);choice.setTextSize(13);choice.setMinWidth(0);choice.setMinimumWidth(0);choice.setMinHeight(dp(48));choice.setMinimumHeight(dp(48));choice.setPadding(dp(8),dp(5),dp(8),dp(5));choice.setGravity(Gravity.CENTER);choice.setCompoundDrawables(icon84(choice==source),null,null,null);choice.setCompoundDrawablePadding(dp(6));actionStyle1126(choice,false,false,true);
+ }
+
  LinearLayout status31=new LinearLayout(this);status31.setGravity(android.view.Gravity.CENTER_VERTICAL);parent.addView(status31,parent.indexOfChild(selectors31)+1);
- TextView state31=new TextView(this);stateStatus119=state31;state31.setTextSize(12);status31.addView(state31,new LinearLayout.LayoutParams(0,dp(42),1));state31.setGravity(android.view.Gravity.CENTER_VERTICAL);
+ TextView state31=new TextView(this);stateStatus119=state31;state31.setTextSize(12);status31.addView(state31,new LinearLayout.LayoutParams(0,-2,1));state31.setGravity(android.view.Gravity.CENTER_VERTICAL);
  TextView time31=new TextView(this);timeStatus119=time31;time31.setTextSize(12);time31.setTextColor(0xFFAAAAAA);status31.addView(time31);
- Button refresh31=new Button(this);refresh31.setText("⟳");refresh31.setTextColor(0xFFE8D6B5);refresh31.setTextSize(23);refresh31.setPadding(0,0,0,0);refresh31.setBackgroundColor(Color.TRANSPARENT);status31.addView(refresh31,new LinearLayout.LayoutParams(dp(48),dp(48)));refresh31.setContentDescription((java.util.Locale.getDefault().getLanguage().equals("ro")?"Actualizează cotațiile":"Refresh quotes"));refresh31.setOnClickListener(v->reset());
+ Button refresh31=new Button(this);refresh31.setText("↻");refresh31.setTextColor(0xFFE8D6B5);refresh31.setTextSize(23);refresh31.setPadding(0,0,0,0);refresh31.setBackgroundColor(Color.TRANSPARENT);status31.addView(refresh31,new LinearLayout.LayoutParams(dp(48),dp(48)));refresh31.setContentDescription((java.util.Locale.getDefault().getLanguage().equals("ro")?"Actualizează cotațiile":"Refresh quotes"));refresh31.setOnClickListener(v->reset());
  }
  if(calculator.getParent()==parent){parent.removeView(calculator);parent.addView(calculator,parent.indexOfChild(rows[0]),calcParams);}
  calculator.setPadding(dp(16),dp(16),dp(16),dp(16));
  calculator.removeAllViews();
- TextView heading32=new TextView(this);heading32.setText(tr36("▤  Calculator metale prețioase","▤  Precious metals calculator"));heading32.setTextSize(23);heading32.setTextColor(0xFFE8D6B5);heading32.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);calculator.addView(heading32);
+ TextView heading32=new TextView(this);heading32.setText(tr36("Calculator metale prețioase","Precious metals calculator"));heading32.setCompoundDrawables(icon85(true),null,null,null);heading32.setCompoundDrawablePadding(dp(6));heading32.setTextSize(23);heading32.setTextColor(0xFFE8D6B5);heading32.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);calculator.addView(heading32);
  TextView hint32=new TextView(this);hint32.setText((java.util.Locale.getDefault().getLanguage().equals("ro")?"Metal · Greutate în grame":"Metal · Weight in grams"));hint32.setTextColor(0xFFAAAAAA);hint32.setTextSize(15);hint32.setPadding(0,dp(18),0,dp(12));calculator.addView(hint32);
  if(grams.getParent() instanceof android.view.ViewGroup)((android.view.ViewGroup)grams.getParent()).removeView(grams);
  android.graphics.drawable.GradientDrawable input32=new android.graphics.drawable.GradientDrawable();input32.setColor(0xFF101010);input32.setCornerRadius(dp(28));input32.setStroke(dp(1),0xFF48494D);grams.setBackground(input32);calculator.addView(grams,new LinearLayout.LayoutParams(-1,dp(54)));
@@ -81,28 +86,28 @@ public class Spot extends Activity {
  if(miniPeriod==1)for(String code:codes)Trend.intraday(currency,code,prefs);
  ratio30=new TextView(this);ratio30.setTextColor(0xFFE8D6B5);ratio30.setTextSize(16);ratio30.setGravity(android.view.Gravity.CENTER);ratio30.setPadding(dp(12),dp(12),dp(12),dp(12));
  android.graphics.drawable.GradientDrawable ratioBg=new android.graphics.drawable.GradientDrawable();ratioBg.setColor(0xFF15171C);ratioBg.setCornerRadius(dp(18));ratioBg.setStroke(dp(1),0xFF655638);ratio30.setBackground(ratioBg);
- 
+
  for(TextView card:rows)parent.removeView(card);
  for(int r=0;r<4;r++){LinearLayout pair=new LinearLayout(this);pair.setOrientation(LinearLayout.VERTICAL);parent.addView(pair,at+r,new LinearLayout.LayoutParams(-1,-2));
- for(int k=0;k<1;k++){final int metal=r;TextView card=rows[metal];LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.setMargins(dp(2),dp(8),dp(2),dp(8));LinearLayout tile=new LinearLayout(this);tile.setOrientation(LinearLayout.VERTICAL);tile.setPadding(dp(16),dp(14),dp(16),dp(18));pair.addView(tile,lp);tile.addView(card,new LinearLayout.LayoutParams(-1,-2));card.setTextSize(17);card.setMinHeight(0);
+ for(int k=0;k<1;k++){final int metal=r;TextView card=rows[metal];LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.setMargins(dp(2),dp(8),dp(2),dp(8));LinearLayout tile=new LinearLayout(this);tile.setOrientation(LinearLayout.VERTICAL);tile.setPadding(dp(12),dp(10),dp(12),dp(12));pair.addView(tile,lp);tile.addView(card,new LinearLayout.LayoutParams(-1,-2));card.setTextSize(17);card.setMinHeight(0);
  android.graphics.drawable.GradientDrawable tileFrame=new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR,new int[]{0xFF101010,0xFF101010});tileFrame.setCornerRadius(dp(24));tileFrame.setStroke(dp(1),0xFF302A20);tile.setBackground(tileFrame);card.setBackgroundColor(android.graphics.Color.TRANSPARENT);
  android.view.View spark=new android.view.View(this){
  protected void onDraw(android.graphics.Canvas c){super.onDraw(c);chart86(c,getWidth(),metal,card.getCurrentTextColor());}
  };chartViews119[metal]=spark;tile.addView(spark,new LinearLayout.LayoutParams(-1,dp(244)));spark.setContentDescription(tr36("Deschide istoricul pentru ","Open history for ")+metalName54(metal));spark.setFocusable(true);spark.setOnClickListener(v->showMetalHistory(metal));
- LinearLayout head81=new LinearLayout(this);head81.setGravity(android.view.Gravity.CENTER_VERTICAL);head81.setMinimumHeight(dp(72));tile.addView(head81,0,new LinearLayout.LayoutParams(-1,-2));
+ LinearLayout head81=new LinearLayout(this);head81.setGravity(android.view.Gravity.CENTER_VERTICAL);head81.setMinimumHeight(dp(64));tile.addView(head81,0,new LinearLayout.LayoutParams(-1,-2));
  TextView symbol81=new TextView(this);symbol81.setBackground(badge77(metal));head81.addView(symbol81,new LinearLayout.LayoutParams(dp(46),dp(46)));
  LinearLayout name81=new LinearLayout(this);name81.setOrientation(LinearLayout.VERTICAL);name81.setPadding(dp(10),0,0,0);head81.addView(name81,new LinearLayout.LayoutParams(0,-2,1));label33(name81,metalName54(metal),18,Color.WHITE);head81.setFocusable(true);quoteStatus119[metal]=label33(name81,codes[metal]+" · Spot",11,0xFFAAAAAA);quoteStatus119[metal].setAutoLinkMask(android.text.util.Linkify.WEB_URLS);
- LinearLayout prices81=new LinearLayout(this);prices81.setOrientation(LinearLayout.VERTICAL);prices81.setGravity(android.view.Gravity.END);head81.addView(prices81,new LinearLayout.LayoutParams(-2,-2));price81[metal]=label33(prices81,"—",20,card.getCurrentTextColor());change81[metal]=label33(prices81,"—",12,0xFFAAAAAA);
+ LinearLayout prices81=new LinearLayout(this);prices81.setOrientation(LinearLayout.VERTICAL);prices81.setGravity(android.view.Gravity.END);boolean quoteStack=adaptive1126();if(quoteStack){tile.addView(prices81,1,new LinearLayout.LayoutParams(-1,-2));}else head81.addView(prices81,new LinearLayout.LayoutParams(-2,-2));price81[metal]=label33(prices81,"—",22,card.getCurrentTextColor());price81[metal].setFontFeatureSettings("tnum");change81[metal]=label33(prices81,"—",12,0xFFAAAAAA);
  android.view.View arrow81=new android.view.View(this);LinearLayout.LayoutParams arrowParams91=new LinearLayout.LayoutParams(dp(30),dp(30));arrowParams91.setMargins(dp(8),0,0,0);head81.addView(arrow81,arrowParams91);arrow81.setBackground(chevron91(metal));
  LinearLayout detail81=new LinearLayout(this);detail81.setOrientation(LinearLayout.VERTICAL);tile.addView(detail81,new LinearLayout.LayoutParams(-1,-2));details81[metal]=detail81;
- Runnable state58=()->{boolean open=prefs.getBoolean("open58:"+metal,metal==0);card.setVisibility(android.view.View.GONE);spark.setVisibility(open?android.view.View.VISIBLE:android.view.View.GONE);detail81.setVisibility(open?android.view.View.VISIBLE:android.view.View.GONE);arrow81.animate().rotation(open?180f:0f).setDuration(160).start();update81(metal);};
- head81.setContentDescription(tr36("Detalii pentru ","Details for ")+metalName54(metal));header1115[metal]=head81;head81.setOnClickListener(v->{v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);prefs.edit().putBoolean("open58:"+metal,!prefs.getBoolean("open58:"+metal,metal==0)).apply();state58.run();});state58.run();
+ Runnable state58=()->{boolean open=prefs.getBoolean("open58:"+metal,metal==0);card.setVisibility(android.view.View.GONE);spark.setVisibility(open?android.view.View.VISIBLE:android.view.View.GONE);detail81.setVisibility(open?android.view.View.VISIBLE:android.view.View.GONE);if(motion1126())arrow81.animate().rotation(open?180f:0f).setDuration(160).start();else{arrow81.animate().cancel();arrow81.setRotation(open?180f:0f);}update81(metal);};
+ head81.setContentDescription(tr36("Detalii pentru ","Details for ")+metalName54(metal));header1115[metal]=head81;head81.setOnClickListener(v->{haptic1126(v);prefs.edit().putBoolean("open58:"+metal,!prefs.getBoolean("open58:"+metal,metal==0)).apply();state58.run();});if(quoteStack)prices81.setOnClickListener(v->head81.performClick());state58.run();
  }}
  collapseCalc62(calculator,heading32,"metals");
- 
+
  for(int k=parent.getChildCount()-1;k>=at+4;k--){android.view.View child=parent.getChildAt(k);if(child instanceof TextView && !(child instanceof Button))child.setVisibility(android.view.View.GONE);}
  TextView footer32=new TextView(this);footer32.setText(R.string.license_footer);footer32.setTextColor(0xFF888888);footer32.setGravity(android.view.Gravity.CENTER);footer32.setPadding(0,dp(16),0,dp(16));parent.post(()->install33(parent));
- 
+
  
  }
  for(int k=page.getChildCount()-1;k>=0;k--){android.view.View child=page.getChildAt(k);if(child instanceof TextView){String label=((TextView)child).getText().toString().trim();if(label.equals((java.util.Locale.getDefault().getLanguage().equals("ro")?"Istoric":"History"))||label.startsWith("Sursa selectată · verificare spot")||label.startsWith("Frecvența datelor")||label.startsWith("Metal Prices · GPL"))page.removeViewAt(k);}}
@@ -120,7 +125,7 @@ public class Spot extends Activity {
  if(choices==null||choices.length>50){AlertDialog dialog=super.show();decorateDialog(dialog);return dialog;}
  LinearLayout panel=new LinearLayout(Spot.this);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(dp(10),dp(8),dp(10),dp(8));
  TextView title=new TextView(Spot.this);title.setText(panelTitle);title.setTextSize(16);title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);title.setTextColor(0xFFE8D6B5);panel.addView(title);
- AlertDialog dialog=new AlertDialog.Builder(Spot.this).setView(panel).create();
+ ScrollView choiceScroll=new ScrollView(Spot.this);choiceScroll.addView(panel);choiceScroll.setVerticalScrollBarEnabled(true);AlertDialog dialog=new AlertDialog.Builder(Spot.this).setView(choiceScroll).create();
  boolean sourceMenu110=java.util.Arrays.equals(choices,providers);
  boolean currencyMenu110=choices.length==3&&java.util.Arrays.asList(choices).containsAll(java.util.Arrays.asList("RON","EUR","USD"));
  if(metalMenu115(choices)){metalChoices115(panel,dialog,choices,choiceListener);}else if(sourceMenu110||currencyMenu110){choices110(panel,dialog,choices,choiceListener,sourceMenu110);}else{for(int i=0;i<choices.length;i++){final int index=i;Button option=new Button(Spot.this);String name=choices[i].toString();option.setText((selection90>=0?index==selection90:name.equals(currency)||name.equals(providers[provider]))?getString(R.string.checked_prefix,name):name);compactOption88(panel,option,(selection90>=0?index==selection90:name.equals(currency)||name.equals(providers[provider])));option.setOnClickListener(v->{dialog.dismiss();choiceListener.onClick(dialog,index);});}
@@ -139,13 +144,13 @@ public class Spot extends Activity {
  for(int which:new int[]{-1,-2,-3}){Button b=dialog.getButton(which);if(b!=null){styleButtons(b);b.setMinWidth(dp(104));b.setPadding(dp(12),dp(8),dp(12),dp(8));}}
  Button positive=dialog.getButton(-1),negative=dialog.getButton(-2);
  if(positive!=null&&negative!=null&&positive.getParent()==negative.getParent()&&positive.getParent() instanceof LinearLayout){
- LinearLayout bar=(LinearLayout)positive.getParent();bar.removeAllViews();bar.setOrientation(LinearLayout.HORIZONTAL);bar.setGravity(android.view.Gravity.CENTER);bar.setPadding(dp(16),dp(12),dp(16),dp(16));
- for(Button b:new Button[]{negative,positive,dialog.getButton(-3)}){if(b==null||b.getVisibility()!=android.view.View.VISIBLE)continue;LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(dp(4),dp(4),dp(4),dp(4));bar.addView(b,lp);}
+ LinearLayout bar=(LinearLayout)positive.getParent();bar.removeAllViews();bar.setOrientation(adaptive1126()?LinearLayout.VERTICAL:LinearLayout.HORIZONTAL);bar.setGravity(android.view.Gravity.CENTER);bar.setPadding(dp(16),dp(12),dp(16),dp(16));
+ for(Button b:new Button[]{negative,positive,dialog.getButton(-3)}){if(b==null||b.getVisibility()!=android.view.View.VISIBLE)continue;LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(adaptive1126()?-1:0,-2,adaptive1126()?0:1);lp.setMargins(dp(4),dp(3),dp(4),dp(3));bar.addView(b,lp);actionStyle1126(b,b==positive&&!isDelete1126(b.getText().toString()),isDelete1126(b.getText().toString()),b!=positive);}
  }
  }
  void tintDialog(android.view.View v){
  if(v instanceof EditText){EditText e=(EditText)v;e.setTextColor(0xFFF4E5BC);e.setHintTextColor(0xFF999999);android.graphics.drawable.GradientDrawable input=new android.graphics.drawable.GradientDrawable();input.setColor(0xFF000000);input.setCornerRadius(dp(14));input.setStroke(dp(1),0xFFE8D6B5);e.setBackground(input);e.setPadding(dp(16),dp(16),dp(16),dp(16));if(e.getLayoutParams() instanceof android.view.ViewGroup.MarginLayoutParams){android.view.ViewGroup.MarginLayoutParams lp=(android.view.ViewGroup.MarginLayoutParams)e.getLayoutParams();lp.setMargins(dp(20),dp(16),dp(20),dp(16));e.setLayoutParams(lp);}}
- else if(v instanceof TextView){((TextView)v).setTextColor(0xFFF4D783);}
+ else if(v instanceof TextView){TextView t=(TextView)v;if(t.getId()==android.R.id.message)t.setTextColor(0xFFD8D8D8);}
  if(v instanceof android.view.ViewGroup){android.view.ViewGroup g=(android.view.ViewGroup)v;for(int i=0;i<g.getChildCount();i++)tintDialog(g.getChildAt(i));}
  }
     void showMetalHistory(int metal){
@@ -220,9 +225,9 @@ public class Spot extends Activity {
  home33=content.getChildAt(0);content.removeView(home33);
  shell33=new LinearLayout(this);shell33.setOrientation(LinearLayout.VERTICAL);shell33.setBackgroundColor(Color.BLACK);content.addView(shell33,new android.view.ViewGroup.LayoutParams(-1,-1));
  android.view.View oldBrand=home33.findViewWithTag("brand43");if(oldBrand!=null&&oldBrand.getParent() instanceof android.view.ViewGroup)((android.view.ViewGroup)oldBrand.getParent()).removeView(oldBrand);header35(shell33);shell33.addView(home33,new LinearLayout.LayoutParams(-1,0,1));
- nav33=new LinearLayout(this);nav33.setGravity(android.view.Gravity.CENTER);nav33.setPadding(dp(6),dp(6),dp(6),dp(6));
+ nav33=new LinearLayout(this);nav33.setGravity(android.view.Gravity.CENTER);nav33.setPadding(dp(6),dp(4),dp(6),dp(4));
  android.graphics.drawable.GradientDrawable bar=new android.graphics.drawable.GradientDrawable();bar.setColor(0xFF15171A);bar.setCornerRadius(dp(26));bar.setStroke(dp(1),0xFF302A20);nav33.setBackgroundColor(Color.BLACK);nav33.setElevation(0);nav33.setOutlineProvider(null);shell33.setBackgroundColor(Color.BLACK);nav33.setTranslationZ(0);nav33.setStateListAnimator(null);
- LinearLayout.LayoutParams navParams=new LinearLayout.LayoutParams(-1,Math.max(dp(82),dp(56)+(int)android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP,28,getResources().getDisplayMetrics())));navParams.setMargins(0,0,0,0);shell33.addView(nav33,navParams);
+ LinearLayout.LayoutParams navParams=new LinearLayout.LayoutParams(-1,Math.max(dp(68),dp(44)+(int)android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP,25,getResources().getDisplayMetrics())));navParams.setMargins(0,0,0,0);shell33.addView(nav33,navParams);
  for(int i=0;i<4;i++){final int k=i;LinearLayout item=new LinearLayout(this);item.setOrientation(LinearLayout.VERTICAL);item.setGravity(android.view.Gravity.CENTER);nav33.addView(item,new LinearLayout.LayoutParams(0,-1,1));
  android.view.View icon=new android.view.View(this){final android.graphics.Paint p=new android.graphics.Paint(3);final android.graphics.Path path=new android.graphics.Path();protected void onDraw(android.graphics.Canvas c){super.onDraw(c);p.setColor(tab33==k?0xFFE8D6B5:0xFFB8B8B8);p.setStyle(android.graphics.Paint.Style.STROKE);p.setStrokeWidth(dp(2));p.setStrokeCap(android.graphics.Paint.Cap.ROUND);p.setStrokeJoin(android.graphics.Paint.Join.ROUND);c.save();c.translate(getWidth()/2f-dp(12),getHeight()/2f-dp(12));c.scale(dp(24)/24f,dp(24)/24f);p.setStrokeWidth(1.7f);path.reset();if(k==0){path.moveTo(3,19);path.lineTo(3,5);path.moveTo(3,19);path.lineTo(21,19);path.moveTo(6,15);path.lineTo(11,10);path.lineTo(15,13);path.lineTo(21,5);c.drawPath(path,p);}else if(k==1){c.drawRoundRect(3,5,21,20,3,3,p);c.drawRoundRect(14,10,22,15,2,2,p);c.drawPoint(17,12.5f,p);}else if(k==3){c.drawCircle(12,12,7,p);c.drawCircle(12,12,3,p);for(int z=0;z<8;z++){double a=z*Math.PI/4;c.drawLine((float)(12+7*Math.cos(a)),(float)(12+7*Math.sin(a)),(float)(12+10*Math.cos(a)),(float)(12+10*Math.sin(a)),p);}}else{path.moveTo(4,17);path.lineTo(6,14);path.lineTo(6,9);path.cubicTo(6,1,18,1,18,9);path.lineTo(18,14);path.lineTo(20,17);path.close();c.drawPath(path,p);c.drawArc(10,18,14,22,0,180,false,p);}c.restore();}};
  item.addView(icon,new LinearLayout.LayoutParams(dp(64),dp(36)));TextView label=new TextView(this);label.setText(new String[]{(java.util.Locale.getDefault().getLanguage().equals("ro")?"Cotații":"Quotes"),(java.util.Locale.getDefault().getLanguage().equals("ro")?"Portofoliu":"Portfolio"),(java.util.Locale.getDefault().getLanguage().equals("ro")?"Alerte":"Alerts"),(java.util.Locale.getDefault().getLanguage().equals("ro")?"Setări":"Settings")}[i]);label.setTextSize(12);label.setGravity(android.view.Gravity.CENTER);item.addView(label,new LinearLayout.LayoutParams(-1,-2));item.setFocusable(true);item.setContentDescription(label.getText());label.setImportantForAccessibility(android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO);icon.setImportantForAccessibility(android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO);item.setOnClickListener(v->{if(k==1&&tab33==1&&portfolioPanel1118!=0)closePortfolioPanel1118();else show33(k);for(int j=0;j<nav33.getChildCount();j++){android.view.View child=nav33.getChildAt(j);if(child instanceof LinearLayout){LinearLayout item77=(LinearLayout)child;item77.getChildAt(0).invalidate();}}});}
@@ -231,8 +236,55 @@ public class Spot extends Activity {
  org.json.JSONArray listRaw72(String id){return Ledger.get(this).read(id);}
  void save33(String id,org.json.JSONArray a){Ledger.get(this).write(id,a);}
  TextView label33(LinearLayout p,String text,int size,int color){TextView v=new TextView(this);v.setText(text);v.setTextSize(size);v.setTextColor(color);if(size>=28)v.setTypeface(android.graphics.Typeface.create("serif",android.graphics.Typeface.NORMAL));v.setPadding(dp(8),dp(8),dp(8),dp(8));p.addView(v);return v;}
- Button button33(LinearLayout p,String text,Runnable action){Button b=new Button(this);b.setText(icon49(text));b.setAllCaps(false);b.setTextSize(15);b.setMinHeight(dp(54));b.setMinimumHeight(dp(54));b.setPadding(dp(16),dp(8),dp(16),dp(8));b.setElevation(0);b.setStateListAnimator(null);boolean primary=text.startsWith("+");boolean settings=tab33==3;int gold=0xFFE8D6B5;android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();bg.setColor(primary?gold:settings?0xFF101010:0xFF17140F);bg.setCornerRadius(dp(14));if(!primary&&!settings)bg.setStroke(dp(1),0xFF55452F);b.setTextColor(primary?0xFF17130C:gold);b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x33EAC875),bg,null));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.setMargins(dp(4),dp(7),dp(4),dp(7));p.addView(b,lp);if(settings){b.setGravity(android.view.Gravity.CENTER_VERTICAL|android.view.Gravity.START);b.setText(getString(R.string.navigation_label,icon49(text)));}b.setOnClickListener(v->action.run());return b;}
- LinearLayout card33(LinearLayout p,int color){LinearLayout c=new LinearLayout(this);c.setOrientation(LinearLayout.VERTICAL);c.setPadding(dp(16),dp(16),dp(16),dp(16));android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();bg.setColor(0xFF101010);bg.setCornerRadius(dp(24));bg.setStroke(dp(1),0xFF302A20);c.setBackground(bg);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.setMargins(0,dp(8),0,dp(8));p.addView(c,lp);return c;}
+ Button button33(LinearLayout p,String text,Runnable action){
+  Button b=new Button(this);b.setText(text);b.setAllCaps(false);b.setTextSize(14);b.setMinHeight(dp(48));b.setMinimumHeight(dp(48));b.setMinWidth(0);b.setMinimumWidth(0);b.setPadding(dp(12),dp(7),dp(12),dp(7));b.setElevation(0);b.setStateListAnimator(null);
+  boolean primary=text.startsWith("+"),danger=isDelete1126(text);actionStyle1126(b,primary,danger,tab33==3);android.graphics.drawable.Drawable icon=actionIcon1126(text);if(icon!=null){b.setCompoundDrawables(icon,null,null,null);b.setCompoundDrawablePadding(dp(7));}
+  LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.setMargins(dp(2),dp(4),dp(2),dp(4));p.addView(b,lp);
+  if(tab33==3)b.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
+  b.setOnClickListener(v->{haptic1126(v);action.run();});return b;
+ }
+ android.graphics.drawable.Drawable actionIcon1126(String text){
+  String t=text.toLowerCase(Locale.ROOT);int type=t.contains("șterge")||t.contains("delete")?1:t.contains("editeaz")||t.contains("edit")?2:t.contains("caută")||t.contains("search")?3:t.contains("calendar")?4:t.contains("inventar")||t.contains("inventory")?5:t.contains("statistic")||t.contains("scenari")?6:t.contains("vânzare")||t.contains("sale")?7:t.contains("backup")||t.contains("restaur")||t.contains("restore")?5:0;
+  if(type==0)return null;if(type==4)return calendar102();if(type==5)return icon84(true);
+  android.graphics.drawable.Drawable d=new android.graphics.drawable.Drawable(){
+   final android.graphics.Paint p=new android.graphics.Paint(3);
+   @Override public void draw(android.graphics.Canvas c){c.save();c.translate(getBounds().left,getBounds().top);c.scale(getBounds().width()/24f,getBounds().height()/24f);p.setColor(type==1?0xFFF19A9F:0xFFE8D6B5);p.setStrokeWidth(1.7f);p.setStyle(android.graphics.Paint.Style.STROKE);p.setStrokeCap(android.graphics.Paint.Cap.ROUND);p.setStrokeJoin(android.graphics.Paint.Join.ROUND);
+    switch(type){
+     case 1:c.drawLine(4,6,20,6,p);c.drawLine(9,3,15,3,p);c.drawRoundRect(7,6,17,21,2,2,p);c.drawLine(10,10,10,17,p);c.drawLine(14,10,14,17,p);break;
+     case 2:c.drawLine(5,19,8,12,p);c.drawLine(8,12,17,3,p);c.drawLine(17,3,21,7,p);c.drawLine(21,7,12,16,p);c.drawLine(12,16,5,19,p);break;
+     case 3:c.drawCircle(10,10,6,p);c.drawLine(14.5f,14.5f,21,21,p);break;
+     case 6:c.drawLine(3,20,21,20,p);c.drawLine(5,15,5,11,p);c.drawLine(11,15,11,7,p);c.drawLine(17,15,17,3,p);break;
+     case 7:c.drawLine(3,8,21,8,p);c.drawLine(17,4,21,8,p);c.drawLine(17,12,21,8,p);c.drawLine(21,16,3,16,p);c.drawLine(7,12,3,16,p);c.drawLine(7,20,3,16,p);break;
+     default:break;
+    }c.restore();}
+   @Override public void setAlpha(int a){p.setAlpha(a);}
+   @Override public void setColorFilter(android.graphics.ColorFilter f){p.setColorFilter(f);}
+   @Override public int getOpacity(){return android.graphics.PixelFormat.TRANSLUCENT;}
+  };d.setBounds(0,0,dp(18),dp(18));return d;
+ }
+ boolean isDelete1126(String text){String l=text.toLowerCase(Locale.ROOT);return l.contains("șterge")||l.contains("delete");}
+ boolean adaptive1126(){return getResources().getConfiguration().fontScale>=1.30f||getResources().getConfiguration().screenWidthDp<350;}
+ boolean motion1126(){android.os.PowerManager pm=getSystemService(android.os.PowerManager.class);return android.animation.ValueAnimator.areAnimatorsEnabled()&&(pm==null||!pm.isPowerSaveMode());}
+ void haptic1126(View v){if(prefs.getBoolean("haptic1126",true))v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);}
+ void actionStyle1126(Button b,boolean primary,boolean danger,boolean tertiary){
+  int fg=primary?0xFF17130C:danger?0xFFF19A9F:0xFFE8D6B5,fill=primary?0xFFC9AA72:tertiary?0xFF141414:0xFF191919,edge=primary?0xFFC9AA72:danger?0xFF6D3C40:tertiary?0xFF302A20:0xFF65543A;
+  int[][] states={{-android.R.attr.state_enabled},{}};
+  b.setTextColor(new android.content.res.ColorStateList(states,new int[]{0xFF77736D,fg}));
+  android.graphics.drawable.StateListDrawable bg=new android.graphics.drawable.StateListDrawable();
+  bg.addState(states[0],frame84(0xFF151515,0xFF302D28,12));bg.addState(states[1],frame84(fill,edge,12));
+  b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x28EAC875),bg,null));
+ }
+ void compactAction1126(Button b){b.setTextSize(13);b.setPadding(dp(8),dp(5),dp(8),dp(5));b.setMinHeight(dp(48));b.setMinimumHeight(dp(48));}
+ void equalActions1126(LinearLayout row,Button... buttons){
+  boolean stack=adaptive1126();row.setOrientation(stack?LinearLayout.VERTICAL:LinearLayout.HORIZONTAL);
+  for(Button b:buttons){LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(stack?-1:0,-2,stack?0:1);lp.setMargins(dp(3),dp(3),dp(3),dp(3));b.setLayoutParams(lp);}
+ }
+ String exact1126(double value){NumberFormat f=NumberFormat.getNumberInstance(Locale.getDefault());f.setGroupingUsed(false);f.setMaximumFractionDigits(340);return Double.isFinite(value)?f.format(MoneyMath.decimal(value)):"—";}
+ // Keep the numeric value and its unit together; only presentational text is transformed.
+ String units1126(String text){return text.replaceAll("(?<=\\d) (?=(?:RON|EUR|USD|‰|K|g)(?:\\b|/|$))"," ");}
+ TextView amount1126(TextView v){v.setText(units1126(v.getText().toString()));v.setFontFeatureSettings("tnum");return v;}
+ void headerSize1126(){if(shell33==null)return;View v=shell33.findViewWithTag("brand43");if(v==null)return;boolean compact=tab33!=0||getResources().getConfiguration().orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE;int h=dp(compact?52:88);if(v.getLayoutParams().height!=h){v.getLayoutParams().height=h;v.requestLayout();v.invalidate();}}
+ LinearLayout card33(LinearLayout p,int color){LinearLayout c=new LinearLayout(this);c.setOrientation(LinearLayout.VERTICAL);c.setPadding(dp(14),dp(12),dp(14),dp(12));android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();bg.setColor(0xFF101010);bg.setCornerRadius(dp(20));bg.setStroke(dp(1),0xFF302A20);c.setBackground(bg);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.setMargins(0,dp(6),0,dp(6));p.addView(c,lp);return c;}
  double quote33(int i){return i>=0&&i<codes.length?QuoteEngine.price(prefs,codes[i],"RON",false):Double.NaN;}
  String money33(double x){return Double.isFinite(x)?String.format(java.util.Locale.getDefault(),"%,.2f RON",x):(java.util.Locale.getDefault().getLanguage().equals("ro")?"Indisponibil":"Unavailable");}
  int holdingPage1111=0,salesPage1111=0;
@@ -246,13 +298,13 @@ public class Spot extends Activity {
  if(tab!=1){pendingPortfolioScroll1117=-1;portfolioPanel1118=0;portfolioDetailScroll1118=0;portfolioOverviewScroll1118=0;restorePortfolioOverview1118=false;}
  if(tab==1&&prefs.getBoolean("hide45",false)){portfolioPanel1118=0;restorePortfolioOverview1118=false;}
  renderedPortfolioPanel1118=-1;long view=++portfolioGeneration1112;if(portfolioLoad1112!=null)portfolioLoad1112.cancel(true);portfolioWorker1112.purge();if(tab==0&&home33!=null)home33.post(()->clean47(home33));
- nav38(true);tab33=tab;updatePortfolioBack1118();for(int i=0;i<4;i++){LinearLayout item=(LinearLayout)nav33.getChildAt(i);android.view.View icon=item.getChildAt(0);TextView label=(TextView)item.getChildAt(1);item.setSelected(i==tab);label.setTextColor(i==tab?0xFFE8D6B5:0xFFAAAAAA);android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();bg.setColor(i==tab?0xFF2C2419:android.graphics.Color.TRANSPARENT);bg.setCornerRadius(dp(24));icon.setBackground(bg);icon.invalidate();if(i==tab){icon.setScaleX(.82f);icon.setScaleY(.82f);icon.animate().scaleX(1f).scaleY(1f).setDuration(220).start();}}
+ nav38(true);tab33=tab;headerSize1126();updatePortfolioBack1118();for(int i=0;i<4;i++){LinearLayout item=(LinearLayout)nav33.getChildAt(i);android.view.View icon=item.getChildAt(0);TextView label=(TextView)item.getChildAt(1);item.setSelected(i==tab);label.setTextColor(i==tab?0xFFE8D6B5:0xFFAAAAAA);android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();bg.setColor(i==tab?0xFF2C2419:android.graphics.Color.TRANSPARENT);bg.setCornerRadius(dp(24));icon.setBackground(bg);icon.invalidate();if(i==tab&&motion1126()){icon.setScaleX(.92f);icon.setScaleY(.82f);icon.animate().scaleX(1f).scaleY(1f).setDuration(220).start();}}
 
  if(shell33.getChildCount()>3)shell33.removeViewAt(2);
  home33.setVisibility(tab==0?android.view.View.VISIBLE:android.view.View.GONE);if(tab==0)return;
- android.widget.ScrollView sc=new android.widget.ScrollView(this);shell33.addView(sc,2,new LinearLayout.LayoutParams(-1,0,1));extra33=new LinearLayout(this);extra33.setOrientation(LinearLayout.VERTICAL);extra33.setPadding(dp(16),dp(16),dp(16),dp(16));sc.addView(extra33);watch38(sc);
+ android.widget.ScrollView sc=new android.widget.ScrollView(this);shell33.addView(sc,2,new LinearLayout.LayoutParams(-1,0,1));extra33=new LinearLayout(this);extra33.setOrientation(LinearLayout.VERTICAL);extra33.setPadding(dp(12),dp(8),dp(12),dp(12));sc.addView(extra33);watch38(sc);
  if(tab==3){settings39();return;}
-  if(tab==1){portfolio42=prefs.getString("portfolio42","RON");if(portfolioPanel1118==0)portfolioTools45();if(prefs.getBoolean("hide45",false)){label33(extra33,tr36("Portofoliu ascuns","Portfolio hidden"),20,Color.WHITE);stylePortfolio113(extra33);portfolio117(extra33);return;}
+  if(tab==1){portfolio42=prefs.getString("portfolio42","RON");if(prefs.getBoolean("hide45",false)){portfolioTools45();label33(extra33,tr36("Portofoliu ascuns","Portfolio hidden"),20,Color.WHITE);stylePortfolio113(extra33);portfolio117(extra33);return;}
       LinearLayout target=extra33;TextView loading=label33(target,tr36("Se încarcă portofoliul…","Loading portfolio…"),16,0xFFAAAAAA);String unit=portfolio42;int panel1122=portfolioPanel1118,metal1122=portfolioFilterMetal1122;String query1122=portfolioSearch1122;
       portfolioLoad1112=portfolioWorker1112.submit(()->{try{
           PortfolioViewData data=PortfolioViewData.load(Ledger.get(this),prefs,unit,panel1122,metal1122,query1122);
@@ -263,15 +315,28 @@ public class Spot extends Activity {
               pendingPortfolioScroll1117=-1;restorePortfolioOverview1118=false;
               target.post(()->{if(view==portfolioGeneration1112&&target==extra33&&target.getParent() instanceof ScrollView){((ScrollView)target.getParent()).scrollTo(0,offset);renderedPortfolioPanel1118=portfolioPanel1118;}});});
       }catch(Exception e){runOnUiThread(()->{if(view==portfolioGeneration1112&&target==extra33&&!isDestroyed()){loading.setText(tr36("Portofoliu indisponibil. Reîncearcă.","Portfolio unavailable. Retry."));loading.setOnClickListener(v->show33(1));}});}});
- }else if(tab==2){if(!AlertEngine.notificationsAvailable(this)){label33(extra33,tr36("Notificările sunt dezactivate","Notifications are disabled"),14,0xFFE8D6B5);button33(extra33,tr36("Setări notificări","Notification settings"),()->startActivity(new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE,getPackageName())));}label33(extra33,(java.util.Locale.getDefault().getLanguage().equals("ro")?"Alerte de preț":"Price alerts"),24,Color.WHITE);LinearLayout target=extra33;LinearLayout alertList=new LinearLayout(this);alertList.setOrientation(LinearLayout.VERTICAL);target.addView(alertList);TextView loading=label33(alertList,tr36("Se încarcă alertele…","Loading alerts…"),14,0xFFAAAAAA);
+ }else if(tab==2){if(!AlertEngine.notificationsAvailable(this)){label33(extra33,tr36("Notificările sunt dezactivate","Notifications are disabled"),14,0xFFE8D6B5);button33(extra33,tr36("Setări notificări","Notification settings"),()->startActivity(new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE,getPackageName())));}label33(extra33,(java.util.Locale.getDefault().getLanguage().equals("ro")?"Alerte de preț":"Price alerts"),24,Color.WHITE);button33(extra33,tr36("+ Adaugă alertă","+ Add alert"),()->edit33(true)).setTag("alert-add-1126");LinearLayout target=extra33;LinearLayout alertList=new LinearLayout(this);alertList.setOrientation(LinearLayout.VERTICAL);target.addView(alertList);TextView loading=label33(alertList,tr36("Se încarcă alertele…","Loading alerts…"),14,0xFFAAAAAA);
  portfolioLoad1112=portfolioWorker1112.submit(()->{try{JSONArray a=Ledger.get(this).visible("alerts33");if(Thread.currentThread().isInterrupted())return;runOnUiThread(()->{if(!visible||isDestroyed()||view!=portfolioGeneration1112||target!=extra33||tab33!=2)return;alertList.removeView(loading);renderAlerts1114(alertList,a);});}catch(Exception e){runOnUiThread(()->{if(!isDestroyed()&&view==portfolioGeneration1112){loading.setText(tr36("Alerte indisponibile. Reîncearcă.","Alerts unavailable. Retry."));loading.setOnClickListener(v->show33(2));}});}});
- button33(extra33,(java.util.Locale.getDefault().getLanguage().equals("ro")?"+ Adaugă alertă":"+ Add alert"),()->edit33(true));label33(extra33,(java.util.Locale.getDefault().getLanguage().equals("ro")?"Alertele folosesc numai cotații actuale. Activează actualizarea în fundal din Setări.":"Alerts use fresh quotes. Enable background refresh in Settings."),13,0xFFAAAAAA);
+ label33(extra33,(java.util.Locale.getDefault().getLanguage().equals("ro")?"Alertele folosesc numai cotații actuale. Activează actualizarea în fundal din Setări.":"Alerts use fresh quotes. Enable background refresh in Settings."),13,0xFFAAAAAA);
  }else{label33(extra33,(java.util.Locale.getDefault().getLanguage().equals("ro")?"Setări":"Settings"),24,Color.WHITE);label33(extra33,"Date locale · Temă AMOLED",16,Color.WHITE);}
   }
   int restoreTab1114=0,alertPage1114=0;
-  void renderAlerts1114(LinearLayout parent,JSONArray a){alertPage1114=Math.min(alertPage1114,Math.max(0,(a.length()-1)/PAGE1111));if(a.length()>PAGE1111)alertPageControls1114(parent,a.length());for(int i=alertPage1114*PAGE1111;i<Math.min(a.length(),(alertPage1114+1)*PAGE1111);i++){final int index=i;org.json.JSONObject x=a.optJSONObject(i);int m=x.optInt("m");if(m<0||m>=rows.length)continue;LinearLayout alertOuter51=card33(parent,rows[m].getCurrentTextColor());LinearLayout c=section46(alertOuter51,"alert51:"+m+":"+x.optDouble("v")+":"+unit50(x)+":"+index,metalName54(m)+" · "+money50(target50(x),unit50(x))+"/g");alertCard35(c,m,x);android.widget.Switch sw=new android.widget.Switch(this);sw.setText((java.util.Locale.getDefault().getLanguage().equals("ro")?"Activă":"Active"));sw.setChecked(x.optBoolean("on"));c.addView(sw);sw.setOnCheckedChangeListener((b,on)->{toggleAlert119(x.optString("id119"),on);});button33(c,tr36("Editează","Edit"),()->edit36Row(true,x));button33(c,(java.util.Locale.getDefault().getLanguage().equals("ro")?"Șterge":"Delete"),()->delete119("alerts33",x.optString("id119"),2));}if(a.length()>PAGE1111)alertPageControls1114(parent,a.length());}
-  void alertPageControls1114(LinearLayout parent,int count){int pages=(count+PAGE1111-1)/PAGE1111;label33(parent,tr36("Pagina ","Page ")+(alertPage1114+1)+" / "+pages+" · "+count,14,0xFFE8D6B5);LinearLayout nav=new LinearLayout(this);parent.addView(nav);Button prev=button33(nav,tr36("Anterior","Previous"),()->{alertPage1114--;show33(2);});Button nextPage=button33(nav,tr36("Următor","Next"),()->{alertPage1114++;show33(2);});for(Button b:new Button[]{prev,nextPage})b.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));prev.setEnabled(alertPage1114>0);nextPage.setEnabled(alertPage1114+1<pages);}
-  long portfolioGeneration1112;
+  void renderAlerts1114(LinearLayout parent,JSONArray a){
+  alertPage1114=Math.min(alertPage1114,Math.max(0,(a.length()-1)/PAGE1111));
+  if(a.length()==0)label33(parent,tr36("Nu ai alerte configurate.","No alerts configured."),14,0xFFAAAAAA);
+  if(a.length()>PAGE1111)alertPageControls1114(parent,a.length());
+  for(int i=alertPage1114*PAGE1111;i<Math.min(a.length(),(alertPage1114+1)*PAGE1111);i++){
+   JSONObject x=a.optJSONObject(i);if(x==null)continue;int m=x.optInt("m");if(m<0||m>=rows.length)continue;
+   LinearLayout card=card33(parent,rows[m].getCurrentTextColor());card.setTag("alert-card-1126-"+i);
+   LinearLayout c=section1126(card,"alert51:"+m+":"+x.optDouble("v")+":"+unit50(x)+":"+i,metalName54(m)+" · "+money50(target50(x),unit50(x))+"/g",true);
+   Button toggle=(Button)card.getChildAt(0);toggle.setCompoundDrawables(metalBadge1120(m,30),null,chevron118(c.getVisibility()==View.VISIBLE),null);toggle.setCompoundDrawablePadding(dp(8));toggle.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);toggle.setTag("alert-metal-1126-"+codes[m]);
+   alertCard35(c,m,x);android.widget.Switch sw=new android.widget.Switch(this);sw.setText(tr36("Activă","Active"));sw.setChecked(x.optBoolean("on"));c.addView(sw);modern46(sw);sw.setOnCheckedChangeListener((b,on)->toggleAlert119(x.optString("id119"),on));
+   LinearLayout actions=new LinearLayout(this);c.addView(actions);Button edit=button33(actions,tr36("Editează","Edit"),()->edit36Row(true,x));Button delete=button33(actions,tr36("Șterge","Delete"),()->delete119("alerts33",x.optString("id119"),2));equalActions1126(actions,edit,delete);
+  }
+  if(a.length()>PAGE1111)alertPageControls1114(parent,a.length());
+ }
+ void alertPageControls1114(LinearLayout parent,int count){int pages=(count+PAGE1111-1)/PAGE1111;pagination1126(parent,alertPage1114,pages,count,()->{alertPage1114--;show33(2);},()->{alertPage1114++;show33(2);},"alert-prev-1126","alert-next-1126");}
+ long portfolioGeneration1112;
   java.util.concurrent.Future<?> portfolioLoad1112;
   final java.util.concurrent.ThreadPoolExecutor portfolioWorker1112=new java.util.concurrent.ThreadPoolExecutor(1,1,30,java.util.concurrent.TimeUnit.SECONDS,new java.util.concurrent.ArrayBlockingQueue<>(1));
   Double renderFx1112;
@@ -321,8 +386,12 @@ public class Spot extends Activity {
     TextView caption=label33(parent,subtitle,14,0xFFAAAAAA);caption.setPadding(dp(6),0,dp(6),dp(6));
   }
   void portfolioOverview1118(PortfolioViewData data){
-    label33(extra33,tr36("Portofoliul meu","My portfolio"),24,Color.WHITE);
+    LinearLayout heading=new LinearLayout(this);heading.setGravity(Gravity.CENTER_VERTICAL);extra33.addView(heading);
+    TextView title=label33(heading,tr36("Portofoliul meu","My portfolio"),20,0xFFE8D6B5);title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);title.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));if(Build.VERSION.SDK_INT>=28)title.setAccessibilityHeading(true);
+    Button hide=button33(heading,tr36("Ascunde portofoliul","Hide portfolio"),()->{prefs.edit().putBoolean("hide45",true).apply();show33(1);});
+    hide.setTag("portfolio-hide-1126");hide.setContentDescription(hide.getText());hide.setText("");hide.setCompoundDrawables(eye113(true),null,null,null);hide.setCompoundDrawablePadding(0);hide.setGravity(Gravity.CENTER);hide.setPadding(dp(13),0,dp(13),0);hide.setLayoutParams(new LinearLayout.LayoutParams(dp(48),dp(48)));
     LinearLayout summary=card33(extra33,0xFFE8D6B5);renderPortfolioSummary1116(summary,data);
+    portfolioTools45();
     if(data.offlineEvents.length()>0){
       LinearLayout offline=card33(extra33,0xFFE8D6B5);LinearLayout body=section46(offline,"offlineEvents1123",tr36("Evenimente fără cotații","Events without quotes")+" · "+data.offlineEvents.length());
       label33(body,tr36("Capital la data tranzacției, fără valoare de piață inventată.","Capital at transaction time, without an invented market value."),13,0xFFAAAAAA);
@@ -347,15 +416,17 @@ public class Spot extends Activity {
   void portfolioDetail1118(PortfolioViewData data){
     boolean sales=portfolioPanel1118==SALES_1118;
     LinearLayout header=card33(extra33,0xFFE8D6B5);header.setTag("portfolio-detail-header-1118");
-    button33(header,getString(R.string.portfolio_back_1118),this::closePortfolioPanel1118).setTag("portfolio-back-1118");
-    portfolioHeading1118(header,getString(sales?R.string.portfolio_sales_1118:R.string.portfolio_holdings_1118),countPortfolio1118(sales?data.sales.length():data.holdings.length(),sales));
-    Button filter=button33(header,tr36("Caută / filtrează","Search / filter")+(portfolioFilterMetal1122>=0||!portfolioSearch1122.isEmpty()?"  •":""),this::portfolioFilter1122);filter.setTag("portfolio-filter-1122");
+    LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);header.addView(top);
+    Button back=button33(top,"‹",this::closePortfolioPanel1118);back.setTag("portfolio-back-1118");back.setContentDescription(getString(R.string.portfolio_back_1118));back.setLayoutParams(new LinearLayout.LayoutParams(dp(48),dp(48)));
+    LinearLayout heading=new LinearLayout(this);heading.setOrientation(LinearLayout.VERTICAL);top.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
+    portfolioHeading1118(heading,getString(sales?R.string.portfolio_sales_1118:R.string.portfolio_holdings_1118),countPortfolio1118(sales?data.sales.length():data.holdings.length(),sales));
+    LinearLayout actions=new LinearLayout(this);header.addView(actions);Button filter=button33(actions,tr36("Caută / filtrează","Search / filter")+(portfolioFilterMetal1122>=0||!portfolioSearch1122.isEmpty()?"  •":""),this::portfolioFilter1122);filter.setTag("portfolio-filter-1122");
     if(portfolioFilterMetal1122>=0||!portfolioSearch1122.isEmpty()){
       label33(header,(portfolioFilterMetal1122>=0?metalName54(portfolioFilterMetal1122):tr36("Toate metalele","All metals"))+(portfolioSearch1122.isEmpty()?"":" · "+portfolioSearch1122),13,0xFFAAAAAA);
       button33(header,tr36("Resetează filtrul","Clear filter"),()->applyPortfolioFilter1122(-1,""));
     }
-    if(sales){sales38(data.sales,data.realized);return;}
-    button33(header,tr36("+ Adaugă metal","+ Add metal"),()->edit33(false)).setTag("portfolio-add-holding-1118");
+    if(sales){actions.setOrientation(LinearLayout.VERTICAL);filter.setLayoutParams(new LinearLayout.LayoutParams(-1,-2));sales38(data.sales,data.realized);return;}
+    Button add=button33(actions,tr36("+ Adaugă metal","+ Add metal"),()->edit33(false));add.setTag("portfolio-add-holding-1118");equalActions1126(actions,filter,add);
     JSONArray a=data.holdings;
     if(a.length()==0){label33(extra33,getString(R.string.portfolio_empty_holdings_1118),15,0xFFAAAAAA);return;}
     holdingPage1111=Math.min(holdingPage1111,Math.max(0,(a.length()-1)/PAGE1111));
@@ -379,7 +450,7 @@ public class Spot extends Activity {
     String state="section46:holding1118:"+id;
     boolean expanded=prefs.getBoolean(state,false);
     Button toggle=button33(card,title,()->{});toggle.setTag("portfolio-holding-toggle-1118");toggle.setText(title);toggle.setTextSize(15);toggle.setTextColor(rows[m].getCurrentTextColor());
-    toggle.setMaxLines(2);toggle.setEllipsize(android.text.TextUtils.TruncateAt.END);toggle.setGravity(android.view.Gravity.CENTER_VERTICAL|android.view.Gravity.START);
+    toggle.setMaxLines(adaptive1126()?4:3);toggle.setEllipsize(android.text.TextUtils.TruncateAt.END);toggle.setGravity(android.view.Gravity.CENTER_VERTICAL|android.view.Gravity.START);
     toggle.setBackground(frame84(0xFF101010,0xFF101010,8));toggle.setPadding(dp(4),dp(4),dp(4),dp(4));toggle.setCompoundDrawablePadding(dp(9));
     android.graphics.drawable.Drawable badge=badge77(m);badge.setBounds(0,0,dp(29),dp(29));
     toggle.setCompoundDrawables(badge,null,chevron118(expanded),null);
@@ -387,7 +458,7 @@ public class Spot extends Activity {
     double pure=x.optDouble("g")*x.optDouble("p")/1000,val=metrics.prices[m]*pure;
     NumberFormat number=NumberFormat.getNumberInstance(Locale.getDefault());number.setMaximumFractionDigits(340);
     TextView quantity=label33(card,getString(R.string.portfolio_holding_quantity_1118,number.format(x.optDouble("g"))+" g",number.format(x.optDouble("p"))),14,0xFFAAAAAA);quantity.setPadding(dp(7),0,dp(7),dp(2));
-    TextView value=label33(card,tr36("Valoare: ","Value: ")+moneyPortfolio42(val),17,rows[m].getCurrentTextColor());value.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);value.setPadding(dp(7),dp(2),dp(7),dp(5));
+    TextView value=amount1126(label33(card,tr36("Valoare: ","Value: ")+moneyPortfolio42(val),17,rows[m].getCurrentTextColor()));value.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);value.setPadding(dp(7),dp(2),dp(7),dp(5));
     LinearLayout body=new LinearLayout(this);body.setOrientation(LinearLayout.VERTICAL);body.setTag("portfolio-holding-details-1118");card.addView(body);
     // Format details using the same view snapshot even if they are inflated later.
     final String purchase=moneyPortfolio42(x.optDouble("cost")),breakEven=moneyPortfolio42(x.optDouble("cost")/pure);
@@ -405,8 +476,9 @@ public class Spot extends Activity {
     label33(body,tr36("Prag rentabilitate: ","Break-even: ")+breakEven+"/g",14,Color.WHITE);
     label33(body,tr36("Profit / pierdere: ","Profit / loss: ")+profit,15,!Double.isFinite(gain)?0xFFAAAAAA:gain>=0?0xFF66C99A:0xFFE56B75);
     button33(body,tr36("Înregistrează vânzare","Record sale"),()->sell38Row(x)).setTag("portfolio-holding-sell-1118");
-    button33(body,tr36("Editează","Edit"),()->edit36Row(false,x)).setTag("portfolio-holding-edit-1118");
-    button33(body,tr36("Șterge","Delete"),()->delete119("hold33",id,1)).setTag("portfolio-holding-delete-1118");
+    LinearLayout actions=new LinearLayout(this);body.addView(actions);
+    Button edit=button33(actions,tr36("Editează","Edit"),()->edit36Row(false,x));edit.setTag("portfolio-holding-edit-1118");
+    Button delete=button33(actions,tr36("Șterge","Delete"),()->delete119("hold33",id,1));delete.setTag("portfolio-holding-delete-1118");equalActions1126(actions,edit,delete);
   }
   void renderPortfolio1112(PortfolioViewData data){renderFx1112=data.fx;try{
     portfolio42=prefs.getString("portfolio42","RON");
@@ -450,7 +522,7 @@ public class Spot extends Activity {
  final android.graphics.LinearGradient[] glow=new android.graphics.LinearGradient[33];
  @Override protected void onSizeChanged(int w,int h,int oldw,int oldh){super.onSizeChanged(w,h,oldw,oldh);for(int i=0;i<glow.length;i++)glow[i]=new android.graphics.LinearGradient(w/2f-dp(100),0,w/2f+dp(100),0,new int[]{0xFFC6A575,0xFFE8D6B5,0xFFC6A575},new float[]{0,.25f+.5f*i/(glow.length-1),1},android.graphics.Shader.TileMode.CLAMP);}
  void polygon(android.graphics.Canvas c,float[] xy,int color,boolean stroke){path.reset();path.moveTo(xy[0],xy[1]);for(int i=2;i<xy.length;i+=2)path.lineTo(xy[i],xy[i+1]);path.close();p.setColor(color);p.setStyle(stroke?android.graphics.Paint.Style.STROKE:android.graphics.Paint.Style.FILL);p.setStrokeWidth(2);c.drawPath(path,p);}
- protected void onDraw(android.graphics.Canvas c){super.onDraw(c);float w=getWidth(),h=getHeight();float phase=large?(float)(.5+.5*Math.sin(android.os.SystemClock.uptimeMillis()*Math.PI/1500)):.5f;float size=dp(large?110:42);float x=w/2,y=large?h*.28f:dp(25);c.save();c.translate(x-size/2,y-size/2);c.scale(size/100,size/100);polygon(c,hex,0xFF14120D,false);polygon(c,hex,0xFFE8D6B5,true);p.setAlpha(100+(int)(155*phase));polygon(c,mark,0xFFE8D6B5,false);c.restore();p.setStyle(android.graphics.Paint.Style.FILL);p.setTypeface(serif);p.setTextAlign(android.graphics.Paint.Align.CENTER);p.setTextSize(dp(large?27:23));float tx=w/2,ty=large?y+size/2+dp(34):dp(76);p.setShader(glow[Math.max(0,Math.min(glow.length-1,Math.round(phase*(glow.length-1))))]);c.drawText("Metal Prices",tx,ty,p);p.setShader(null);if(large){p.setColor(0xFFAAAAAA);p.setTextSize(dp(14));p.setTypeface(android.graphics.Typeface.DEFAULT);c.drawText(tr36("Protecție biometrică","Biometric protection"),w/2,ty+dp(34),p);}}
+ protected void onDraw(android.graphics.Canvas c){super.onDraw(c);float w=getWidth(),h=getHeight();float phase=large&&motion1126()?(float)(.5+.5*Math.sin(android.os.SystemClock.uptimeMillis()*Math.PI/1500)):.5f;boolean compact=!large&&h<dp(70);float size=dp(large?110:compact?33:42);float x=compact?w/2-dp(82):w/2,y=large?h*.28f:compact?h/2:dp(25);c.save();c.translate(x-size/2,y-size/2);c.scale(size/100,size/100);polygon(c,hex,0xFF14120D,false);polygon(c,hex,0xFFE8D6B5,true);p.setAlpha(100+(int)(155*phase));polygon(c,mark,0xFFE8D6B5,false);c.restore();p.setStyle(android.graphics.Paint.Style.FILL);p.setTypeface(serif);p.setTextAlign(android.graphics.Paint.Align.CENTER);p.setTextSize(dp(large?27:compact?20:23));float tx=compact?w/2+dp(20):w/2,ty=large?y+size/2+dp(34):compact?h/2-(p.ascent()+p.descent())/2:dp(76);p.setShader(glow[Math.max(0,Math.min(glow.length-1,Math.round(phase*(glow.length-1))))]);c.drawText("Metal Prices",tx,ty,p);p.setShader(null);if(large){p.setColor(0xFFAAAAAA);p.setTextSize(dp(14));p.setTypeface(android.graphics.Typeface.DEFAULT);c.drawText(tr36("Protecție biometrică","Biometric protection"),w/2,ty+dp(34),p);}}
  }; }
  String portfolio42="RON";
  double fx42(String unit){return QuoteEngine.ronFx(prefs,unit);}
@@ -465,8 +537,8 @@ public class Spot extends Activity {
   TextView title=label33(summary,metrics.fresh?tr36("Valoare totală estimată","Estimated total value"):tr36("Valoare estimată · cotații salvate","Estimated value · cached quotes"),14,0xFFAAAAAA);
   title.setPadding(0,dp(10),0,dp(4));
   TextView value=label33(summary,moneyPortfolio42(known?total:Double.NaN),32,0xFFE8D6B5);
-  value.setPadding(0,0,0,dp(10));value.setTag("portfolio-value-1117");
-  LinearLayout tiles=new LinearLayout(this);summary.addView(tiles,new LinearLayout.LayoutParams(-1,-2));
+  amount1126(value);value.setPadding(0,0,0,dp(10));value.setTag("portfolio-value-1117");
+  LinearLayout tiles=new LinearLayout(this);tiles.setOrientation(adaptive1126()?LinearLayout.VERTICAL:LinearLayout.HORIZONTAL);tiles.setTag("portfolio-metrics-1126");summary.addView(tiles,new LinearLayout.LayoutParams(-1,-2));
   boolean profitKnown=known&&Double.isFinite(total-cost)&&Double.isFinite(data.fx)&&Double.isFinite((total-cost)*data.fx);
   int profitColor=!profitKnown?0xFFAAAAAA:total>=cost?0xFF66C99A:0xFFE56B75;
   portfolioTile1116(tiles,tr36("Capital investit","Invested capital"),moneyPortfolio42(cost),null,Color.WHITE);
@@ -480,7 +552,7 @@ public class Spot extends Activity {
    if(android.os.Build.VERSION.SDK_INT>=28)heading.setAccessibilityHeading(true);
    int[] colors=new int[4];for(int k=0;k<4;k++)colors[k]=rows[k].getCurrentTextColor();
    donut=new PortfolioCharts.DonutView(this,metrics.parts,total,data.fx,portfolio42,colors,metalNames119(),selectedMetal1117,m->{selectedMetal1117=m;highlightMetal1117(summary,m);});
-   summary.addView(donut,new LinearLayout.LayoutParams(-1,dp(210)));
+   summary.addView(donut,new LinearLayout.LayoutParams(-1,dp(adaptive1126()?210:184)));
   }
   renderMetalTotals1116(summary,metrics,donut,data.fx,portfolio42);
   if(donut!=null)highlightMetal1117(summary,donut.selectedMetal());
@@ -519,7 +591,7 @@ public class Spot extends Activity {
   String[] periods=historyRangeLabels1117();historyRange1117=Math.max(0,Math.min(periods.length-1,historyRange1117));
   Button range=new Button(this);range.setAllCaps(false);range.setText(periods[historyRange1117]);range.setTextSize(12);range.setTextColor(0xFFE8D6B5);range.setMinWidth(0);range.setMinimumWidth(0);range.setMinHeight(dp(48));range.setMinimumHeight(dp(48));range.setPadding(dp(9),0,dp(9),0);range.setBackground(frame84(0xFF191711,0xFF65543A,12));range.setTag("portfolio-history-period-1117");header.addView(range,new LinearLayout.LayoutParams(-2,-2));
   boolean fxOk=QuoteEngine.positive(data.fx);String historyUnit=fxOk?portfolio42:"RON";double historyFx=fxOk?data.fx:1;
-  String info=historyUnit.equals("RON")?tr36("Valoare estimată · RON","Estimated value · RON"):tr36("Valoare estimată · ","Estimated value · ")+historyUnit+tr36(" · curs valutar actual"," · current FX");
+  String info=historyUnit.equals("RON")?tr36("Evaluări istorice · RON","Historical valuations · RON"):tr36("Evaluări istorice · ","Historical valuations · ")+historyUnit+tr36(" · curs valutar actual"," · current FX");
   if(!fxOk)info+=tr36(" · curs indisponibil pentru moneda selectată"," · selected currency FX unavailable");
   portfolioText1116(parent,info,12,0xFFAAAAAA,false,android.view.Gravity.START);
   LinearLayout chartArea=new LinearLayout(this);chartArea.setOrientation(LinearLayout.VERTICAL);parent.addView(chartArea,new LinearLayout.LayoutParams(-1,-2));
@@ -527,14 +599,13 @@ public class Spot extends Activity {
   TextView detail=new TextView(this);detail.setTextColor(0xFFE8D6B5);detail.setTextSize(12);detail.setTag("portfolio-history-detail-1117");detail.setPadding(0,dp(6),0,dp(3));
   PortfolioCharts.HistoryView chart=new PortfolioCharts.HistoryView(this,data.historyRanges[historyRange1117],historyFx,historyUnit,(index,date,amount,capital)->{
    if(index<0){detail.setText(tr36("Nu există înregistrări în interval.","No observations in this period."));return;}
-   detail.setText(getString(R.string.portfolio_history_detail_1117,date,amount,capital));
+   detail.setText(tr36("Punct selectat · ","Selected observation · ")+getString(R.string.portfolio_history_detail_1117,date,amount,capital));
   });
   int height=(int)Math.ceil(158+Math.max(0,getResources().getConfiguration().fontScale-1)*35);
-  LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,dp(Math.min(245,height)));cp.topMargin=dp(6);chartArea.addView(chart,cp);
+  LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,dp(Math.min(245,height)));cp.topMargin=dp(6);chartArea.addView(detail,new LinearLayout.LayoutParams(-1,-2));chartArea.addView(chart,cp);
   LinearLayout legend=new LinearLayout(this);chartArea.addView(legend,new LinearLayout.LayoutParams(-1,-2));
   TextView v=new TextView(this);v.setText(R.string.portfolio_history_value_1117);v.setTextColor(PortfolioCharts.GOLD);v.setTextSize(12);legend.addView(v,new LinearLayout.LayoutParams(0,-2,1));
   TextView inv=new TextView(this);inv.setText(R.string.portfolio_history_capital_1117);inv.setTextColor(0xFFAAAAAA);inv.setTextSize(12);legend.addView(inv,new LinearLayout.LayoutParams(0,-2,1.5f));
-  chartArea.addView(detail,new LinearLayout.LayoutParams(-1,-2));
   range.setContentDescription(tr36("Interval istoric: ","History range: ")+periods[historyRange1117]);
   range.setOnClickListener(vw->choose90(tr36("Interval istoric","History range"),periods,historyRange1117,k->selectHistoryRange1117(k,range,chart,data)));
  }
@@ -543,9 +614,9 @@ public class Spot extends Activity {
  }
  void portfolioTile1116(LinearLayout tiles,String title,String value,String extra,int color){
   LinearLayout tile=new LinearLayout(this);tile.setOrientation(LinearLayout.VERTICAL);tile.setPadding(dp(10),dp(9),dp(10),dp(9));tile.setBackground(frame84(0xFF191919,0xFF39332A,10));
-  LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-1,1);lp.setMargins(dp(2),dp(3),dp(2),dp(3));tiles.addView(tile,lp);
+  boolean stack=tiles.getOrientation()==LinearLayout.VERTICAL;LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(stack?-1:0,stack?-2:-1,stack?0:1);lp.setMargins(dp(2),dp(3),dp(2),dp(3));tiles.addView(tile,lp);
   portfolioText1116(tile,title,12,color==Color.WHITE?0xFFAAAAAA:color,false,android.view.Gravity.START);
-  TextView amount=portfolioText1116(tile,value,14,color,true,android.view.Gravity.START);amount.setPadding(0,dp(6),0,0);
+  TextView amount=amount1126(portfolioText1116(tile,value,15,color,true,android.view.Gravity.START));amount.setPadding(0,dp(6),0,0);
   if(extra!=null)portfolioText1116(tile,extra,12,color,false,android.view.Gravity.START);
  }
  TextView portfolioText1116(LinearLayout parent,String text,int size,int color,boolean bold,int gravity){
@@ -562,8 +633,8 @@ public class Spot extends Activity {
  String purityLabel1119(int metal,double purity){
   if(!Double.isFinite(purity))return getString(R.string.portfolio_unknown_purity_1119);
   NumberFormat number=NumberFormat.getNumberInstance(Locale.getDefault());number.setGroupingUsed(false);number.setMaximumFractionDigits(340);
-  String exact=number.format(MoneyMath.decimal(purity))+" ‰";
-  return metal==0?exact+" · "+number.format(PortfolioMetrics.goldCarats(purity))+" K":exact;
+  String exact=number.format(MoneyMath.decimal(purity))+" ‰";
+  return metal==0?exact+" · "+number.format(PortfolioMetrics.goldCarats(purity))+" K":exact;
  }
  void renderMetalTotals1116(LinearLayout summary,PortfolioMetrics metrics,PortfolioCharts.DonutView donut,double snapshotFx,String snapshotUnit){
   boolean any=false;for(boolean held:metrics.held)any|=held;if(!any)return;
@@ -579,17 +650,18 @@ public class Spot extends Activity {
    int tint=rows[m].getCurrentTextColor();
    ImageView badge=metalBadgeView1120(m,31);badge.setTag("portfolio-metal-badge-1120-"+codes[m]);
    LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(dp(31),dp(31));bp.setMarginEnd(dp(8));row.addView(badge,bp);
-   LinearLayout left=new LinearLayout(this);left.setOrientation(LinearLayout.VERTICAL);row.addView(left,new LinearLayout.LayoutParams(0,-2,1));
+   LinearLayout fields=new LinearLayout(this);boolean stack=adaptive1126();fields.setOrientation(stack?LinearLayout.VERTICAL:LinearLayout.HORIZONTAL);row.addView(fields,new LinearLayout.LayoutParams(0,-2,1));
+   LinearLayout left=new LinearLayout(this);left.setOrientation(LinearLayout.VERTICAL);fields.addView(left,new LinearLayout.LayoutParams(stack?-1:0,-2,stack?0:1));
    String name=metalName54(m),weight=grossWeight1116(metrics.grossGrams[m],Locale.getDefault());
    portfolioText1116(left,name,14,tint,true,android.view.Gravity.START);
    portfolioText1116(left,weight,12,0xFFAAAAAA,false,android.view.Gravity.START);
-   LinearLayout right=new LinearLayout(this);right.setOrientation(LinearLayout.VERTICAL);LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(0,-2,1.35f);rp.setMarginStart(dp(5));row.addView(right,rp);
+   LinearLayout right=new LinearLayout(this);right.setOrientation(LinearLayout.VERTICAL);LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(stack?-1:0,-2,stack?0:1.35f);rp.setMarginStart(dp(stack?0:5));fields.addView(right,rp);
    String money=moneyPortfolio42(metrics.partKnown[m]?metrics.parts[m]:Double.NaN);
-   portfolioText1116(right,money,14,tint,true,android.view.Gravity.END);
+   amount1126(portfolioText1116(right,money,14,tint,true,stack?Gravity.START:Gravity.END));
    double share=metrics.sharePercent(m);
    String detail=Double.isFinite(share)?String.format(Locale.getDefault(),"%.2f%%",share):tr36("Pondere indisponibilă","Share unavailable");
    if(metrics.partKnown[m]&&!metrics.partFresh[m]&&!metrics.known)detail=tr36("Cotație salvată","Cached quote")+" · "+detail;
-   portfolioText1116(right,detail,12,0xFFAAAAAA,false,android.view.Gravity.END);
+   portfolioText1116(right,detail,12,0xFFAAAAAA,false,stack?Gravity.START:Gravity.END);
    row.setContentDescription(name+", "+tr36("greutate brută ","gross weight ")+weight+", "+tr36("valoare estimată ","estimated value ")+money+", "+detail);
    row.setMinimumHeight(dp(48));row.setFocusable(true);row.setImportantForAccessibility(android.view.View.IMPORTANT_FOR_ACCESSIBILITY_YES);
    android.widget.ImageView arrow=new android.widget.ImageView(this);arrow.setTag("portfolio-purity-arrow-1119-"+codes[m]);arrow.setImageDrawable(chevron118(false));arrow.setImportantForAccessibility(android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -627,34 +699,29 @@ public class Spot extends Activity {
    // Reuse the original metal badge for each exact fineness group.
    ImageView badge=metalBadgeView1120(metal,26);badge.setTag("portfolio-purity-badge-1121");
    LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(dp(26),dp(26));bp.setMarginEnd(dp(6));item.addView(badge,bp);
-   LinearLayout left=new LinearLayout(this);left.setOrientation(LinearLayout.VERTICAL);item.addView(left,new LinearLayout.LayoutParams(0,-2,1.15f));
+   LinearLayout columns=new LinearLayout(this);boolean stack=adaptive1126()||metal==0;columns.setOrientation(stack?LinearLayout.VERTICAL:LinearLayout.HORIZONTAL);item.addView(columns,new LinearLayout.LayoutParams(0,-2,1));
+   LinearLayout left=new LinearLayout(this);left.setOrientation(LinearLayout.VERTICAL);columns.addView(left,new LinearLayout.LayoutParams(stack?-1:0,-2,stack?0:1.15f));
    portfolioText1116(left,purityLabel1119(metal,group.purity),14,tint,true,android.view.Gravity.START);
    portfolioText1116(left,grossWeight1116(group.grams,Locale.getDefault()),12,0xFFAAAAAA,false,android.view.Gravity.START);
-   LinearLayout right=new LinearLayout(this);right.setOrientation(LinearLayout.VERTICAL);LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(0,-2,1);rp.setMarginStart(dp(6));item.addView(right,rp);
-   portfolioText1116(right,moneyWithRate1116(group.value,fx,unit),14,group.known?tint:0xFFAAAAAA,true,android.view.Gravity.END);
+   LinearLayout right=new LinearLayout(this);right.setOrientation(LinearLayout.VERTICAL);LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(stack?-1:0,-2,stack?0:1);rp.setMarginStart(dp(stack?0:6));columns.addView(right,rp);
+   amount1126(portfolioText1116(right,moneyWithRate1116(group.value,fx,unit),14,group.known?tint:0xFFAAAAAA,true,stack?Gravity.START:Gravity.END));
    if(group.known&&!group.fresh)portfolioText1116(right,tr36("Cotație salvată","Cached quote"),11,0xFFAAAAAA,false,android.view.Gravity.END);
    if(i+1<Math.min(entries.size(),(purityPage1119+1)*PURITY_PAGE_1119)){android.view.View line=new android.view.View(this);line.setBackgroundColor(0xFF302A20);panel.addView(line,new LinearLayout.LayoutParams(-1,dp(1)));}
   }
-  if(pages>1){
-   portfolioText1116(panel,getString(R.string.portfolio_purity_page_1119,purityPage1119+1,pages),12,0xFFAAAAAA,false,android.view.Gravity.CENTER);
-   LinearLayout nav=new LinearLayout(this);panel.addView(nav);
-   Button prev=button33(nav,tr36("Anterior","Previous"),()->{purityPage1119--;renderPurityPage1119(panel,entries,metal,fx,unit);});prev.setTag("portfolio-purity-prev-1119");
-   Button next=button33(nav,tr36("Următor","Next"),()->{purityPage1119++;renderPurityPage1119(panel,entries,metal,fx,unit);});next.setTag("portfolio-purity-next-1119");
-   for(Button b:new Button[]{prev,next})b.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));prev.setEnabled(purityPage1119>0);next.setEnabled(purityPage1119+1<pages);stylePortfolio113(nav);
-  }
+  if(pages>1)pagination1126(panel,purityPage1119,pages,-1,()->{purityPage1119--;renderPurityPage1119(panel,entries,metal,fx,unit);},()->{purityPage1119++;renderPurityPage1119(panel,entries,metal,fx,unit);},"portfolio-purity-prev-1119","portfolio-purity-next-1119");
  }
  void currencies1116(LinearLayout parent,PortfolioViewData data,double total){
   refreshFx43();
   LinearLayout row=new LinearLayout(this);parent.addView(row,new LinearLayout.LayoutParams(-1,-2));
   for(String unit:currencies){
-   Button b=button33(row,("RON".equals(unit)?"🇷🇴 ":"EUR".equals(unit)?"🇪🇺 ":"🇺🇸 ")+unit,()->switchPortfolioCurrency1117(unit));
+   Button b=button33(row,unit,()->switchPortfolioCurrency1117(unit));
    b.setTag("portfolio-currency-"+unit);b.setSelected(unit.equals(portfolio42));b.setMinWidth(0);b.setMinimumWidth(0);b.setTextSize(13);b.setPadding(dp(3),0,dp(3),0);b.setContentDescription(currencyLabel54(unit));
    LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(dp(2),dp(2),dp(2),dp(7));b.setLayoutParams(lp);
   }
   LinearLayout other=new LinearLayout(this);parent.addView(other,new LinearLayout.LayoutParams(-1,-2));int count=0;
   for(int n=0;n<currencies.length;n++)if(!currencies[n].equals(portfolio42)){
    String amount=moneyWithRate1116(total,data.currencyFx[n],currencies[n]);
-   TextView v=new TextView(this);v.setText(amount);v.setTextSize(12);v.setTextColor(0xFFE8D6B5);v.setGravity(count++==0?android.view.Gravity.START:android.view.Gravity.END);other.addView(v,new LinearLayout.LayoutParams(0,-2,1));
+   TextView v=new TextView(this);v.setText(units1126(amount));v.setFontFeatureSettings("tnum");v.setTextSize(12);v.setTextColor(0xFFE8D6B5);v.setGravity(count++==0?android.view.Gravity.START:android.view.Gravity.END);other.addView(v,new LinearLayout.LayoutParams(0,-2,1));
   }
  }
  String moneyWithRate1116(double amount,double rate,String unit){
@@ -662,12 +729,12 @@ public class Spot extends Activity {
   try{return String.format(Locale.getDefault(),"%,.2f %s",MoneyMath.multiply(amount,rate),unit);}
   catch(RuntimeException e){return tr36("Indisponibil","Unavailable")+" "+unit;}
  }
- 
+
  void alertCard35(LinearLayout c,int m,org.json.JSONObject x){
  int color=rows[m].getCurrentTextColor();double q=quote50(m,unit50(x)),target=target50(x);boolean above=x.optBoolean("above");
- label33(c,new String[]{"Au","Ag","Pd","Pt"}[m]+" · "+metalName54(m),23,color);
+
  label33(c,above?(java.util.Locale.getDefault().getLanguage().equals("ro")?"Alertă de creștere":"Price increase alert"):(java.util.Locale.getDefault().getLanguage().equals("ro")?"Alertă de scădere":"Price decrease alert"),14,0xFFAAAAAA);
- LinearLayout pair=new LinearLayout(this);c.addView(pair);for(int i=0;i<2;i++){LinearLayout cell=new LinearLayout(this);cell.setOrientation(LinearLayout.VERTICAL);pair.addView(cell,new LinearLayout.LayoutParams(0,-2,1));label33(cell,i==0?(java.util.Locale.getDefault().getLanguage().equals("ro")?"Preț actual":"Current price"):(java.util.Locale.getDefault().getLanguage().equals("ro")?"Prag stabilit":"Target price"),13,0xFFAAAAAA);label33(cell,money50(i==0?q:target,unit50(x))+"/g",18,i==0?color:Color.WHITE);}
+ LinearLayout pair=new LinearLayout(this);boolean stack=adaptive1126();pair.setOrientation(stack?LinearLayout.VERTICAL:LinearLayout.HORIZONTAL);c.addView(pair);for(int i=0;i<2;i++){LinearLayout cell=new LinearLayout(this);cell.setOrientation(LinearLayout.VERTICAL);pair.addView(cell,new LinearLayout.LayoutParams(stack?-1:0,-2,stack?0:1));label33(cell,i==0?(java.util.Locale.getDefault().getLanguage().equals("ro")?"Preț actual":"Current price"):(java.util.Locale.getDefault().getLanguage().equals("ro")?"Prag stabilit":"Target price"),13,0xFFAAAAAA);label33(cell,money50(i==0?q:target,unit50(x))+"/g",18,i==0?color:Color.WHITE);}
  if(Double.isFinite(q)&&q>0&&target>0){boolean hit=above?q>=target:q<=target;android.widget.ProgressBar bar=new android.widget.ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);bar.setMax(1000);bar.setProgress(hit?1000:(int)(1000*(above?q/target:target/q)));bar.setProgressTintList(android.content.res.ColorStateList.valueOf(color));c.addView(bar,new LinearLayout.LayoutParams(-1,dp(8)));label33(c,hit?(java.util.Locale.getDefault().getLanguage().equals("ro")?"Prag atins":"Target reached"):money50(Math.abs(q-target),unit50(x))+(java.util.Locale.getDefault().getLanguage().equals("ro")?"/g până la prag":"/g to target"),14,hit?0xFF46E58D:0xFFAAAAAA);}
  }
  String tr36(String ro,String en){return java.util.Locale.getDefault().getLanguage().equals("ro")?ro:en;}
@@ -701,8 +768,16 @@ public class Spot extends Activity {
         }catch(Exception e){price.setError(tr36("Verifică greutatea, suma și cursul valutar","Check weight, amount and FX rate"));refreshFx43();}});
     }
  void changePortfolioPage1118(boolean sales,int delta){if(sales)salesPage1111=Math.max(0,salesPage1111+delta);else holdingPage1111=Math.max(0,holdingPage1111+delta);portfolioDetailScroll1118=0;renderedPortfolioPanel1118=-1;show33(1);}
- void pageControls1111(LinearLayout parent,int count,boolean sales){int page=sales?salesPage1111:holdingPage1111;int pages=(count+PAGE1111-1)/PAGE1111;label33(parent,tr36("Pagina ","Page ")+(page+1)+" / "+pages+" · "+count,14,0xFFE8D6B5);LinearLayout nav=new LinearLayout(this);parent.addView(nav);Button prev=button33(nav,tr36("Anterior","Previous"),()->changePortfolioPage1118(sales,-1));Button nextPage=button33(nav,tr36("Următor","Next"),()->changePortfolioPage1118(sales,1));prev.setTag("portfolio-previous-page-1118");nextPage.setTag("portfolio-next-page-1118");for(Button b:new Button[]{prev,nextPage})b.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));prev.setEnabled(page>0);nextPage.setEnabled(page+1<pages);}
- void sales38(JSONArray a,double profit){if(a.length()==0)label33(extra33,getString(R.string.portfolio_empty_sales_1118),15,0xFFAAAAAA);salesPage1111=Math.min(salesPage1111,Math.max(0,(a.length()-1)/PAGE1111));if(a.length()>PAGE1111)pageControls1111(extra33,a.length(),true);for(int k=salesPage1111*PAGE1111;k<Math.min(a.length(),(salesPage1111+1)*PAGE1111);k++){org.json.JSONObject x=a.optJSONObject(k);double gain=MoneyMath.subtract(x.optDouble("sale"),x.optDouble("cost"));LinearLayout c=card33(extra33,0xFFE8D6B5);c.setTag("portfolio-sale-1118:"+k);label33(c,metalName54(x.optInt("m"))+" · "+x.optDouble("g")+" g",17,Color.WHITE);label33(c,(java.util.Locale.getDefault().getLanguage().equals("ro")?"Încasare: ":"Proceeds: ")+moneyPortfolio42(x.optDouble("sale"))+" · Profit: "+moneyPortfolio42(gain),15,Color.WHITE);}if(a.length()>PAGE1111)pageControls1111(extra33,a.length(),true);label33(extra33,(java.util.Locale.getDefault().getLanguage().equals("ro")?"Profit realizat: ":"Realized profit: ")+moneyPortfolio42(profit),18,0xFFE8D6B5);}
+ void pageControls1111(LinearLayout parent,int count,boolean sales){int page=sales?salesPage1111:holdingPage1111;int pages=(count+PAGE1111-1)/PAGE1111;
+    pagination1126(parent,page,pages,count,()->changePortfolioPage1118(sales,-1),()->changePortfolioPage1118(sales,1),"portfolio-previous-page-1118","portfolio-next-page-1118");
+ }
+ void pagination1126(LinearLayout parent,int page,int pages,int count,Runnable prevAction,Runnable nextAction,String prevTag,String nextTag){
+  LinearLayout nav=new LinearLayout(this);nav.setGravity(Gravity.CENTER_VERTICAL);parent.addView(nav);
+  Button prev=button33(nav,"‹",prevAction);prev.setContentDescription(tr36("Pagina anterioară","Previous page"));prev.setTag(prevTag);prev.setLayoutParams(new LinearLayout.LayoutParams(dp(48),dp(48)));prev.setEnabled(page>0);
+  TextView info=label33(nav,tr36("Pagina ","Page ")+(page+1)+" / "+pages+(count>=0?" · "+count:""),13,0xFFE8D6B5);info.setGravity(Gravity.CENTER);info.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));info.setFontFeatureSettings("tnum");
+  Button next=button33(nav,"›",nextAction);next.setContentDescription(tr36("Pagina următoare","Next page"));next.setTag(nextTag);next.setLayoutParams(new LinearLayout.LayoutParams(dp(48),dp(48)));next.setEnabled(page+1<pages);
+ }
+ void sales38(JSONArray a,double profit){if(a.length()==0)label33(extra33,getString(R.string.portfolio_empty_sales_1118),15,0xFFAAAAAA);salesPage1111=Math.min(salesPage1111,Math.max(0,(a.length()-1)/PAGE1111));if(a.length()>PAGE1111)pageControls1111(extra33,a.length(),true);for(int k=salesPage1111*PAGE1111;k<Math.min(a.length(),(salesPage1111+1)*PAGE1111);k++){org.json.JSONObject x=a.optJSONObject(k);double gain=MoneyMath.subtract(x.optDouble("sale"),x.optDouble("cost"));LinearLayout c=card33(extra33,0xFFE8D6B5);c.setTag("portfolio-sale-1118:"+k);TextView saleHeading=label33(c,metalName54(x.optInt("m"))+" · "+x.optDouble("g")+" g",17,Color.WHITE);saleHeading.setCompoundDrawables(metalBadge1120(x.optInt("m"),29),null,null,null);saleHeading.setCompoundDrawablePadding(dp(8));label33(c,(java.util.Locale.getDefault().getLanguage().equals("ro")?"Încasare: ":"Proceeds: ")+moneyPortfolio42(x.optDouble("sale"))+" · Profit: "+moneyPortfolio42(gain),15,Color.WHITE);}if(a.length()>PAGE1111)pageControls1111(extra33,a.length(),true);label33(extra33,(java.util.Locale.getDefault().getLanguage().equals("ro")?"Profit realizat: ":"Realized profit: ")+moneyPortfolio42(profit),18,0xFFE8D6B5);}
  void pdf38(){android.content.Intent i=new android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT);i.setType("application/pdf");i.putExtra(android.content.Intent.EXTRA_TITLE,"portofoliu.pdf");startActivityForResult(i,381);}
  void writePdf38(android.net.Uri uri){
     final String unit=prefs.getString("portfolio42","RON");
@@ -734,15 +809,20 @@ public class Spot extends Activity {
  void showAlerts38(){org.json.JSONArray a=list33("alerts38");for(int k=0;k<a.length();k++){final int index=k;org.json.JSONObject x=a.optJSONObject(k);LinearLayout c=card33(extra33,0xFFE8D6B5);label33(c,(x.optInt("kind")==0?metalName54(x.optInt("m"))+" · "+x.optDouble("v")+"%":"Profit · "+money33(x.optDouble("v")))+(x.optBoolean("above")?" ↑":" ↓"),17,Color.WHITE);button33(c,(java.util.Locale.getDefault().getLanguage().equals("ro")?"Șterge":"Delete"),()->{a.remove(index);save33("alerts38",a);show33(2);});}}
  void alerts38(){org.json.JSONArray a=list33("alerts38");for(int k=0;k<a.length();k++){try{org.json.JSONObject x=a.getJSONObject(k);double q=x.optInt("kind")==0?100*(quote33(x.optInt("m"))/x.optDouble("base")-1):profit38();if(!Double.isFinite(q))continue;boolean hit=x.optBoolean("above")?q>=x.optDouble("v"):q<=-x.optDouble("v");if(hit&&!x.optBoolean("fired")){android.app.NotificationManager nm=(android.app.NotificationManager)getSystemService(NOTIFICATION_SERVICE);nm.createNotificationChannel(new android.app.NotificationChannel("prices38",(java.util.Locale.getDefault().getLanguage().equals("ro")?"Alerte procentuale și profit":"Percentage and profit alerts"),android.app.NotificationManager.IMPORTANCE_HIGH));if(android.os.Build.VERSION.SDK_INT<33||checkSelfPermission("android.permission.POST_NOTIFICATIONS")==android.content.pm.PackageManager.PERMISSION_GRANTED){android.app.Notification.Builder b=new android.app.Notification.Builder(this,"prices38");nm.notify(3800+k,b.setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle((java.util.Locale.getDefault().getLanguage().equals("ro")?"Metal Prices · Prag atins":"Metal Prices · Threshold reached")).setContentText(x.optInt("kind")==0?String.format(java.util.Locale.getDefault(),"%.2f%%",q):money33(q)).setAutoCancel(true).build());x.put("fired",true);}}else if(!hit)x.put("fired",false);}catch(Exception ignored){}}save33("alerts38",a);}
  void settings39(){label33(extra33,tr36("Setări","Settings"),24,Color.WHITE);
- LinearLayout sources=card33(extra33,0xFFE8D6B5);label33(sources,tr36("Surse de cotații","Quote sources"),19,0xFFE8D6B5);android.widget.Switch auto=new android.widget.Switch(this);auto.setText(tr36("Schimbare automată a sursei","Automatic source fallback"));auto.setChecked(prefs.getBoolean("auto44",true));sources.addView(auto);modern46(auto);auto.setOnCheckedChangeListener((b,on)->prefs.edit().putBoolean("auto44",on).apply());settings47(sources);button33(sources,tr36("Cheie opțională GoldPrice.dev","Optional GoldPrice.dev key"),this::goldPriceKey1123);label33(sources,tr36("Surse automate disponibile:","Available automatic sources:"),14,0xFFE8D6B5);for(int i=0;i<providers.length;i++)label33(sources,providers[i]+" · "+(eligible76(i)?tr36("Disponibilă","Eligible"):tr36("Necesită cheie API","API key required")),13,0xFFE8D6B5);
+ LinearLayout sources=section1126(card33(extra33,0xFFE8D6B5),"settings-sources",tr36("Surse de cotații","Quote sources"),true);android.widget.Switch auto=new android.widget.Switch(this);auto.setText(tr36("Schimbare automată a sursei","Automatic source fallback"));auto.setChecked(prefs.getBoolean("auto44",true));sources.addView(auto);modern46(auto);auto.setOnCheckedChangeListener((b,on)->prefs.edit().putBoolean("auto44",on).apply());settings47(sources);button33(sources,tr36("Cheie opțională GoldPrice.dev","Optional GoldPrice.dev key"),this::goldPriceKey1123);label33(sources,tr36("Surse automate disponibile:","Available automatic sources:"),14,0xFFE8D6B5);for(int i=0;i<providers.length;i++)label33(sources,providers[i]+" · "+(eligible76(i)?tr36("Disponibilă","Eligible"):tr36("Necesită cheie API","API key required")),13,0xFFE8D6B5);
  apiPanel1124=card33(extra33,0xFFE8D6B5);apiPanel1124.setTag("api-diagnostic-1124");renderApiDiagnostics1124();
- LinearLayout lang=card33(extra33,0xFFE8D6B5);label33(lang,tr36("Limba aplicației","App language"),19,0xFFE8D6B5);row46(lang,new String[]{"Română","English"},new Runnable[]{()->language39("ro"),()->language39("en")});
- LinearLayout sec=card33(extra33,0xFFE8D6B5);label33(sec,tr36("Securitate","Security"),19,0xFFE8D6B5);android.widget.Switch lock=new android.widget.Switch(this);lock.setText(tr36("Autentificare biometrică sau PIN","Biometric or PIN authentication"));lock.setChecked(prefs.getBoolean("lock40",false));sec.addView(lock);modern46(lock);lock.setOnCheckedChangeListener((b,on)->{if(changing40)return;authenticate40(()->{prefs.edit().putBoolean("lock40",on).apply();privacy38();if(!on&&shield40!=null){android.view.ViewGroup parent=(android.view.ViewGroup)shield40.getParent();if(parent!=null)parent.removeView(shield40);shield40=null;}},()->{changing40=true;lock.setChecked(!on);changing40=false;});});android.widget.Switch privacy=new android.widget.Switch(this);privacy.setText(tr36("Blochează capturile de ecran","Block screenshots"));privacy.setChecked(prefs.getBoolean("privacy38",false));sec.addView(privacy);modern46(privacy);privacy.setOnCheckedChangeListener((b,on)->{prefs.edit().putBoolean("privacy38",on).apply();privacy38();});
- LinearLayout data=card33(extra33,0xFFE8D6B5);label33(data,tr36("Date și backup","Data and backup"),19,0xFFE8D6B5);button33(data,tr36("Backup local","Local backup"),()->export36(false));button33(data,tr36("Backup extins criptat","Extended encrypted backup"),this::pickExtendedBackup1122);button33(data,tr36("Restaurare date","Restore data"),()->restore36());button33(data,"Import CSV",()->pick45(451,"text/*"));button33(data,"Export CSV",()->export36(true));button33(data,tr36("Export CSV complet","Full CSV export"),this::pickFullCsv1123);button33(data,"Export PDF",()->pdf38());button33(data,tr36("Raport anual PDF","Annual PDF report"),()->annual45());button33(extra33,tr36("ⓘ Despre aplicație","ⓘ About"),()->about54());}
+ LinearLayout lang=section1126(card33(extra33,0xFFE8D6B5),"settings-language",tr36("Limba aplicației","App language"),false);
+ String current=Locale.getDefault().getLanguage();LinearLayout languageRow=new LinearLayout(this);lang.addView(languageRow);
+ Button ro=button33(languageRow,"Română",()->language39("ro")),en=button33(languageRow,"English",()->language39("en"));
+ ro.setSelected(current.equals("ro"));en.setSelected(current.equals("en"));actionStyle1126(ro,ro.isSelected(),false,false);actionStyle1126(en,en.isSelected(),false,false);equalActions1126(languageRow,ro,en);
+ LinearLayout sec=section1126(card33(extra33,0xFFE8D6B5),"settings-security",tr36("Securitate","Security"),false);android.widget.Switch lock=new android.widget.Switch(this);lock.setText(tr36("Autentificare biometrică sau PIN","Biometric or PIN authentication"));lock.setChecked(prefs.getBoolean("lock40",false));sec.addView(lock);modern46(lock);lock.setOnCheckedChangeListener((b,on)->{if(changing40)return;authenticate40(()->{prefs.edit().putBoolean("lock40",on).apply();privacy38();if(!on&&shield40!=null){android.view.ViewGroup parent=(android.view.ViewGroup)shield40.getParent();if(parent!=null)parent.removeView(shield40);shield40=null;}},()->{changing40=true;lock.setChecked(!on);changing40=false;});});android.widget.Switch privacy=new android.widget.Switch(this);privacy.setText(tr36("Blochează capturile de ecran","Block screenshots"));privacy.setChecked(prefs.getBoolean("privacy38",false));sec.addView(privacy);modern46(privacy);privacy.setOnCheckedChangeListener((b,on)->{prefs.edit().putBoolean("privacy38",on).apply();privacy38();});
+ LinearLayout appearance=section1126(card33(extra33,0xFFE8D6B5),"settings-appearance",tr36("Aspect și feedback","Appearance and feedback"),false);
+ android.widget.Switch haptic=new android.widget.Switch(this);haptic.setText(tr36("Feedback haptic","Haptic feedback"));haptic.setChecked(prefs.getBoolean("haptic1126",true));appearance.addView(haptic);modern46(haptic);haptic.setOnCheckedChangeListener((b,on)->prefs.edit().putBoolean("haptic1126",on).apply());
+ LinearLayout data=section1126(card33(extra33,0xFFE8D6B5),"settings-data",tr36("Date și backup","Data and backup"),false);button33(data,tr36("Backup local","Local backup"),()->export36(false));button33(data,tr36("Backup extins criptat","Extended encrypted backup"),this::pickExtendedBackup1122);button33(data,tr36("Restaurare date","Restore data"),()->restore36());button33(data,"Import CSV",()->pick45(451,"text/*"));button33(data,"Export CSV",()->export36(true));button33(data,tr36("Export CSV complet","Full CSV export"),this::pickFullCsv1123);button33(data,"Export PDF",()->pdf38());button33(data,tr36("Raport anual PDF","Annual PDF report"),()->annual45());button33(extra33,tr36("ⓘ Despre aplicație","ⓘ About"),()->about54());}
  // Premium compact API diagnostics: no credentials or raw response payloads are rendered.
  LinearLayout apiPanel1124;boolean apiBusy1124;String apiNote1124="";
  static final int API_GREEN1124=0xFF72D7A7,API_AMBER1124=0xFFEAC875,API_GRAY1124=0xFFAAAAAA;
- String apiDate1124(long when){return when>0?java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT,java.text.DateFormat.SHORT).format(new Date(when)):"—";}
+ String apiDate1124(long when){return when>0?java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT,java.text.DateFormat.MEDIUM).format(new Date(when)):"—";}
  String apiReason1124(String reason){
     switch(reason){
       case "AUTH":return tr36("Acces respins (401/403)","Access rejected (401/403)");
@@ -775,8 +855,8 @@ public class Spot extends Activity {
     parent.addView(badge,new LinearLayout.LayoutParams(-2,-2));return badge;
  }
  void apiMetric1124(LinearLayout parent,String title,String value,int color){
-    LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(0,dp(3),0,dp(3));parent.addView(row,new LinearLayout.LayoutParams(-1,-2));
-    TextView name=new TextView(this);name.setText(title);name.setTextColor(0xFFD8D8D8);name.setTextSize(14);name.setPadding(0,dp(4),dp(7),dp(4));row.addView(name,new LinearLayout.LayoutParams(0,-2,1));
+    LinearLayout row=new LinearLayout(this);boolean stack=adaptive1126();row.setOrientation(stack?LinearLayout.VERTICAL:LinearLayout.HORIZONTAL);row.setGravity(stack?Gravity.START:Gravity.CENTER_VERTICAL);row.setPadding(0,dp(3),0,dp(3));parent.addView(row,new LinearLayout.LayoutParams(-1,-2));
+    TextView name=new TextView(this);name.setText(title);name.setTextColor(0xFFD8D8D8);name.setTextSize(14);name.setPadding(0,dp(4),dp(7),dp(4));row.addView(name,new LinearLayout.LayoutParams(stack?-1:0,-2,stack?0:1));
     apiChip1124(row,value,color);
  }
  void renderApiDiagnostics1124(){
@@ -797,25 +877,30 @@ public class Spot extends Activity {
     String skip=decision.optString("state").equals(ProviderDiagnostics1124.SKIPPED)?apiReason1124(decision.optString("reason")):apiReason1124(attempt.optString("reason"));
     if(!skip.isEmpty())label33(panel,skip,13,API_AMBER1124);
     if(!apiNote1124.isEmpty())label33(panel,apiNote1124,13,API_AMBER1124);
-    apiDivider1124(panel);
-    for(int m:new int[]{0,1,3,2}){
-        String code=codes[m];JSONObject active=QuoteEngine.obj(QuoteEngine.obj(root,"metals"),code),selected=ProviderDiagnostics1124.quote(root,provider,code),observed=QuoteEngine.obj(QuoteEngine.obj(attempt,"received"),code);
-        LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(0,dp(8),0,dp(8));panel.addView(row,new LinearLayout.LayoutParams(-1,-2));
-        View badge=new View(this);badge.setBackground(badge77(m));badge.setContentDescription(metalName54(m));row.addView(badge,new LinearLayout.LayoutParams(dp(40),dp(40)));
-        LinearLayout names=new LinearLayout(this);names.setOrientation(LinearLayout.VERTICAL);names.setPadding(dp(9),0,dp(6),0);row.addView(names,new LinearLayout.LayoutParams(0,-2,1));
-        TextView metal=label33(names,metalName54(m),16,0xFFE8D6B5);metal.setPadding(0,0,0,dp(3));metal.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        TextView source=label33(names,QuoteEngine.positive(active.optDouble("usd"))?apiSource1124(active.optInt("source",-1)):tr36("Indisponibil","Unavailable"),12,API_GRAY1124);source.setPadding(0,0,0,0);source.setTag("api-effective-1124-"+code);
-        boolean actual=QuoteEngine.positive(active.optDouble("usd")),got=QuoteEngine.positive(observed.optDouble("usd")),cached=QuoteEngine.positive(selected.optDouble("usd"));
-        String receivedLabel=got?tr36("Recepționat","Received"):cached?tr36("Salvat","Cached"):tr36("Fără date","No data");
-        apiChip1124(row,receivedLabel,got?API_GREEN1124:cached?API_AMBER1124:API_GRAY1124);
-        String reason=apiReason1124(ProviderDiagnostics1124.mismatch(root,provider,code,rev,prefs.getBoolean("auto44",true),online,now));
-        if(actual){TextView market=label33(panel,tr36("Cotație activă: ","Active quote: ")+apiDate1124(QuoteEngine.marketTime(active)),12,API_GRAY1124);market.setPadding(dp(49),0,0,dp(2));}
-        if(cached){TextView own=label33(panel,tr36("Sursa selectată: ","Selected source: ")+apiPrice1124(selected,"USD",1)+" · "+apiDate1124(QuoteEngine.marketTime(selected))+"\n"+tr36("Recepție: ","Received: ")+apiDate1124(selected.optLong("fetched")),12,API_GRAY1124);own.setPadding(dp(49),0,0,dp(2));}
-        if(!reason.isEmpty()){TextView why=label33(panel,reason,12,API_AMBER1124);why.setPadding(dp(49),0,0,dp(5));}
-        if(m!=2)apiDivider1124(panel);
-    }
-    Button test=button33(panel,apiBusy1124?tr36("Se verifică…","Checking…"):tr36("↻ Testează conexiunea API","↻ Test API connection"),()->runApiProbe1124(new int[]{provider},null));test.setGravity(Gravity.CENTER);test.setBackground(frame84(0xFF18150F,0xFF756342,13));test.setText(apiBusy1124?tr36("Se verifică…","Checking…"):tr36("↻ Testează conexiunea API","↻ Test API connection"));test.setEnabled(!apiBusy1124);test.setTag("api-test-1124");
+    Button test=button33(panel,apiBusy1124?tr36("Se verifică…","Checking…"):tr36("Testează conexiunea API","Test API connection"),()->runApiProbe1124(new int[]{provider},null));test.setGravity(Gravity.CENTER);actionStyle1126(test,true,false,false);test.setEnabled(!apiBusy1124);test.setTag("api-test-1124");
     Button compare=button33(panel,tr36("Compară cotațiile furnizorilor","Compare provider quotes"),this::chooseApiComparison1124);compare.setTag("api-compare-1124");compare.setEnabled(!apiBusy1124);
+    apiDivider1124(panel);
+    label33(panel,tr36("Sursa prețului afișat · pe metal","Displayed price source · by metal"),14,0xFFE8D6B5);
+    for(int m=0;m<codes.length;m++){
+        String code=codes[m];JSONObject active=QuoteEngine.obj(QuoteEngine.obj(root,"metals"),code),selected=ProviderDiagnostics1124.quote(root,provider,code),observed=QuoteEngine.obj(QuoteEngine.obj(attempt,"received"),code);
+        boolean actual=QuoteEngine.positive(active.optDouble("usd")),got=QuoteEngine.positive(observed.optDouble("usd")),cached=QuoteEngine.positive(selected.optDouble("usd"));
+        String reason=apiReason1124(ProviderDiagnostics1124.mismatch(root,provider,code,rev,prefs.getBoolean("auto44",true),online,now));
+        LinearLayout item=card33(panel,0xFFE8D6B5);item.setPadding(dp(9),dp(6),dp(9),dp(6));
+        LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);item.addView(row,new LinearLayout.LayoutParams(-1,-2));
+        ImageView badge=metalBadgeView1120(m,34);row.addView(badge,new LinearLayout.LayoutParams(dp(34),dp(34)));
+        LinearLayout names=new LinearLayout(this);names.setOrientation(LinearLayout.VERTICAL);names.setPadding(dp(8),0,dp(3),0);row.addView(names,new LinearLayout.LayoutParams(0,-2,1));
+        TextView metal=label33(names,metalName54(m),15,0xFFE8D6B5);metal.setPadding(0,0,0,dp(2));metal.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        TextView source=label33(names,actual?apiSource1124(active.optInt("source",-1)):tr36("Indisponibil","Unavailable"),13,API_GRAY1124);source.setPadding(0,0,0,0);source.setTag("api-effective-1124-"+code);
+        String receivedLabel=got?tr36("Recepționat","Received"):cached?tr36("Salvat","Cached"):tr36("Fără date","No data");
+        boolean same=actual&&cached&&active.optInt("source",-1)==provider&&QuoteEngine.marketTime(active)==QuoteEngine.marketTime(selected);
+        LinearLayout status=new LinearLayout(this);status.setOrientation(LinearLayout.VERTICAL);item.addView(status);
+        label33(status,tr36("Sursa testată","Tested source"),11,API_GRAY1124).setPadding(dp(3),dp(3),0,0);apiChip1124(status,receivedLabel,got&&same?API_GREEN1124:cached||got?API_AMBER1124:API_GRAY1124);
+        if(!reason.isEmpty()){TextView why=label33(item,reason,12,API_AMBER1124);why.setPadding(dp(3),dp(3),dp(3),dp(2));}
+        LinearLayout details=section1126(item,"api-metal-"+code,tr36("Detalii cotații","Quote details"),false);
+        if(actual)label33(details,tr36("Cotație afișată: ","Displayed quote: ")+apiPrice1124(active,"USD",1)+" · "+apiDate1124(QuoteEngine.marketTime(active)),12,API_GRAY1124);
+        if(cached)label33(details,tr36("Sursa selectată: ","Selected source: ")+apiPrice1124(selected,"USD",1)+" · "+apiDate1124(QuoteEngine.marketTime(selected))+"\n"+tr36("Recepție: ","Received: ")+apiDate1124(selected.optLong("fetched")),12,API_GRAY1124);
+        if(!actual&&!cached)label33(details,tr36("Nicio cotație disponibilă","No quotes available"),12,API_GRAY1124);
+    }
  }
  String apiPrice1124(JSONObject quote,String unit,double fx){double v=quote.optDouble("usd")*fx/QuoteEngine.OZ;return QuoteEngine.positive(v)?String.format(java.util.Locale.getDefault(),"%,.3f %s/g",v,unit):"—";}
  void chooseApiComparison1124(){
@@ -882,11 +967,18 @@ public class Spot extends Activity {
  void fallback44(int failed,String base){/* selector remains the preferred source */}
  void remember44(String base,String raw){/* legacy cache writes disabled */}
  String cached44(String base){return QuoteEngine.rates(prefs,base);}
- 
+
  boolean offline45(){android.net.ConnectivityManager cm=getSystemService(android.net.ConnectivityManager.class);if(cm==null)return false;android.net.Network n=cm.getActiveNetwork();return n==null;}
  void toast45(String text){android.widget.Toast.makeText(this,text,android.widget.Toast.LENGTH_LONG).show();}
  void settings45(){}
- void portfolioTools45(){LinearLayout c=card33(extra33,0xFFE8D6B5);boolean hidden=prefs.getBoolean("hide45",false);button33(c,hidden?tr36("◉ Arată portofoliul","◉ Show portfolio"):tr36("◉ Ascunde portofoliul","◉ Hide portfolio"),()->{prefs.edit().putBoolean("hide45",!hidden).apply();show33(1);});if(hidden)return;LinearLayout body=section46(c,"tools",tr36("Instrumente","Tools"));row46(body,new String[]{tr36("▣ Inventar","▣ Inventory"),tr36("▦ Calendar","▦ Calendar")},new Runnable[]{()->inventory45(),()->calendar45()});row46(body,new String[]{tr36("⌁ Statistici","⌁ Statistics"),tr36("⇄ Vânzare","⇄ Sale")},new Runnable[]{()->stats45(),()->simulate45(false)});button33(body,tr36("↗ Scenarii de preț","↗ Price scenarios"),()->simulate45(true));}
+ void portfolioTools45(){
+  LinearLayout c=card33(extra33,0xFFE8D6B5);boolean hidden=prefs.getBoolean("hide45",false);
+  if(hidden){button33(c,tr36("Arată portofoliul","Show portfolio"),()->{prefs.edit().putBoolean("hide45",false).apply();show33(1);});return;}
+  LinearLayout body=section1126(c,"tools",tr36("Instrumente","Tools"),false);
+  row46(body,new String[]{tr36("Inventar","Inventory"),tr36("Calendar","Calendar")},new Runnable[]{this::inventory45,this::calendar45});
+  row46(body,new String[]{tr36("Statistici","Statistics"),tr36("Vânzare","Sale")},new Runnable[]{this::stats45,()->simulate45(false)});
+  button33(body,tr36("Scenarii de preț","Price scenarios"),()->simulate45(true));
+ }
  void info45(String title,String message){new ThemedBuilder(this).setTitle(title).setMessage(message).setPositiveButton("OK",null).show();}
  double value45(org.json.JSONObject x){return quote33(x.optInt("m"))*x.optDouble("g")*x.optDouble("p")/1000;}
  void stats45(){org.json.JSONArray a=list33("hold33");StringBuilder b=new StringBuilder();for(int m=0;m<4;m++){double cost=0,val=0,grams=0;for(int i=0;i<a.length();i++){org.json.JSONObject x=a.optJSONObject(i);if(x.optInt("m")!=m)continue;cost+=x.optDouble("cost");val+=value45(x);grams+=x.optDouble("g")*x.optDouble("p")/1000;}if(grams>0)b.append(metalName54(m)).append("\n").append(moneyPortfolio42(val)).append(" | ").append(cost>0&&Double.isFinite(val)?String.format(java.util.Locale.getDefault(),"%+.2f%%",100*(val-cost)/cost):"—").append("\n").append(tr36("Cost mediu/g: ","Average cost/g: ")).append(moneyPortfolio42(cost/grams)).append("\n\n");}info45(tr36("Statistici","Statistics"),b.length()==0?"—":b.toString());}
@@ -1020,9 +1112,15 @@ public class Spot extends Activity {
     }
  void custom45(){boolean[] checked=new boolean[4];for(int i=0;i<4;i++)checked[i]=prefs.getBoolean("show45:"+i,true);new ThemedBuilder(this).setTitle(tr36("Metale vizibile","Visible metals")).setMultiChoiceItems(metalNames119(),checked,(d,i,on)->checked[i]=on).setPositiveButton("OK",(d,w)->{for(int i=0;i<4;i++)prefs.edit().putBoolean("show45:"+i,checked[i]).apply();applyCustom45();}).setNegativeButton(tr36("Anulează","Cancel"),null).show();}
  void applyCustom45(){for(int i=0;i<4;i++)if(rows[i]!=null)rows[i].setVisibility(prefs.getBoolean("show45:"+i,true)?android.view.View.VISIBLE:android.view.View.GONE);}
- void row46(LinearLayout parent,String[] labels,Runnable[] actions){LinearLayout row=new LinearLayout(this);parent.addView(row);for(int i=0;i<labels.length;i++){Button b=button33(row,labels[i],actions[i]);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(dp(3),dp(3),dp(3),dp(3));b.setLayoutParams(lp);b.setTextSize(13);b.setGravity(android.view.Gravity.CENTER);}}
- LinearLayout section46(LinearLayout parent,String key,String title){boolean open=prefs.getBoolean("section46:"+key,true);LinearLayout body=new LinearLayout(this);body.setOrientation(LinearLayout.VERTICAL);Button toggle=button33(parent,title+(open?"  ▴":"  ▾"),()->{});parent.addView(body);body.setVisibility(open?android.view.View.VISIBLE:android.view.View.GONE);toggle.setOnClickListener(v->{boolean next=body.getVisibility()!=android.view.View.VISIBLE;body.setVisibility(next?android.view.View.VISIBLE:android.view.View.GONE);toggle.setText(getString(next?R.string.expanded_label:R.string.collapsed_label,title));prefs.edit().putBoolean("section46:"+key,next).apply();});return body;}
- void modern46(android.view.View v){if(v instanceof android.widget.Switch){android.widget.Switch sw=(android.widget.Switch)v;sw.setThumbTintList(android.content.res.ColorStateList.valueOf(0xFFE8D6B5));sw.setTrackTintList(android.content.res.ColorStateList.valueOf(0xFF55452F));sw.setPadding(dp(8),dp(10),dp(8),dp(10));}if(v instanceof EditText||v instanceof android.widget.Spinner){android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();bg.setColor(0xFF141414);bg.setCornerRadius(dp(12));bg.setStroke(dp(1),0xFF55452F);v.setBackground(bg);v.setPadding(dp(14),dp(12),dp(14),dp(12));if(v.getLayoutParams() instanceof LinearLayout.LayoutParams){LinearLayout.LayoutParams lp=(LinearLayout.LayoutParams)v.getLayoutParams();lp.setMargins(dp(4),dp(6),dp(4),dp(6));v.setLayoutParams(lp);}if(v instanceof EditText){((EditText)v).setTextColor(Color.WHITE);((EditText)v).setHintTextColor(0xFFAAAAAA);}}if(v instanceof android.view.ViewGroup){android.view.ViewGroup group=(android.view.ViewGroup)v;for(int i=0;i<group.getChildCount();i++)modern46(group.getChildAt(i));}}
+ void row46(LinearLayout parent,String[] labels,Runnable[] actions){LinearLayout row=new LinearLayout(this);parent.addView(row);Button[] buttons=new Button[labels.length];for(int i=0;i<labels.length;i++){buttons[i]=button33(row,labels[i],actions[i]);compactAction1126(buttons[i]);buttons[i].setGravity(Gravity.CENTER);}equalActions1126(row,buttons);}
+ LinearLayout section46(LinearLayout parent,String key,String title){return section1126(parent,key,title,true);}
+ LinearLayout section1126(LinearLayout parent,String key,String title,boolean defaultOpen){
+  boolean open=prefs.getBoolean("section46:"+key,defaultOpen);LinearLayout body=new LinearLayout(this);body.setOrientation(LinearLayout.VERTICAL);body.setTag("section-body-1126:"+key);
+  Button toggle=button33(parent,title,()->{});toggle.setTag("section-toggle-1126:"+key);toggle.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);toggle.setCompoundDrawables(toggle.getCompoundDrawables()[0],null,chevron118(open),null);toggle.setCompoundDrawablePadding(dp(8));parent.addView(body);body.setVisibility(open?View.VISIBLE:View.GONE);toggle.setSelected(open);
+  if(Build.VERSION.SDK_INT>=30)toggle.setStateDescription(getString(open?R.string.portfolio_expanded_1118:R.string.portfolio_collapsed_1118));
+  toggle.setOnClickListener(v->{boolean next=body.getVisibility()!=View.VISIBLE;haptic1126(v);body.setVisibility(next?View.VISIBLE:View.GONE);android.graphics.drawable.Drawable left=toggle.getCompoundDrawables()[0];toggle.setCompoundDrawables(left,null,chevron118(next),null);toggle.setSelected(next);if(Build.VERSION.SDK_INT>=30)toggle.setStateDescription(getString(next?R.string.portfolio_expanded_1118:R.string.portfolio_collapsed_1118));prefs.edit().putBoolean("section46:"+key,next).apply();});return body;
+ }
+ void modern46(android.view.View v){if(v instanceof android.widget.Switch){android.widget.Switch sw=(android.widget.Switch)v;int[][] states={{-android.R.attr.state_enabled},{android.R.attr.state_checked},{}};sw.setThumbTintList(new android.content.res.ColorStateList(states,new int[]{0xFF555555,0xFFE8D6B5,0xFFB4B4B4}));sw.setTrackTintList(new android.content.res.ColorStateList(states,new int[]{0xFF292929,0xFF84704B,0xFF484848}));sw.setMinHeight(dp(48));sw.setPadding(dp(8),dp(10),dp(8),dp(10));}if(v instanceof EditText||v instanceof android.widget.Spinner){android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();bg.setColor(0xFF141414);bg.setCornerRadius(dp(12));bg.setStroke(dp(1),0xFF55452F);v.setBackground(bg);v.setPadding(dp(14),dp(12),dp(14),dp(12));if(v.getLayoutParams() instanceof LinearLayout.LayoutParams){LinearLayout.LayoutParams lp=(LinearLayout.LayoutParams)v.getLayoutParams();lp.setMargins(dp(4),dp(6),dp(4),dp(6));v.setLayoutParams(lp);}if(v instanceof EditText){((EditText)v).setTextColor(Color.WHITE);((EditText)v).setHintTextColor(0xFFAAAAAA);}}if(v instanceof android.view.ViewGroup){android.view.ViewGroup group=(android.view.ViewGroup)v;for(int i=0;i<group.getChildCount();i++)modern46(group.getChildAt(i));}}
  void refreshLoop47(){if(visible){next=0;handler.removeCallbacks(tick);refresh();}}
  void settings47(LinearLayout c){label33(c,tr36("Interval actualizare","Refresh interval"),16,Color.WHITE);Button interval=button33(c,prefs.getInt("interval47",60)+" min ▾",()->{});interval.setOnClickListener(v->new ThemedBuilder(this).selected90(java.util.Arrays.asList(15,30,60).indexOf(prefs.getInt("interval47",60))).setTitle(tr36("Interval actualizare","Refresh interval")).setItems(new String[]{"15 min","30 min","60 min"},(d,i)->{int n=new int[]{15,30,60}[i];prefs.edit().putInt("interval47",n).apply();interval.setText(getString(R.string.interval_minutes,n));refreshLoop47();schedule47();}).show());android.widget.Switch bg=new android.widget.Switch(this);bg.setText(tr36("Actualizare și alerte în fundal","Background refresh and alerts"));bg.setChecked(prefs.getBoolean("bg47",false));c.addView(bg);modern46(bg);bg.setOnCheckedChangeListener((b,on)->{prefs.edit().putBoolean("bg47",on).apply();schedule47();if(on&&!prefs.getBoolean("bg47",false))bg.setChecked(false);});label33(c,tr36("În fundal se respectă sursa și intervalul ales; Android poate amâna actualizarea.","Background uses selected source and interval; Android may delay refresh."),13,0xFFAAAAAA);}
  android.os.PersistableBundle jobExtras47(){android.os.PersistableBundle b=new android.os.PersistableBundle();b.putString("prefs","quotes");return b;}
@@ -1131,7 +1229,7 @@ public class Spot extends Activity {
         });
     }
  static String metalName54(int i){String[] names=java.util.Locale.getDefault().getLanguage().equals("ro")?new String[]{"Aur","Argint","Paladiu","Platină"}:new String[]{"Gold","Silver","Palladium","Platinum"};return i>=0&&i<names.length?names[i]:"";}
- 
+
  float swipeX58,swipeY58;boolean swipe58;
  @Override public boolean dispatchTouchEvent(android.view.MotionEvent e){
  int a=e.getActionMasked();
@@ -1167,7 +1265,7 @@ public class Spot extends Activity {
  }
 
 
- 
+
 
 
 
@@ -1177,7 +1275,7 @@ public class Spot extends Activity {
  org.json.JSONArray list33(String id){return Ledger.get(this).visible(id);}
 
  TextView[] price81=new TextView[4],change81=new TextView[4];LinearLayout[] details81=new LinearLayout[4];
- void update81(int m){if(dailyPanels92[m]!=null&&dailyPanels92[m].getVisibility()==android.view.View.VISIBLE)dailyRows92(dailyPanels92[m],m);if(price81[m]==null)return;price81[m].setText(compact80(m));if(chartViews119[m]!=null)chartViews119[m].invalidate();if(quoteStatus119[m]!=null){String sourceStatus=QuoteEngine.status(prefs,codes[m],providers,java.util.Locale.getDefault().getLanguage().equals("ro"));quoteStatus119[m].setText(getString(R.string.quote_fx_status,sourceStatus,QuoteEngine.fxStatus1122(prefs,currency,java.util.Locale.getDefault().getLanguage().equals("ro"))));};if(header1115[m]!=null)header1115[m].setContentDescription(metalName54(m)+" · "+price81[m].getText()+" · "+quoteStatus119[m].getText()+" · "+(prefs.getBoolean("open58:"+m,m==0)?tr36("Restrânge detalii","Collapse details"):tr36("Extinde detalii","Expand details")));trend86(m);
+ void update81(int m){if(dailyPanels92[m]!=null&&dailyPanels92[m].getVisibility()==android.view.View.VISIBLE)dailyRows92(dailyPanels92[m],m);if(price81[m]==null)return;price81[m].setText(units1126(compact80(m)));if(chartViews119[m]!=null)chartViews119[m].invalidate();if(quoteStatus119[m]!=null){String sourceStatus=QuoteEngine.status(prefs,codes[m],providers,java.util.Locale.getDefault().getLanguage().equals("ro"));quoteStatus119[m].setText(getString(R.string.quote_fx_status,sourceStatus,QuoteEngine.fxStatus1122(prefs,currency,java.util.Locale.getDefault().getLanguage().equals("ro"))));};if(header1115[m]!=null)header1115[m].setContentDescription(metalName54(m)+" · "+price81[m].getText()+" · "+quoteStatus119[m].getText()+" · "+(prefs.getBoolean("open58:"+m,m==0)?tr36("Restrânge detalii","Collapse details"):tr36("Extinde detalii","Expand details")));trend86(m);
  LinearLayout d=details81[m];if(d==null)return;if(calcResult83[m]!=null){calculate83(m);return;}d.removeAllViews();double q=Double.NaN;try{q=new org.json.JSONObject(cached44(currency)).getJSONObject("rates").getDouble(currency+codes[m])/31.1034768;}catch(Exception ignored){}
 
  Button history85=button33(d,tr36("Istoric","History"),()->showMetalHistory(m));history85.setCompoundDrawables(icon85(false),null,null,null);history85.setCompoundDrawablePadding(dp(6));history85.setTextSize(13);history85.setAllCaps(false);history85.setMinHeight(0);history85.setMinimumHeight(0);history85.setMinWidth(0);history85.setMinimumWidth(0);history85.setPadding(dp(12),0,dp(12),0);history85.setBackground(frame84(0xFF211B12,0xFFA88B58,24));LinearLayout.LayoutParams h87=new LinearLayout.LayoutParams(-2,dp(36));h87.gravity=android.view.Gravity.END;history85.setLayoutParams(h87);d.removeView(history85);LinearLayout actions92=new LinearLayout(this);actions92.setGravity(android.view.Gravity.END);LinearLayout.LayoutParams actionSpace98=new LinearLayout.LayoutParams(-1,-2);actionSpace98.setMargins(dp(2),dp(12),dp(2),dp(12));d.addView(actions92,actionSpace98);Button daily92=new Button(this);daily92.setText(tr36("Cotații zilnice","Daily quotes"));historyButton90(daily92,false);daily92.setBackground(frame84(0xFF211B12,0xFF65543A,24));daily92.setCompoundDrawables(calendar92(),null,null,null);daily92.setCompoundDrawablePadding(dp(5));LinearLayout.LayoutParams dailyParams92=new LinearLayout.LayoutParams(0,dp(78),1);dailyParams92.setMargins(0,0,dp(8),0);actions92.addView(daily92,dailyParams92);actions92.addView(history85,new LinearLayout.LayoutParams(0,dp(78),1));LinearLayout dailyPanel92=new LinearLayout(this);dailyPanel92.setOrientation(LinearLayout.VERTICAL);dailyPanel92.setPadding(dp(12),dp(12),dp(12),dp(12));dailyPanel92.setBackground(frame84(0xFF101010,0xFF39332A,16));LinearLayout.LayoutParams dailySpace96=new LinearLayout.LayoutParams(-1,-2);dailySpace96.setMargins(dp(2),dp(10),dp(2),dp(10));d.addView(dailyPanel92,dailySpace96);dailyPanel92.setVisibility(android.view.View.GONE);daily92.setOnClickListener(v->showDaily101(m));dailyPanels92[m]=null;d.removeView(dailyPanel92);history85.setText(tr36("Istoric","History"));history85.setCompoundDrawables(historyIcon89(),null,null,null);
@@ -1207,15 +1305,15 @@ public class Spot extends Activity {
  LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(dp(10),dp(10),dp(10),dp(10));
  TextView heading=new TextView(this);heading.setText(tr36("Selectează puritatea","Select purity"));heading.setTextColor(0xFFE8D6B5);heading.setTextSize(16);heading.setGravity(android.view.Gravity.CENTER);heading.setTag("quote-purity-heading-1120-"+codes[m]);heading.setCompoundDrawables(null,metalBadge1120(m,36),null,null);heading.setCompoundDrawablePadding(dp(6));panel.addView(heading);
  TextView sub=new TextView(this);sub.setText(metalName54(m));sub.setGravity(android.view.Gravity.CENTER);sub.setTextColor(0xFFAAAAAA);sub.setTextSize(12);panel.addView(sub);
- ScrollView scroll=new ScrollView(this);panel.addView(scroll,new LinearLayout.LayoutParams(-1,Math.min(dp(360),dp(54)*options.length)));LinearLayout list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);scroll.addView(list);
+ ScrollView scroll=new ScrollView(this);panel.addView(scroll,new LinearLayout.LayoutParams(-1,Math.min(dp(360),Math.max(dp(72),getResources().getDisplayMetrics().heightPixels-dp(adaptive1126()?300:235)))));LinearLayout list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);scroll.addView(list);
  AlertDialog dialog=new AlertDialog.Builder(this).setView(panel).create();
  for(int i=0;i<options.length;i++){final int k=i;boolean selected=i==spinner.getSelectedItemPosition();LinearLayout row=new LinearLayout(this);row.setGravity(android.view.Gravity.CENTER_VERTICAL);row.setPadding(dp(6),dp(5),dp(6),dp(5));row.setMinimumHeight(dp(50));row.setTag("quote-purity-option-1120-"+codes[m]+"-"+i);row.setSelected(selected);row.setFocusable(true);row.setBackground(frame84(selected?0xFF30291D:0xFF202020,selected?0xFFC6A575:0xFF343434,12));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.setMargins(0,dp(2),0,dp(2));list.addView(row,lp);
  ImageView badge=metalBadgeView1120(m,36);row.addView(badge,new LinearLayout.LayoutParams(dp(36),dp(36)));
- LinearLayout labels=new LinearLayout(this);labels.setOrientation(LinearLayout.VERTICAL);labels.setPadding(dp(7),0,0,0);row.addView(labels,new LinearLayout.LayoutParams(0,-2,1));TextView title=new TextView(this);title.setText(mark112(options[i]));title.setTextColor(0xFFE8D6B5);title.setTextSize(14);title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);labels.addView(title);TextView detail=new TextView(this);detail.setText(getString(R.string.permille_label,String.valueOf(purityValues32[m][i+1])));detail.setTextColor(0xFFAAAAAA);detail.setTextSize(11);labels.addView(detail);
+ LinearLayout labels=new LinearLayout(this);labels.setOrientation(LinearLayout.VERTICAL);labels.setPadding(dp(7),0,0,0);row.addView(labels,new LinearLayout.LayoutParams(0,-2,1));TextView title=new TextView(this);title.setText(mark112(options[i]));title.setTextColor(0xFFE8D6B5);title.setTextSize(14);title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);labels.addView(title);TextView detail=new TextView(this);detail.setText(getString(R.string.permille_label,exact1126(purityValues32[m][i+1])).replace(" ‰"," ‰"));detail.setTextColor(0xFFAAAAAA);detail.setTextSize(11);labels.addView(detail);
  TextView percent=new TextView(this);percent.setText(getString(R.string.percent_label,new java.text.DecimalFormat("0.##").format(purityValues32[m][i+1]/10.0)));percent.setTextColor(0xFFC6A575);percent.setTextSize(12);row.addView(percent);ImageView tick=new ImageView(this);tick.setImageDrawable(tick112(selected));LinearLayout.LayoutParams tl=new LinearLayout.LayoutParams(dp(20),dp(20));tl.setMargins(dp(6),0,0,0);row.addView(tick,tl);
  row.setContentDescription(title.getText()+", "+detail.getText()+", "+percent.getText());labels.setImportantForAccessibility(android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);percent.setImportantForAccessibility(android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO);tick.setImportantForAccessibility(android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO);
  row.setOnClickListener(v->{spinner.setSelection(k);stylePurity112(pick,m,options[k]);calculate83(m);dialog.dismiss();});}
- secure119(dialog);dialog.show();decorateDialog(dialog);compactWidth89(dialog);return dialog;
+ button33(panel,tr36("Închide","Close"),dialog::dismiss);scroll.setVerticalScrollBarEnabled(true);secure119(dialog);dialog.show();decorateDialog(dialog);compactWidth89(dialog);return dialog;
  }
  String mark112(String name){return name.trim().split("[ ·(]")[0];}
  // Use the exact same metal artwork as the quote header and the holdings list.
@@ -1238,14 +1336,14 @@ public class Spot extends Activity {
  void trend86(int m){if(change81[m]==null)return;Trend.Series series=Trend.snapshot(currency+codes[m]);double[] a=series==null?null:series.values;int i=start86(series);double pct=i<0?Double.NaN:(a[a.length-1]/a[i]-1)*100;change81[m].setText(Double.isFinite(pct)?String.format(java.util.Locale.getDefault(),"%s %+.2f%%",pct>0?"▲":pct<0?"▼":"▬",pct):"—");change81[m].setTextColor(!Double.isFinite(pct)||pct==0?0xFFAAAAAA:pct>0?0xFF65C991:0xFFFF626D);}
  void chart86(android.graphics.Canvas c,int width,int m,int tint){android.graphics.Paint p=new android.graphics.Paint(3);p.setTextSize(dp(11));p.setColor(0xFFAAAAAA);float l=dp(4),r=width-dp(55),top=dp(30),bottom=dp(135);String id=currency+codes[m];Trend.Series snap=Trend.snapshot(id);double[] a=snap==null?null:snap.values;long[] dates=snap==null?null:snap.dates;int i=start86(snap);long checked=prefs.getLong("trend26:"+currency+":"+codes[m]+":success1111",0);boolean cached=checked<=0||checked>System.currentTimeMillis()||!java.time.Instant.ofEpochMilli(checked).atZone(java.time.ZoneId.systemDefault()).toLocalDate().equals(java.time.LocalDate.now());c.drawText(cached?tr36("Futures Yahoo · salvate","Yahoo futures · cached"):tr36("Futures Yahoo · ultimele 7 sesiuni","Yahoo futures · last 7 sessions"),l,dp(14),p);if(i<0){c.drawText(tr36("Istoric insuficient","Insufficient history"),l,dp(55),p);return;}double lo=a[i],hi=lo;for(int j=i;j<a.length;j++){lo=Math.min(lo,a[j]);hi=Math.max(hi,a[j]);}double delta=(a[a.length-1]-a[i])/31.1034768,pct=(a[a.length-1]/a[i]-1)*100;int change=pct>0?0xFF65C991:pct<0?0xFFFF626D:0xFFAAAAAA;for(int k=0;k<4;k++){float y=top+(bottom-top)*k/3;p.setColor(0xFF39332A);p.setPathEffect(new android.graphics.DashPathEffect(new float[]{dp(3),dp(4)},0));c.drawLine(l,y,r,y,p);p.setPathEffect(null);p.setColor(0xFFAAAAAA);p.setTextSize(dp(9));c.drawText(String.format(java.util.Locale.getDefault(),"%.2f",(hi-(hi-lo)*k/3)/31.1034768),r+dp(5),y+dp(3),p);}android.graphics.Path path=new android.graphics.Path();float first=0,last=0,yy=0;for(int j=i;j<a.length;j++){float x=l+(r-l)*(float)(j-i)/(a.length-i-1);float y=top+(bottom-top)*(float)(hi==lo?.5:(hi-a[j])/(hi-lo));if(j==i){path.moveTo(x,y);first=x;}else path.lineTo(x,y);last=x;yy=y;}android.graphics.Path area=new android.graphics.Path(path);area.lineTo(last,bottom);area.lineTo(first,bottom);area.close();p.setShader(new android.graphics.LinearGradient(0,top,0,bottom,(tint&0xFFFFFF)|0x44000000,tint&0xFFFFFF,android.graphics.Shader.TileMode.CLAMP));c.drawPath(area,p);p.setShader(null);p.setColor(tint);p.setStyle(android.graphics.Paint.Style.STROKE);p.setStrokeWidth(dp(2));c.drawPath(path,p);p.setStyle(android.graphics.Paint.Style.FILL);c.drawCircle(last,yy,dp(3),p);p.setTextSize(dp(9));p.setColor(0xFFAAAAAA);for(int k=0;k<a.length-i;k++){String day=java.time.LocalDate.ofEpochDay(dates[i+k]).format(java.time.format.DateTimeFormatter.ofPattern("dd/MM"));float x=l+(r-l)*k/(a.length-i-1);c.drawText(day,Math.max(l,x-p.measureText(day)/2),bottom+dp(15),p);}float mid=width/2f;for(int k=0;k<2;k++){float x=k==0?l:mid+dp(3),right=k==0?mid-dp(3):width-dp(4);p.setColor(0xFF171717);c.drawRoundRect(x,dp(162),right,dp(218),dp(10),dp(10),p);p.setColor(0xFF39332A);p.setStyle(android.graphics.Paint.Style.STROKE);p.setStrokeWidth(dp(1));c.drawRoundRect(x,dp(162),right,dp(218),dp(10),dp(10),p);p.setStyle(android.graphics.Paint.Style.FILL);p.setTextSize(dp(10));p.setColor(k==0?0xFFFF9299:0xFF65C991);c.drawText(k==0?tr36("Minim · sesiuni","Low · sessions"):tr36("Maxim · sesiuni","High · sessions"),x+dp(9),dp(177),p);p.setTextSize(dp(18));p.setColor(0xFFE8D6B5);c.drawText(String.format(java.util.Locale.getDefault(),"%.2f",(k==0?lo:hi)/31.1034768),x+dp(9),dp(198),p);p.setTextSize(dp(10));p.setColor(0xFFAAAAAA);c.drawText(currency+"/g",x+dp(9),dp(211),p);}p.setColor(change);p.setTextSize(dp(11));c.drawText(String.format(java.util.Locale.getDefault(),"%+.2f %s/g · %d %s",delta,currency,a.length-i,tr36("sesiuni","sessions")),l,dp(236),p);}
 
- void compactOption88(LinearLayout panel,Button b,boolean selected){b.setAllCaps(false);b.setTextSize(13);b.setTextColor(0xFFE8D6B5);b.setMinHeight(0);b.setMinimumHeight(0);b.setPadding(dp(10),0,dp(10),0);b.setGravity(android.view.Gravity.CENTER_VERTICAL|android.view.Gravity.START);b.setElevation(0);b.setStateListAnimator(null);b.setBackground(frame84(selected?0xFF292319:0xFF191919,selected?0xFFA88B58:0xFF302A20,9));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(32));lp.setMargins(0,dp(2),0,dp(2));panel.addView(b,lp);}
+ void compactOption88(LinearLayout panel,Button b,boolean selected){b.setAllCaps(false);b.setTextSize(13);b.setTextColor(0xFFE8D6B5);b.setMinHeight(dp(48));b.setMinimumHeight(dp(48));b.setPadding(dp(10),dp(6),dp(10),dp(6));b.setGravity(android.view.Gravity.CENTER_VERTICAL|android.view.Gravity.START);b.setElevation(0);b.setStateListAnimator(null);b.setBackground(frame84(selected?0xFF292319:0xFF191919,selected?0xFFA88B58:0xFF302A20,9));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.setMargins(0,dp(2),0,dp(2));panel.addView(b,lp);}
  android.graphics.drawable.Drawable historyIcon88(){android.graphics.drawable.Drawable d=new android.graphics.drawable.Drawable(){android.graphics.Paint p=new android.graphics.Paint(3);public void draw(android.graphics.Canvas c){c.save();c.translate(getBounds().left,getBounds().top);c.scale(getBounds().width()/28f,getBounds().height()/28f);p.setColor(0xFF393020);c.drawRoundRect(0,0,28,28,6,6,p);android.graphics.drawable.Drawable icon=icon85(false);icon.setBounds(4,4,24,24);icon.draw(c);c.restore();}public void setAlpha(int a){p.setAlpha(a);}public void setColorFilter(android.graphics.ColorFilter f){p.setColorFilter(f);}public int getOpacity(){return android.graphics.PixelFormat.TRANSLUCENT;}};d.setBounds(0,0,dp(26),dp(26));return d;}
 
- void compactWidth89(AlertDialog dialog){if(dialog.getWindow()!=null)dialog.getWindow().setLayout(Math.min(dp(280),(int)(getResources().getDisplayMetrics().widthPixels*.78)),-2);}
+ void compactWidth89(AlertDialog dialog){if(dialog.getWindow()!=null)dialog.getWindow().setLayout(Math.min(dp(380),(int)(getResources().getDisplayMetrics().widthPixels*.92)),-2);}
  android.graphics.drawable.Drawable historyIcon89(){android.graphics.drawable.Drawable d=new android.graphics.drawable.Drawable(){android.graphics.Paint p=new android.graphics.Paint(3);public void draw(android.graphics.Canvas c){c.save();c.translate(getBounds().left,getBounds().top);c.scale(getBounds().width()/28f,getBounds().height()/24f);p.setColor(0xFFD9BE85);p.setStyle(android.graphics.Paint.Style.STROKE);p.setStrokeWidth(1.6f);p.setStrokeCap(android.graphics.Paint.Cap.ROUND);c.drawLine(3,19,3,5,p);c.drawLine(3,19,21,19,p);android.graphics.Path line=new android.graphics.Path();line.moveTo(6,15);line.lineTo(10,10);line.lineTo(14,13);line.lineTo(20,5);c.drawPath(line,p);p.setColor(0xFF65543A);c.drawLine(26,4,26,20,p);c.restore();}public void setAlpha(int a){p.setAlpha(a);}public void setColorFilter(android.graphics.ColorFilter f){p.setColorFilter(f);}public int getOpacity(){return android.graphics.PixelFormat.TRANSLUCENT;}};d.setBounds(0,0,dp(28),dp(24));return d;}
 
  String clean90(String text){return text.replace("▾","").replace("⌄","").replace("▼","").trim();}
- void choose90(String title,String[] names,int selected,java.util.function.IntConsumer callback){LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(dp(10),dp(8),dp(10),dp(8));label33(panel,title,16,0xFFE8D6B5);ScrollView scroll=new ScrollView(this);panel.addView(scroll,new LinearLayout.LayoutParams(-1,Math.min(dp(360),dp(36)*names.length)));LinearLayout list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);scroll.addView(list);AlertDialog dialog=new AlertDialog.Builder(this).setView(panel).create();for(int i=0;i<names.length;i++){final int k=i;Button b=new Button(this);b.setText(i==selected?getString(R.string.checked_suffix,clean90(names[i])):clean90(names[i]));compactOption88(list,b,i==selected);b.setOnClickListener(v->{dialog.dismiss();callback.accept(k);});}secure119(dialog);dialog.show();decorateDialog(dialog);compactWidth89(dialog);}
+ void choose90(String title,String[] names,int selected,java.util.function.IntConsumer callback){LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(dp(10),dp(8),dp(10),dp(8));label33(panel,title,16,0xFFE8D6B5);ScrollView scroll=new ScrollView(this);panel.addView(scroll,new LinearLayout.LayoutParams(-1,Math.min(dp(360),dp(56)*names.length)));LinearLayout list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);scroll.addView(list);AlertDialog dialog=new AlertDialog.Builder(this).setView(panel).create();for(int i=0;i<names.length;i++){final int k=i;Button b=new Button(this);b.setText(i==selected?getString(R.string.checked_suffix,clean90(names[i])):clean90(names[i]));compactOption88(list,b,i==selected);b.setOnClickListener(v->{dialog.dismiss();callback.accept(k);});}secure119(dialog);dialog.show();decorateDialog(dialog);compactWidth89(dialog);}
  void historyButton90(Button b,boolean selected){b.setAllCaps(false);b.setTextSize(13);b.setTextColor(selected?0xFF17130C:0xFFE8D6B5);b.setMinHeight(0);b.setMinimumHeight(0);b.setPadding(dp(5),0,dp(5),0);b.setElevation(0);b.setStateListAnimator(null);b.setBackground(frame84(selected?0xFFC6A575:0xFF171717,selected?0xFFE8D6B5:0xFF39332A,10));}
 
  boolean pullActive91;float pullX91,pullY91;android.widget.ProgressBar pullBar91;
@@ -1269,7 +1367,7 @@ public class Spot extends Activity {
  LinearLayout header=new LinearLayout(this);header.setGravity(android.view.Gravity.CENTER_VERTICAL);content.addView(header,new LinearLayout.LayoutParams(-1,-2));
  Button back=new Button(this);back.setText(tr36("Înapoi","Back"));historyButton90(back,false);back.setCompoundDrawables(backIcon92(),null,null,null);header.addView(back,new LinearLayout.LayoutParams(-2,dp(44)));back.setOnClickListener(v->dialog.dismiss());
  android.view.View space=new android.view.View(this);header.addView(space,new LinearLayout.LayoutParams(0,1,1));
- 
+
  LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(dp(8),dp(12),dp(8),dp(12));content.addView(panel,new LinearLayout.LayoutParams(-1,-2));dailyRows92(panel,m);
 
  dialog.setContentView(scroll);secure119(dialog);dialog.show();secure119(dialog);if(dialog.getWindow()!=null){dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);dialog.getWindow().setLayout(Math.min(getResources().getDisplayMetrics().widthPixels-dp(20),dp(520)),-2);}
@@ -1288,10 +1386,10 @@ public class Spot extends Activity {
  if(panel.getChildCount()>0&&panel.getChildAt(0) instanceof TextView){TextView title=(TextView)panel.getChildAt(0);title.setGravity(android.view.Gravity.CENTER);title.setCompoundDrawables(null,icon84(sources),null,null);title.setCompoundDrawablePadding(dp(6));title.setPadding(0,dp(6),0,dp(8));}String selected116=menuCurrency116==null?currency:menuCurrency116;menuCurrency116=null;if(sources)dots110.clear();
  for(int i=0;i<choices.length;i++){final int k=i;String name=choices[i].toString();boolean selected=sources?i==provider:name.equals(selected116);
  LinearLayout row=new LinearLayout(this);row.setGravity(android.view.Gravity.CENTER_VERTICAL);row.setPadding(dp(9),0,dp(9),0);row.setBackground(frame84(selected?0xFF30291D:0xFF202020,selected?0xFFC5AA76:0xFF343434,12));
- LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(42));lp.setMargins(0,dp(3),0,dp(3));panel.addView(row,lp);
- TextView icon=new TextView(this);icon.setText(sources?new String[]{"▤","ϟ","◇","◈","◎","∿","Au"}[i]:name.equals("RON")?"🇷🇴":name.equals("EUR")?"🇪🇺":"🇺🇸");icon.setTextSize(14);icon.setGravity(android.view.Gravity.CENTER);icon.setTextColor(0xFFE8D6B5);row.addView(icon,new LinearLayout.LayoutParams(dp(25),-2));
+ row.setMinimumHeight(dp(48));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.setMargins(0,dp(3),0,dp(3));panel.addView(row,lp);
+ ImageView icon=new ImageView(this);icon.setImageDrawable(icon84(sources));row.addView(icon,new LinearLayout.LayoutParams(dp(24),dp(24)));
  TextView label=new TextView(this);label.setText(name);label.setTextSize(14);label.setTextColor(0xFFE8D6B5);row.addView(label,new LinearLayout.LayoutParams(0,-2,1));
- if(!sources){TextView sub=new TextView(this);sub.setText(name.equals("RON")?tr36("Leu românesc","Romanian leu"):name.equals("EUR")?"Euro":tr36("Dolar american","US dollar"));sub.setTextSize(10);sub.setTextColor(0xFFAAAAAA);row.addView(sub,new LinearLayout.LayoutParams(-2,-2));}
+ if(!sources&&!adaptive1126()){TextView sub=new TextView(this);sub.setText(name.equals("RON")?tr36("Leu românesc","Romanian leu"):name.equals("EUR")?"Euro":tr36("Dolar american","US dollar"));sub.setTextSize(10);sub.setTextColor(0xFFAAAAAA);row.addView(sub,new LinearLayout.LayoutParams(-2,-2));}
  if(sources){TextView dot=new TextView(this);dot.setText("●");dot.setTextSize(12);dot.setGravity(android.view.Gravity.CENTER);row.addView(dot,new LinearLayout.LayoutParams(dp(20),-2));dots110.add(dot);paint110(dot,health110[i]);}
  TextView tick=new TextView(this);tick.setGravity(android.view.Gravity.CENTER);tick.setText(selected?"✓":"○");tick.setTextSize(15);tick.setTextColor(selected?0xFFE8D6B5:0xFF625B50);row.addView(tick,new LinearLayout.LayoutParams(dp(22),-2));
  row.setOnClickListener(v->{dialog.dismiss();listener.onClick(dialog,k);});
@@ -1307,13 +1405,12 @@ public class Spot extends Activity {
  long delay=java.time.Duration.between(now,now.toLocalDate().plusDays(1).atStartOfDay(now.getZone())).toMillis();
  midnight113.postDelayed(midnightTask113,Math.max(1000,delay));
  }
- void stylePortfolio113(android.view.View v){
- if(v instanceof Button){Button b=(Button)v;if("portfolio-history-period-1117".equals(b.getTag())||"portfolio-holding-toggle-1118".equals(b.getTag()))return;if(b.getTag() instanceof String&&((String)b.getTag()).startsWith("portfolio-currency-")){b.setAllCaps(false);b.setTextSize(13);b.setMinHeight(dp(48));b.setMinimumHeight(dp(48));b.setGravity(android.view.Gravity.CENTER);b.setTextColor(0xFFE8D6B5);b.setBackground(frame84(b.isSelected()?0xFF51452F:0xFF191919,0xFF65543A,12));return;}String label=b.getText().toString();String low=label.toLowerCase(java.util.Locale.ROOT);
- boolean add=low.contains("adaug")||low.contains("add");
- b.setAllCaps(false);b.setTextSize(13);b.setMinHeight(dp(48));b.setMinimumHeight(dp(48));b.setPadding(dp(10),dp(6),dp(10),dp(6));b.setGravity(android.view.Gravity.CENTER);
- b.setTextColor(add?0xFF17130C:0xFFE8D6B5);b.setBackground(frame84(add?0xFFC6A575:0xFF191919,0xFF65543A,12));
- if(low.contains("ascunde")||low.contains("hide")||low.contains("afișează")||low.contains("show")){b.setCompoundDrawables(eye113(low.contains("ascunde")||low.contains("hide")),null,null,null);b.setCompoundDrawablePadding(dp(6));}
- }else if(v instanceof android.view.ViewGroup){android.view.ViewGroup g=(android.view.ViewGroup)v;for(int i=0;i<g.getChildCount();i++)stylePortfolio113(g.getChildAt(i));}
+ void stylePortfolio113(View v){
+  if(v instanceof Button){Button b=(Button)v;String tag=String.valueOf(b.getTag());if(tag.equals("portfolio-history-period-1117")||tag.equals("portfolio-holding-toggle-1118")||tag.equals("portfolio-hide-1126"))return;
+   if(tag.startsWith("portfolio-currency-")){compactAction1126(b);b.setGravity(Gravity.CENTER);actionStyle1126(b,b.isSelected(),false,false);return;}
+   String low=b.getText().toString().toLowerCase(Locale.ROOT);compactAction1126(b);actionStyle1126(b,low.startsWith("+"),isDelete1126(low),false);
+   if(low.contains("ascunde")||low.contains("hide")||low.contains("afișează")||low.contains("show")||low.contains("arată")){b.setCompoundDrawables(eye113(low.contains("ascunde")||low.contains("hide")),null,null,null);b.setCompoundDrawablePadding(dp(6));}
+  }else if(v instanceof ViewGroup){ViewGroup g=(ViewGroup)v;for(int i=0;i<g.getChildCount();i++)stylePortfolio113(g.getChildAt(i));}
  }
  android.graphics.drawable.Drawable eye113(boolean hide){android.graphics.drawable.Drawable d=new android.graphics.drawable.Drawable(){final android.graphics.Paint p=new android.graphics.Paint(3);public void draw(android.graphics.Canvas c){c.save();c.translate(getBounds().left,getBounds().top);c.scale(getBounds().width()/24f,getBounds().height()/24f);p.setColor(0xFFC6A575);p.setStyle(android.graphics.Paint.Style.STROKE);p.setStrokeWidth(1.7f);android.graphics.Path path=new android.graphics.Path();path.moveTo(2,12);path.quadTo(12,-2,22,12);path.quadTo(12,26,2,12);c.drawPath(path,p);c.drawCircle(12,12,3,p);if(hide)c.drawLine(3,3,21,21,p);c.restore();}public void setAlpha(int a){p.setAlpha(a);}public void setColorFilter(android.graphics.ColorFilter f){p.setColorFilter(f);}public int getOpacity(){return android.graphics.PixelFormat.TRANSLUCENT;}};d.setBounds(0,0,dp(22),dp(22));return d;}
 
@@ -1346,7 +1443,7 @@ public class Spot extends Activity {
 
  void metalChoices115(LinearLayout panel,AlertDialog dialog,CharSequence[] choices,android.content.DialogInterface.OnClickListener listener){
  if(panel.getChildCount()>0&&panel.getChildAt(0) instanceof TextView){TextView title=(TextView)panel.getChildAt(0);title.setText(tr36("Selectează metalul","Select metal"));title.setGravity(android.view.Gravity.CENTER);title.setCompoundDrawables(null,badge77(Math.max(0,selectedMetal117)),null,null);title.setCompoundDrawablePadding(dp(6));}
- for(int i=0;i<choices.length;i++){final int k=i;int metal=metalIndex115(choices[i].toString());boolean selected=metal==selectedMetal117;LinearLayout row=new LinearLayout(this);row.setGravity(android.view.Gravity.CENTER_VERTICAL);row.setPadding(dp(10),0,dp(10),0);row.setBackground(frame84(selected?0xFF30291D:0xFF202020,selected?0xFFC5AA76:0xFF343434,12));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(42));lp.setMargins(0,dp(3),0,dp(3));panel.addView(row,lp);ImageView icon=new ImageView(this);icon.setImageDrawable(badge77(metal));row.addView(icon,new LinearLayout.LayoutParams(dp(28),dp(28)));TextView label=new TextView(this);label.setText(choices[i]);label.setTextColor(0xFFE8D6B5);label.setTextSize(14);label.setPadding(dp(9),0,0,0);row.addView(label,new LinearLayout.LayoutParams(0,-2,1));TextView tick=new TextView(this);tick.setText(selected?"✓":"○");tick.setTextColor(0xFFE8D6B5);tick.setGravity(android.view.Gravity.CENTER);row.addView(tick,new LinearLayout.LayoutParams(dp(24),-2));row.setOnClickListener(v->{selectedMetal117=metal;dialog.dismiss();listener.onClick(dialog,k);});}
+ for(int i=0;i<choices.length;i++){final int k=i;int metal=metalIndex115(choices[i].toString());boolean selected=metal==selectedMetal117;LinearLayout row=new LinearLayout(this);row.setGravity(android.view.Gravity.CENTER_VERTICAL);row.setPadding(dp(10),0,dp(10),0);row.setBackground(frame84(selected?0xFF30291D:0xFF202020,selected?0xFFC5AA76:0xFF343434,12));row.setMinimumHeight(dp(48));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.setMargins(0,dp(3),0,dp(3));panel.addView(row,lp);ImageView icon=new ImageView(this);icon.setImageDrawable(badge77(metal));row.addView(icon,new LinearLayout.LayoutParams(dp(28),dp(28)));TextView label=new TextView(this);label.setText(choices[i]);label.setTextColor(0xFFE8D6B5);label.setTextSize(14);label.setPadding(dp(9),0,0,0);row.addView(label,new LinearLayout.LayoutParams(0,-2,1));TextView tick=new TextView(this);tick.setText(selected?"✓":"○");tick.setTextColor(0xFFE8D6B5);tick.setGravity(android.view.Gravity.CENTER);row.addView(tick,new LinearLayout.LayoutParams(dp(24),-2));row.setOnClickListener(v->{selectedMetal117=metal;dialog.dismiss();listener.onClick(dialog,k);});}
  panel.post(()->{if(dialog.getWindow()!=null)dialog.getWindow().setLayout(Math.min(dp(310),(int)(getResources().getDisplayMetrics().widthPixels*.88)),-2);});
  }
  int selectedMetal117=0;
@@ -1356,7 +1453,7 @@ public class Spot extends Activity {
  else if(root instanceof Button){Button b=(Button)root;String name=b.getText().toString().trim();if(metalIndex115(name)>=0||name.contains("RON")||name.contains("EUR")||name.contains("USD")){uniform116(b);badge116(b);if(metalIndex115(name)>=0)selectedMetal117=metalIndex115(name);b.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int c,int f){}public void onTextChanged(CharSequence s,int a,int before,int count){badge116(b);int metal=metalIndex115(s.toString());if(metal>=0)selectedMetal117=metal;}public void afterTextChanged(android.text.Editable e){}});}}
  else if(root instanceof android.view.ViewGroup){android.view.ViewGroup group=(android.view.ViewGroup)root;for(int i=0;i<group.getChildCount();i++)compactForm115(group.getChildAt(i));}
  }
- void uniform116(TextView v){v.setTextSize(14);v.setMinHeight(0);v.setMinimumHeight(0);v.setPadding(dp(12),0,dp(12),0);v.setGravity(android.view.Gravity.CENTER_VERTICAL|android.view.Gravity.START);v.setBackground(frame84(0xFF171717,0xFF514534,12));android.view.ViewGroup.LayoutParams lp=v.getLayoutParams();if(lp instanceof LinearLayout.LayoutParams){LinearLayout.LayoutParams m=(LinearLayout.LayoutParams)lp;m.width=-1;m.height=dp(44);m.setMargins(0,dp(3),0,dp(3));v.setLayoutParams(m);}}
+ void uniform116(TextView v){v.setTextSize(14);v.setMinHeight(dp(48));v.setMinimumHeight(dp(48));v.setPadding(dp(12),dp(6),dp(12),dp(6));v.setGravity(android.view.Gravity.CENTER_VERTICAL|android.view.Gravity.START);v.setBackground(frame84(0xFF171717,0xFF514534,12));android.view.ViewGroup.LayoutParams lp=v.getLayoutParams();if(lp instanceof LinearLayout.LayoutParams){LinearLayout.LayoutParams m=(LinearLayout.LayoutParams)lp;m.width=-1;m.height=-2;m.setMargins(0,dp(3),0,dp(3));v.setLayoutParams(m);}}
  void badge116(Button b){int m=metalIndex115(b.getText().toString().trim());android.graphics.drawable.Drawable d=m>=0?badge77(m):icon84(false);d.setBounds(0,0,dp(25),dp(25));b.setCompoundDrawables(d,null,null,null);b.setCompoundDrawablePadding(dp(9));}
  void calendar116(EditText field,java.time.LocalDate initial){
  final java.time.LocalDate today=java.time.LocalDate.now();final java.time.LocalDate[] selected={initial.isAfter(today)?today:initial};final java.time.YearMonth[] month={java.time.YearMonth.from(selected[0])};
@@ -1370,7 +1467,7 @@ public class Spot extends Activity {
  for(int i=0;i<root.getChildCount();i++){android.view.View v=root.getChildAt(i);if(v instanceof LinearLayout)portfolioCard117((LinearLayout)v);else if(v instanceof TextView&&!(v instanceof Button)){TextView label=(TextView)v;if(label.getText().toString().equals(tr36("Portofoliul meu","My portfolio"))){label.setGravity(android.view.Gravity.CENTER);label.setTextColor(0xFFE8D6B5);label.setTextSize(19);label.setCompoundDrawables(null,icon84(false),null,null);}}}
  }
  void portfolioCard117(LinearLayout card){
- if(card.getOrientation()!=LinearLayout.VERTICAL||"portfolio-summary-1116".equals(card.getTag())||(card.getTag() instanceof String&&((String)card.getTag()).startsWith("portfolio-holding-1118:")))return;
+ if(card.getOrientation()!=LinearLayout.VERTICAL||adaptive1126()||"portfolio-detail-header-1118".equals(card.getTag())||"portfolio-summary-1116".equals(card.getTag())||(card.getTag() instanceof String&&((String)card.getTag()).startsWith("portfolio-holding-1118:")))return;
  java.util.ArrayList<TextView> metrics=new java.util.ArrayList<>();Button edit=null,delete=null;
  for(int i=0;i<card.getChildCount();i++){android.view.View child=card.getChildAt(i);if(child instanceof Button){Button b=(Button)child;String n=b.getText().toString().toLowerCase(java.util.Locale.ROOT);if(n.contains("editeaz")||n.contains("edit"))edit=b;if(n.contains("șterge")||n.contains("delete"))delete=b;int metal=metalIndex115(n.replace("▲","").replace("▼","").replace("▴","").replace("▾","").trim());if(metal>=0){android.graphics.drawable.Drawable d=badge77(metal);d.setBounds(0,0,dp(28),dp(28));b.setCompoundDrawables(d,null,null,null);b.setCompoundDrawablePadding(dp(8));b.setText(n.replace("▲","").replace("▼","").replace("▴","").replace("▾","").trim());b.setText(metalName54(metal));b.setGravity(android.view.Gravity.CENTER_VERTICAL|android.view.Gravity.START);b.setBackgroundColor(android.graphics.Color.TRANSPARENT);android.graphics.drawable.Drawable arrow=chevron118(n.contains("▲")||n.contains("▴"));b.setCompoundDrawables(d,null,arrow,null);b.setPadding(dp(5),0,dp(5),0);}b.setMinimumHeight(dp(48));b.setMinHeight(dp(48));}
  else if(child instanceof TextView){TextView v=(TextView)child;String n=v.getText().toString();v.setPadding(dp(5),dp(4),dp(5),dp(4));if(n.startsWith(tr36("Achiziție:","Purchase:"))||n.startsWith(tr36("Prag rentabilitate:","Break-even:"))||n.startsWith(tr36("Valoare:","Value:"))||n.startsWith(tr36("Profit / pierdere:","Profit / loss:"))||n.startsWith(tr36("Capital investit:","Invested capital:")))metrics.add(v);if(n.startsWith(tr36("Profit / pierdere:","Profit / loss:")))v.setTextColor(n.contains("-")||n.contains("−")?0xFFE56B75:0xFF66C99A);if(n.equals(tr36("Valoare totală actuală","Current total value")))v.setGravity(android.view.Gravity.CENTER);}

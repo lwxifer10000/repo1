@@ -106,7 +106,7 @@ public class DeviceRegressionTest {
         assertEquals(0,ledger.visible("hold33").getJSONObject(0).getInt("m"));
     }
     private static boolean hasText(android.view.View view,String... values){
-        if(view instanceof android.widget.TextView)for(String val:values)if(val.contentEquals(((android.widget.TextView)view).getText()))return true;
+        if(view instanceof android.widget.TextView)for(String val:values)if(val.replace('\u00a0',' ').contentEquals(((android.widget.TextView)view).getText().toString().replace('\u00a0',' ')))return true;
         if(view instanceof android.view.ViewGroup){android.view.ViewGroup group=(android.view.ViewGroup)view;for(int n=0;n<group.getChildCount();n++)if(hasText(group.getChildAt(n),values))return true;}
         return false;
     }

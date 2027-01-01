@@ -90,6 +90,25 @@ adb shell am instrument -w -e class 'ro.spotpatru.DeviceRegressionTest#apiDiagno
 grep -Eq 'OK \(1 test\)' "$out/api-diagnostic-large-font.txt"
 adb exec-out run-as "$pkg" cat files/api-diagnostic-1124.png > "$out/api-diagnostic-1124-large-font.png"
 test -s "$out/api-diagnostic-1124-large-font.png"
+# Real viewport captures of every primary tab and the key detail surfaces.
+visual1126() {
+  local scale="$1" suffix="$2"
+  adb shell am force-stop "$pkg"
+  adb shell settings put system font_scale "$scale"
+  adb shell am instrument -w -e class 'ro.spotpatru.FunctionalAudit1125Test#visualLayoutAndControls1126' "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee "$out/visual-1126-$suffix.txt"
+  grep -Eq 'OK \(1 test\)' "$out/visual-1126-$suffix.txt"
+  for name in quotes portfolio purity holdings alerts settings api; do
+    adb exec-out run-as "$pkg" cat "files/visual-1126-$name.png" > "$out/visual-1126-$name-$suffix.png"
+    test -s "$out/visual-1126-$name-$suffix.png"
+  done
+}
+visual1126 1.0 standard
+visual1126 1.5 large
+visual1126 2.0 maximum
+adb shell wm size 1280x720
+visual1126 1.0 landscape
+adb shell wm size 720x1280
+adb shell settings put system font_scale 1.0
 adb shell am force-stop "$pkg"
 adb shell am start -W -n "$pkg/ro.spotpatru.Spot" | tee "$out/startup.txt"
 grep -q 'Status: ok' "$out/startup.txt"

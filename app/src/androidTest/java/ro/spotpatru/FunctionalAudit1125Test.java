@@ -104,17 +104,25 @@ public class FunctionalAudit1125Test {
     private static View find(View view,String label,boolean action){
         if(view instanceof TextView && view.isShown()){
             String t=normalize(((TextView)view).getText()).replaceFirst("\\s*›$","").trim();
-            if((t.equalsIgnoreCase(label)||t.endsWith(" "+label))&&(!action||view.isClickable()))return view;
+            if((t.equalsIgnoreCase(label)||t.endsWith(" "+label)||(action&&label.equalsIgnoreCase(String.valueOf(view.getContentDescription()))))&&(!action||view.isClickable()))return view;
         }
         if(view instanceof ViewGroup){ViewGroup group=(ViewGroup)view;for(int n=0;n<group.getChildCount();n++){View match=find(group.getChildAt(n),label,action);if(match!=null)return match;}}
         return null;
     }
     private View root(){return screen.findViewById(android.R.id.content);}
+    private void openSection(String key){
+        waitFor("section "+key,()->ui(()->screen.extra33!=null&&screen.extra33.findViewWithTag("section-toggle-1126:"+key)!=null));
+        main(()->{View toggle=screen.extra33.findViewWithTag("section-toggle-1126:"+key);View body=screen.extra33.findViewWithTag("section-body-1126:"+key);if(body.getVisibility()!=View.VISIBLE)assertTrue(toggle.performClick());assertEquals(View.VISIBLE,body.getVisibility());});
+    }
     private void button(String text){
+        if(java.util.Arrays.asList("Inventory","Calendar","Statistics","Sale","Price scenarios","Inventar","Statistici","Vânzare","Scenarii de preț").contains(text))openSection("tools");
+        if(text.equals("Română")||text.equals("English"))openSection("settings-language");
+        if(java.util.Arrays.asList("Local backup","Extended encrypted backup","Restore data","Import CSV","Export CSV","Full CSV export","Export PDF","Annual PDF report").contains(text))openSection("settings-data");
         waitFor("button "+text,()->ui(()->screen.hasWindowFocus()&&find(root(),text,true)!=null));
         main(()->{View v=find(root(),text,true);assertNotNull(text,v);assertTrue(text,v.isEnabled());assertTrue(text,v.performClick());});
     }
     private void switchTo(String text,boolean state){
+        if(text.equals("Block screenshots")||text.equals("Biometric or PIN authentication"))openSection("settings-security");
         awaitActivityFocus();
         main(()->{View v=find(root(),text,true);assertTrue(text,v instanceof Switch);Switch s=(Switch)v;if(s.isChecked()!=state)s.performClick();assertEquals(text,state,s.isChecked());});
     }
@@ -207,7 +215,7 @@ public class FunctionalAudit1125Test {
         launch();nav(3);language("Română","ro","Setări");language("English","en","Settings");
         android.app.KeyguardManager km=context.getSystemService(android.app.KeyguardManager.class);
         assertFalse("Expected unconfigured CI emulator",km.isDeviceSecure());
-        main(()->{Switch lock=(Switch)find(root(),"Biometric or PIN authentication",true);assertNotNull(lock);assertFalse(lock.isChecked());lock.performClick();assertFalse("Refuse app lock without a device credential",lock.isChecked());});
+        openSection("settings-security");main(()->{Switch lock=(Switch)find(root(),"Biometric or PIN authentication",true);assertNotNull(lock);assertFalse(lock.isChecked());lock.performClick();assertFalse("Refuse app lock without a device credential",lock.isChecked());});
         assertFalse(prefs.getBoolean("lock40",false));
         reopen();nav(3);assertTrue(ui(()->find(root(),"Settings",false)!=null));
     }
@@ -248,7 +256,7 @@ public class FunctionalAudit1125Test {
         assertTrue(KeyVault.save(prefs,4,"audit-key-not-for-network"));
         launch();nav(3);button("Optional GoldPrice.dev key");expectDialog("GoldPrice.dev");
         dialog("Save");assertEquals("",KeyVault.read(prefs,4));
-        button("About");expectDialog("Metal Prices");expectDialog("11.25");dialog("Close");
+        button("About");expectDialog("Metal Prices");expectDialog("11.26");dialog("Close");
         reopen();nav(3);assertEquals("",KeyVault.read(prefs,4));
     }
     private void picker(String action,String mime,String label){
@@ -411,5 +419,66 @@ public class FunctionalAudit1125Test {
         button("Calendar");expectDialog("2026-12 · 75.00 RON");dialog("OK");awaitActivityFocus();
         ledger.write("hold33",new JSONArray());button("Calendar");expectDialog("Purchase calendar");expectDialog("—");dialog("OK");awaitActivityFocus();
         button("Inventory");expectDialog("Empty inventory");dialog("OK");awaitActivityFocus();
+    }
+
+    private void visualShot1126(String name)throws Exception{
+        awaitActivityFocus();inst.waitForIdleSync();
+        android.graphics.Bitmap image=inst.getUiAutomation().takeScreenshot();
+        assertNotNull("Actual emulator screenshot",image);
+        try(java.io.OutputStream out=context.openFileOutput("visual-1126-"+name+".png",Context.MODE_PRIVATE)){
+            assertTrue(image.compress(android.graphics.Bitmap.CompressFormat.PNG,100,out));
+        }finally{image.recycle();}
+    }
+    private void scrollTo1126(View target){
+        main(()->{assertNotNull(target);target.requestRectangleOnScreen(new android.graphics.Rect(0,0,target.getWidth(),Math.min(target.getHeight(),screen.dp(180))),true);});
+    }
+    @Test public void visualLayoutAndControls1126()throws Exception{
+        // All displayed values are synthetic, never from the user's real portfolio or private API keys.
+        JSONArray holdings=new JSONArray(),alerts=new JSONArray();
+        for(int m=0;m<4;m++){
+            holdings.put(new JSONObject().put("m",m).put("g",10+m).put("p",m==0?999.9:925).put("cost",22+m).put("name","Test "+Spot.codes[m]).put("date","2026-12-01"));
+            alerts.put(new JSONObject().put("m",m).put("v",12+m).put("above",true).put("on",m%2==0).put("native50",true).put("unit47","RON"));
+        }
+        ledger.write("hold33",holdings);ledger.write("alerts33",alerts);
+        language.edit().putString("lang","ro").commit();
+        launch();nav(0);visualShot1126("quotes");
+        int brandHeight=screen.dp(88);
+        nav(1);waitFor("visual portfolio",()->ui(()->screen.extra33.findViewWithTag("portfolio-summary-1116")!=null));
+        main(()->{
+            View brand=screen.shell33.findViewWithTag("brand43");assertTrue(brand.getLayoutParams().height<brandHeight);
+            View summary=screen.extra33.findViewWithTag("portfolio-summary-1116"),tools=screen.extra33.findViewWithTag("section-body-1126:tools");
+            assertEquals(View.GONE,tools.getVisibility());assertTrue(screen.extra33.indexOfChild(summary)<screen.extra33.indexOfChild((View)tools.getParent()));
+            View hide=screen.extra33.findViewWithTag("portfolio-hide-1126");assertNotNull(hide.getContentDescription());assertTrue(hide.getHeight()>=screen.dp(48));
+            android.widget.LinearLayout tiles=screen.extra33.findViewWithTag("portfolio-metrics-1126");assertEquals(screen.adaptive1126()?android.widget.LinearLayout.VERTICAL:android.widget.LinearLayout.HORIZONTAL,tiles.getOrientation());
+            assertEquals("999,9",screen.exact1126(999.9));assertEquals("999,9\u00a0‰ · 23,9976\u00a0K",screen.purityLabel1119(0,999.9));
+            assertEquals("123,45\u00a0RON",screen.units1126("123,45 RON"));
+        });
+        visualShot1126("portfolio");
+        main(()->assertTrue(screen.extra33.findViewWithTag("portfolio-metal-total-XAU").performClick()));
+        AtomicReference<View> group=new AtomicReference<>();main(()->group.set(screen.extra33.findViewWithTag("portfolio-purity-details-1119-XAU")));scrollTo1126(group.get());visualShot1126("purity");
+        openSection("tools");main(()->assertTrue(screen.extra33.findViewWithTag("section-body-1126:tools").isShown()));
+        main(()->assertTrue(screen.extra33.findViewWithTag("portfolio-open-holdings-1118").performClick()));
+        waitFor("visual holdings",()->ui(()->screen.extra33.findViewWithTag("portfolio-holdings-list-1118")!=null));visualShot1126("holdings");
+        nav(2);waitFor("visual alerts",()->ui(()->screen.extra33.findViewWithTag("alert-metal-1126-XAU")!=null));
+        main(()->{
+            View add=screen.extra33.findViewWithTag("alert-add-1126"),metal=screen.extra33.findViewWithTag("alert-metal-1126-XAU");
+            View alertList=(View)((View)metal.getParent()).getParent();assertTrue(screen.extra33.indexOfChild(add)<screen.extra33.indexOfChild(alertList));
+            for(String code:Spot.codes){android.widget.Button button=screen.extra33.findViewWithTag("alert-metal-1126-"+code);assertNotNull(button.getCompoundDrawables()[0]);}
+        });visualShot1126("alerts");
+        nav(3);
+        main(()->{
+            assertEquals(View.GONE,screen.extra33.findViewWithTag("section-body-1126:settings-data").getVisibility());
+            assertEquals(View.GONE,screen.extra33.findViewWithTag("section-body-1126:settings-security").getVisibility());
+            assertNotNull(screen.extra33.findViewWithTag("api-test-1124"));
+            for(String code:Spot.codes)assertEquals(View.GONE,screen.extra33.findViewWithTag("section-body-1126:api-metal-"+code).getVisibility());
+        });visualShot1126("settings");
+        AtomicReference<View> api=new AtomicReference<>();main(()->api.set(screen.extra33.findViewWithTag("api-diagnostic-1124")));scrollTo1126(api.get());visualShot1126("api");
+        openSection("settings-appearance");switchTo("Feedback haptic",false);assertFalse(prefs.getBoolean("haptic1126",true));
+        openSection("settings-security");main(()->{
+            Switch privacy=(Switch)find(root(),"Blochează capturile de ecran",true);assertNotNull(privacy);
+            android.content.res.ColorStateList tint=privacy.getThumbTintList();assertNotEquals(tint.getColorForState(new int[]{android.R.attr.state_checked,android.R.attr.state_enabled},0),tint.getColorForState(new int[]{android.R.attr.state_enabled},0));
+        });
+        nav(1);waitFor("persisted tools",()->ui(()->screen.extra33.findViewWithTag("section-body-1126:tools")!=null));assertTrue(ui(()->screen.extra33.findViewWithTag("section-body-1126:tools").getVisibility()==View.VISIBLE));
+        nav(3);assertTrue(ui(()->screen.extra33.findViewWithTag("section-body-1126:settings-appearance").getVisibility()==View.VISIBLE));
     }
 }
