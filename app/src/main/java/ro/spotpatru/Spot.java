@@ -591,6 +591,9 @@ public class Spot extends Activity {
    PortfolioMetrics.PurityTotal group=entries.get(i);LinearLayout item=new LinearLayout(this);item.setGravity(android.view.Gravity.CENTER_VERTICAL);item.setPadding(dp(3),dp(7),dp(3),dp(7));
    String suffix=Double.isFinite(group.purity)?MoneyMath.decimal(group.purity).stripTrailingZeros().toPlainString():"unknown";
    item.setTag("portfolio-purity-1119-"+codes[metal]+"-"+suffix);panel.addView(item,new LinearLayout.LayoutParams(-1,-2));
+   // Reuse the original metal badge for each exact fineness group.
+   ImageView badge=metalBadgeView1120(metal,26);badge.setTag("portfolio-purity-badge-1121");
+   LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(dp(26),dp(26));bp.setMarginEnd(dp(6));item.addView(badge,bp);
    LinearLayout left=new LinearLayout(this);left.setOrientation(LinearLayout.VERTICAL);item.addView(left,new LinearLayout.LayoutParams(0,-2,1.15f));
    portfolioText1116(left,purityLabel1119(metal,group.purity),14,tint,true,android.view.Gravity.START);
    portfolioText1116(left,grossWeight1116(group.grams,Locale.getDefault()),12,0xFFAAAAAA,false,android.view.Gravity.START);

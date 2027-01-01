@@ -621,11 +621,22 @@ public class DeviceRegressionTest {
             inst.waitForIdleSync();java.util.concurrent.atomic.AtomicReference<android.graphics.Bitmap> shot=new java.util.concurrent.atomic.AtomicReference<>();
             inst.runOnMainSync(()->{
                 screen.stopPortfolioMotion1117();android.view.View summary=screen.extra33.findViewWithTag("portfolio-summary-1116");
+                for(String purity:new String[]{"585","750","999.9"}){
+                    android.view.ViewGroup group=screen.extra33.findViewWithTag("portfolio-purity-1119-XAU-"+purity);
+                    android.widget.ImageView badge=group.findViewWithTag("portfolio-purity-badge-1121");
+                    assertEquals(screen.dp(26),badge.getWidth());assertEquals(screen.dp(26),badge.getHeight());
+                    assertTrue("Badge remains inside group",badge.getLeft()>=0&&badge.getRight()<=group.getWidth());
+                    assertTrue("Badge and labels do not overlap",badge.getRight()<=group.getChildAt(1).getLeft());
+                }
                 android.graphics.Bitmap image=android.graphics.Bitmap.createBitmap(summary.getWidth(),summary.getHeight(),android.graphics.Bitmap.Config.ARGB_8888);summary.draw(new android.graphics.Canvas(image));shot.set(image);
                 assertTrue(screen.extra33.findViewWithTag("portfolio-metal-total-XAG").performClick());
                 assertEquals(android.view.View.GONE,screen.extra33.findViewWithTag("portfolio-purity-details-1119-XAU").getVisibility());
                 assertEquals(1,((PortfolioCharts.DonutView)screen.extra33.findViewWithTag("portfolio-donut-1117")).selectedMetal());
                 assertNull(screen.extra33.findViewWithTag("portfolio-purity-1119-XAG-900"));
+                for(int purity=960;purity<972;purity++){
+                    android.view.View group=screen.extra33.findViewWithTag("portfolio-purity-1119-XAG-"+purity);
+                    assertNotNull(group);assertPurityBadge1121(screen,1,group);
+                }
                 assertTrue(screen.extra33.findViewWithTag("portfolio-purity-next-1119").performClick());
                 assertPurity1119(screen,"XAG",925,15,62.4375,"RON");assertPurity1119(screen,"XAG",900,38,153.9,"RON");
                 assertTrue(screen.extra33.findViewWithTag("portfolio-currency-EUR").performClick());
@@ -717,7 +728,15 @@ public class DeviceRegressionTest {
     private void assertPurity1119(Spot screen,String metal,double purity,double grams,double amount,String unit){
         String key=MoneyMath.decimal(purity).stripTrailingZeros().toPlainString();android.view.View group=screen.extra33.findViewWithTag("portfolio-purity-1119-"+metal+"-"+key);
         assertNotNull("Fineness group "+metal+" "+key,group);assertTrue(hasText(group,Spot.grossWeight1116(grams,java.util.Locale.getDefault())));
+        int index=java.util.Arrays.asList(Spot.codes).indexOf(metal);assertTrue(index>=0);
+        assertTrue(hasText(group,screen.purityLabel1119(index,purity)));assertPurityBadge1121(screen,index,group);
         assertTrue("Expected amount for "+key+" "+unit,hasText(group,String.format(java.util.Locale.getDefault(),"%,.2f %s",amount,unit)));
+    }
+    private static void assertPurityBadge1121(Spot screen,int metal,android.view.View group){
+        android.widget.ImageView badge=group.findViewWithTag("portfolio-purity-badge-1121");
+        assertNotNull("Missing fineness-row badge for "+Spot.codes[metal],badge);
+        assertEquals(android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO,badge.getImportantForAccessibility());
+        assertMetalIcon1120(screen,metal,badge.getDrawable());
     }
     @Test public void groupedPortfolioKeepsFiftyThreeHoldingsAndTheirActions() throws Exception{
         JSONArray fixtures=new JSONArray();long now=QuoteEngine.now();
