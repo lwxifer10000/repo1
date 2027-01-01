@@ -279,9 +279,9 @@ public class Spot extends Activity {
   boolean restorePortfolioOverview1118;
   private Object portfolioBack1118;
   // Keep API 33-specific types out of the Activity's fields on older Android versions.
-  @android.annotation.TargetApi(33) private static final class PortfolioBackApi1118 {
-    static Object register(Spot screen,Runnable action){android.window.OnBackInvokedCallback callback=action::run;screen.getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,callback);return callback;}
-    static void unregister(Spot screen,Object callback){screen.getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback((android.window.OnBackInvokedCallback)callback);}
+  private static final class PortfolioBackApi1118 {
+    static Object register(Spot screen,Runnable action){if(Build.VERSION.SDK_INT<33)return null;android.window.OnBackInvokedCallback callback=action::run;screen.getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,callback);return callback;}
+    static void unregister(Spot screen,Object callback){if(Build.VERSION.SDK_INT>=33&&callback!=null)screen.getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback((android.window.OnBackInvokedCallback)callback);}
   }
   int portfolioScroll1118(){return extra33!=null&&extra33.getParent() instanceof ScrollView?((ScrollView)extra33.getParent()).getScrollY():0;}
   void openPortfolioPanel1118(int panel){
