@@ -54,7 +54,7 @@ final class AlertEngine {
                 String tag="price:"+item.key;int id=item.key.hashCode();
                 if(!item.recovery||!active.contains(tag+":"+id)){
                     String title=NAMES[item.m]+" · "+(romanian?"Prag atins":"Target reached");
-                    Intent intent=new Intent(context,Spot.class).setData(android.net.Uri.parse("metal-prices:alert/"+item.key));
+                    Intent intent=new Intent(context,Spot.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP).setData(android.net.Uri.parse("metal-prices:alert/"+item.key));
                     PendingIntent pi=PendingIntent.getActivity(context,id,intent,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
                     nm.notify(tag,id,new Notification.Builder(context,CHANNEL).setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle(title).setContentText(String.format(romanian?java.util.Locale.forLanguageTag("ro-RO"):java.util.Locale.ENGLISH,"%.2f %s/g",item.quote,item.unit)).setContentIntent(pi).setVisibility(Notification.VISIBILITY_PRIVATE).setOnlyAlertOnce(item.recovery).setAutoCancel(true).build());
                 }

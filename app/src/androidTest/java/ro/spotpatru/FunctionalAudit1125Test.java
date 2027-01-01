@@ -561,4 +561,31 @@ public class FunctionalAudit1125Test {
         }
         assertEquals("synthetic-private-key-1127",KeyVault.read(prefs,0));
     }
+    @Test public void currenciesAndMissingFx1127()throws Exception{
+        launch();nav(3);
+        main(()->{
+            String old=screen.currency;
+            for(String unit:QuoteEngine.UNITS){
+                screen.currency=unit;screen.renderApiDiagnostics1124();
+                TextView label=screen.apiPanel1124.findViewWithTag("display-price-1127-XAU");
+                assertNotNull(label);assertTrue(label.getText().toString().contains(unit+"/g"));
+            }
+            String saved=prefs.getString(QuoteEngine.CACHE,"{}");
+            JSONObject noFx=QuoteEngine.read(prefs);noFx.remove("fx");
+            prefs.edit().putString(QuoteEngine.CACHE,noFx.toString()).apply();
+            try{
+                screen.currency="EUR";screen.renderApiDiagnostics1124();
+                assertNotNull(screen.apiPanel1124.findViewWithTag("fallback-1127"));
+                TextView label=screen.apiPanel1124.findViewWithTag("display-price-1127-XAU");
+                assertTrue(label.getText().toString().contains("USD/g"));
+            }finally{prefs.edit().putString(QuoteEngine.CACHE,saved).apply();screen.currency=old;}
+        });
+    }
+    @Test public void overviewReleasesRowsWithoutChangingExports1127(){
+        PortfolioViewData full=PortfolioViewData.load(ledger,prefs,"RON");
+        PortfolioViewData light=full.overview();
+        assertEquals(1,full.holdings.length());assertEquals(1,light.holdingCount);
+        assertEquals(0,light.holdings.length());assertEquals(0,light.sales.length());
+        assertSame(full.metrics,light.metrics);assertSame(full.historyRanges,light.historyRanges);
+    }
 }

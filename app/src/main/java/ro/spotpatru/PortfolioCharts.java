@@ -15,7 +15,7 @@ import java.util.Locale;
 
 /** AMOLED charts: hardware Canvas, finite vsync-paced animation, real sampled values only. */
 final class PortfolioCharts {
-    static final int GOLD=0xFFE8C78B, GOLD_TEXT=0xFFE8D6B5, GREY=0xFF999B9D, GRID=0xFF303236;
+    static final int GOLD=0xFFE8C78B, GOLD_TEXT=0xFFE8D6B5, GREY=0xFFB7B9BD, GRID=0xFF383A3F;
     private PortfolioCharts(){}
     static String tr(String ro,String en){return Locale.getDefault().getLanguage().equals("ro")?ro:en;}
     static String money(double ron,double fx,String unit){
@@ -143,7 +143,7 @@ final class PortfolioCharts {
             if(graph.times.length==0){setContentDescription(tr("Istoric indisponibil","No history available"));if(callback!=null)callback.changed(-1,"","","");return;}
             int next=Math.max(0,Math.min(graph.times.length-1,index));if(user)finishMotion();if(next==selected)return;selected=next;
             selectedDate=date(graph.times[next],true);selectedMoney=money(graph.values[next],fx,unit);selectedCost=money(graph.costs[next],fx,unit);
-            setContentDescription(tr("Grafic portofoliu, ","Portfolio chart, ")+selectedDate+", "+tr("valoare ","value ")+selectedMoney+", "+tr("capital ","capital ")+selectedCost);
+            setContentDescription(tr("Grafic portofoliu, ","Portfolio chart, ")+selectedDate+", "+tr("valoare ","value ")+selectedMoney+", "+tr("capital ","capital ")+selectedCost+tr(", profit nerealizat ",", unrealized profit ")+money(graph.values[next]-graph.costs[next],fx,unit));
             if(callback!=null)callback.changed(next,selectedDate,selectedMoney,selectedCost);
             invalidate();
         }
@@ -165,7 +165,7 @@ final class PortfolioCharts {
             if(gridPicture!=null)c.drawPicture(gridPicture);else drawGrid1123(c);
             int save=c.save();float reveal=plot.left+plot.width()*progress;c.clipRect(plot.left-dp(6),plot.top-dp(8),Math.min(plot.right+dp(6),reveal+dp(4)),plot.bottom+dp(3));
             fill(GOLD);paint.setShader(areaGradient);c.drawPath(area,paint);paint.setShader(null);
-            stroke(GREY,1.15f);c.drawPath(costPath,paint);
+            stroke(GREY,1.55f);c.drawPath(costPath,paint);
             if(progress>=1){stroke(0x12EBC17A,9);c.drawPath(valuePath,paint);}stroke(0x32EBC17A,5);c.drawPath(valuePath,paint);stroke(GOLD,2.1f);c.drawPath(valuePath,paint);
             if(px.length==1){fill(GOLD);c.drawCircle(px[0],py[0],dp(3.2f),paint);}c.restoreToCount(save);
             if(selected<0||selected>=px.length)return;

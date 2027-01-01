@@ -29,4 +29,5 @@
     <string name="portfolio_unknown_purity_1119">Unknown fineness</string>
     <string name="portfolio_purity_breakdown_1119">Estimated value by fineness</string>
     <string name="portfolio_purity_page_1119">Page %1$d / %2$d</string>
+    <string name="portfolio_profit_1127">%1$s\nUnrealized profit: %2$s%3$s</string>
 </resources>

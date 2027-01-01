@@ -47,4 +47,5 @@
     <string name="portfolio_unknown_purity_1119">Puritate necunoscută</string>
     <string name="portfolio_purity_breakdown_1119">Valoare estimată pe purități</string>
     <string name="portfolio_purity_page_1119">Pagina %1$d / %2$d</string>
+    <string name="portfolio_profit_1127">%1$s\nProfit nerealizat: %2$s%3$s</string>
 </resources>

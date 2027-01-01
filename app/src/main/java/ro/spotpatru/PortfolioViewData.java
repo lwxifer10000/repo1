@@ -6,6 +6,15 @@ import org.json.*;
 /** Detached view model: complete reads and aggregates happen off the UI thread. */
 final class PortfolioViewData {
     final JSONArray holdings,sales,offlineEvents;
+    final int holdingCount,saleCount;
+    // Keep only counts and aggregates in the overview's long-lived view listeners.
+    private PortfolioViewData(PortfolioViewData source){
+        holdings=new JSONArray();sales=new JSONArray();
+        holdingCount=source.holdingCount;saleCount=source.saleCount;
+        offlineEvents=source.offlineEvents;historyRanges=source.historyRanges;historyGraph=source.historyGraph;
+        metrics=source.metrics;realized=source.realized;fx=source.fx;currencyFx=source.currencyFx;
+    }
+    PortfolioViewData overview(){return new PortfolioViewData(this);}
     final HistoryGraph historyGraph;
     static final int[] HISTORY_DAYS={7,30,90,0};
     final HistoryGraph[] historyRanges;
@@ -13,7 +22,7 @@ final class PortfolioViewData {
     final double realized,fx;
     final double[] currencyFx;
     private PortfolioViewData(JSONArray holdings,JSONArray sales,JSONArray history,JSONArray offlineEvents,PortfolioMetrics metrics,double realized,double fx,double[] currencyFx){
-        this.holdings=holdings;this.sales=sales;this.offlineEvents=offlineEvents;this.historyRanges=HistoryGraph.ranges(history);this.historyGraph=historyRanges[3];this.metrics=metrics;this.realized=realized;this.fx=fx;this.currencyFx=currencyFx;
+        this.holdings=holdings;this.sales=sales;holdingCount=holdings.length();saleCount=sales.length();this.offlineEvents=offlineEvents;this.historyRanges=HistoryGraph.ranges(history);this.historyGraph=historyRanges[3];this.metrics=metrics;this.realized=realized;this.fx=fx;this.currencyFx=currencyFx;
     }
     static final class HistoryGraph{
         final double[] values,costs; final long[] times;
