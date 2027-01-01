@@ -49,6 +49,14 @@ candidate_sha="$(awk '$2 ~ /\/release\/app-release-unsigned.apk$/ {print $1}' "$
 echo "$candidate_sha  $candidate" | sha256sum -c -
 "$tools/aapt" dump badging "$candidate" | grep -F "package: name='ro.spotpatru' versionCode='115' versionName='11.16'"
 
+# Next public Stable, pinned to the exact published digest and original certificate.
+gh release download v11.17 --repo "$GITHUB_REPOSITORY" --pattern Metal-Prices-11.17.apk --dir "$work"
+echo "6654249f44519589188ae84a4fe821153499c947a3b5793a39c70d620abe6353  $work/Metal-Prices-11.17.apk" | sha256sum -c -
+cert1117="$("$signer" verify --print-certs "$work/Metal-Prices-11.17.apk" | awk '/^Signer #[0-9]+ certificate SHA-256 digest:|^V[0-9.]+ Signer: certificate SHA-256 digest:/ {print $NF}' | sort -u)"
+test "$cert1117" = "$certificate"
+"$tools/aapt" dump badging "$work/Metal-Prices-11.17.apk" | grep -F "package: name='ro.spotpatru' versionCode='116' versionName='11.17'"
+
+
 # The test APKs share a transient, disposable certificate. It is not the previous release certificate.
 export FIXTURE_PASSWORD="$(openssl rand -hex 24)"
 keytool -genkeypair -keystore "$work/fixture.p12" -storetype PKCS12 -storepass:env FIXTURE_PASSWORD -keypass:env FIXTURE_PASSWORD -alias fixture -keyalg RSA -keysize 2048 -validity 10 -dname "CN=Disposable Emulator Upgrade Fixture" >/dev/null 2>&1
@@ -60,6 +68,8 @@ keytool -genkeypair -keystore "$work/fixture.p12" -storetype PKCS12 -storepass:e
 "$signer" verify "$work/new-fixture.apk"
 "$signer" sign --ks "$work/fixture.p12" --ks-key-alias fixture --ks-pass env:FIXTURE_PASSWORD --key-pass env:FIXTURE_PASSWORD --out "$work/candidate-fixture.apk" "$candidate"
 "$signer" verify "$work/candidate-fixture.apk"
+"$signer" sign --ks "$work/fixture.p12" --ks-key-alias fixture --ks-pass env:FIXTURE_PASSWORD --key-pass env:FIXTURE_PASSWORD --out "$work/stable-1117-fixture.apk" "$work/Metal-Prices-11.17.apk"
+"$signer" verify "$work/stable-1117-fixture.apk"
 unset FIXTURE_PASSWORD
 # Fresh emulator only; no human data.
 adb uninstall ro.spotpatru >/dev/null 2>&1 || true
@@ -132,8 +142,26 @@ fi
 echo "Opened migrated portfolio"
 sleep 2
 found_fixture=0
-for n in $(seq 1 8); do
-  if dump_ui && grep -q 'Metal-upgrade-fixture-119' "$work/ui.xml"; then found_fixture=1; break; fi
+for n in $(seq 1 12); do
+  if dump_ui; then
+    if grep -q 'Metal-upgrade-fixture-119' "$work/ui.xml"; then found_fixture=1; break; fi
+    # 11.18 keeps individual positions out of the overview. Navigate through the
+    # actual localized button instead of reaching into private application data.
+    if coords="$(python3 - "$work/ui.xml" <<'PY_HOLDINGS'
+import re,sys,xml.etree.ElementTree as ET
+for n in ET.parse(sys.argv[1]).iter("node"):
+    if (n.get("text") or "").strip() in ("Vezi deținerile","View holdings"):
+        b=list(map(int,re.findall(r"\d+",n.get("bounds",""))))
+        if len(b)==4 and b[2]>b[0] and b[3]>b[1]:
+            print((b[0]+b[2])//2,(b[1]+b[3])//2); break
+else: sys.exit(1)
+PY_HOLDINGS
+)"; then
+      adb shell input tap $coords
+      sleep 2
+      continue
+    fi
+  fi
   adb shell input swipe 540 1450 540 500 350
   sleep 1
 done
@@ -153,6 +181,12 @@ sleep 3
 check_migrated_portfolio
 echo "UPGRADE PASS: $previous -> 11.16 preserved fixture."
 adb shell am force-stop ro.spotpatru
+adb install -r "$work/stable-1117-fixture.apk"
+adb shell am start -W -n ro.spotpatru/.Spot
+sleep 3
+check_migrated_portfolio
+echo "UPGRADE PASS: 11.16 -> 11.17 preserved fixture."
+adb shell am force-stop ro.spotpatru
 adb install -r "$work/new-fixture.apk"
 expected_code="$(sed -nE "s/.*versionCode ([0-9]+); versionName.*/\\1/p" app/build.gradle)"
 expected_name="$(sed -nE "s/.*versionName '([^']+)'.*/\\1/p" app/build.gradle)"
@@ -162,4 +196,4 @@ adb shell dumpsys package ro.spotpatru | grep -F "versionCode=$expected_code"
 adb shell am start -W -n ro.spotpatru/.Spot
 sleep 3
 check_migrated_portfolio
-echo "UPGRADE PASS: 11.16 -> $expected_name preserved the encrypted fixture using a common disposable test certificate."
+echo "UPGRADE PASS: 11.17 -> $expected_name preserved the encrypted fixture using a common disposable test certificate."

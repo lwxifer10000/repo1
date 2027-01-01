@@ -588,6 +588,121 @@ public class DeviceRegressionTest {
             assertEquals(3,ledger.visible("hold33").length());assertTrue(ledger.visible("history37").length()>=40);
         }finally{inst.runOnMainSync(screen::finish);inst.waitForIdleSync();context.getSystemService(JobScheduler.class).cancelAll();}
     }
+    @Test public void groupedPortfolioKeepsFiftyThreeHoldingsAndTheirActions() throws Exception{
+        JSONArray fixtures=new JSONArray();long now=QuoteEngine.now();
+        for(int n=0;n<53;n++)fixtures.put(holding(n%4).put("name",String.format(java.util.Locale.ROOT,"Fixture %02d",n+1)).put("date","2026-01-02"));
+        ledger.restore(new JSONObject().put("hold33",fixtures));
+        JSONArray original=ledger.visible("hold33");
+        String firstId=original.getJSONObject(0).getString("id119"),lastId=original.getJSONObject(52).getString("id119");
+        LedgerActions.sell(ledger,firstId,2,300,"RON",1,now);
+        prefs.edit().putString("portfolio42","RON").putBoolean("bg47",false).putBoolean("auto44",false).commit();
+        setQuotes(3100,now);
+        android.app.Instrumentation inst=InstrumentationRegistry.getInstrumentation();
+        Spot screen=(Spot)inst.startActivitySync(new Intent(context,Spot.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        try{
+            waitReady(inst,screen);inst.runOnMainSync(()->screen.show33(1));
+            waitPanel1118(inst,screen,0,"portfolio-holdings-card-1118");
+            java.util.concurrent.atomic.AtomicReference<android.graphics.Bitmap> overview=new java.util.concurrent.atomic.AtomicReference<>();
+            inst.runOnMainSync(()->{
+                android.view.View group=screen.extra33.findViewWithTag("portfolio-holdings-card-1118");
+                assertTrue(hasText(group,screen.countPortfolio1118(53,false)));
+                assertTrue(hasText(screen.extra33.findViewWithTag("portfolio-sales-card-1118"),screen.countPortfolio1118(1,true)));
+                assertNotNull(screen.extra33.findViewWithTag("portfolio-summary-1116"));
+                assertNull("Overview must not create even one individual holding",screen.extra33.findViewWithTag("portfolio-holding-1118:"+firstId));
+                assertNull(screen.extra33.findViewWithTag("portfolio-holdings-list-1118"));
+                assertNull(screen.extra33.findViewWithTag("portfolio-sale-1118:0"));
+                ((android.widget.ScrollView)screen.extra33.getParent()).fullScroll(android.view.View.FOCUS_DOWN);screen.stopPortfolioMotion1117();
+                android.graphics.Bitmap image=android.graphics.Bitmap.createBitmap(screen.extra33.getWidth(),screen.extra33.getHeight(),android.graphics.Bitmap.Config.ARGB_8888);
+                screen.extra33.draw(new android.graphics.Canvas(image));overview.set(image);
+                assertTrue(group.findViewWithTag("portfolio-open-holdings-1118").performClick());
+            });
+            savePortfolioShot1118(overview.get(),"portfolio-grouped-overview.png");
+            waitPanel1118(inst,screen,Spot.HOLDINGS_1118,"portfolio-holdings-list-1118");
+            java.util.concurrent.atomic.AtomicReference<android.graphics.Bitmap> compact=new java.util.concurrent.atomic.AtomicReference<>();
+            inst.runOnMainSync(()->{
+                assertNull(screen.extra33.findViewWithTag("portfolio-summary-1116"));
+                android.view.ViewGroup items=(android.view.ViewGroup)screen.extra33.findViewWithTag("portfolio-holdings-list-1118");
+                assertEquals(35,items.getChildCount());
+                assertNull(screen.extra33.findViewWithTag("portfolio-holding-1118:"+lastId));
+                android.view.View row=screen.extra33.findViewWithTag("portfolio-holding-1118:"+firstId);
+                android.view.View body=row.findViewWithTag("portfolio-holding-details-1118"),toggle=row.findViewWithTag("portfolio-holding-toggle-1118");
+                assertEquals(android.view.View.GONE,body.getVisibility());
+                assertTrue(hasText(row,screen.getString(R.string.portfolio_holding_quantity_1118,Spot.grossWeight1116(8,java.util.Locale.getDefault()),"999")));
+                android.graphics.Bitmap image=android.graphics.Bitmap.createBitmap(screen.shell33.getWidth(),screen.shell33.getHeight(),android.graphics.Bitmap.Config.ARGB_8888);
+                screen.shell33.draw(new android.graphics.Canvas(image));compact.set(image);
+                assertTrue(toggle.performClick());assertEquals(android.view.View.VISIBLE,body.getVisibility());
+                for(String action:new String[]{"sell","edit","delete"})assertTrue(row.findViewWithTag("portfolio-holding-"+action+"-1118").isClickable());
+                assertTrue(toggle.performClick());assertEquals(android.view.View.GONE,body.getVisibility());
+                assertTrue(screen.extra33.findViewWithTag("portfolio-next-page-1118").performClick());
+            });
+            savePortfolioShot1118(compact.get(),"portfolio-grouped-holdings.png");
+            waitPanel1118(inst,screen,Spot.HOLDINGS_1118,"portfolio-holdings-list-1118");
+            inst.runOnMainSync(()->{
+                android.view.ViewGroup items=(android.view.ViewGroup)screen.extra33.findViewWithTag("portfolio-holdings-list-1118");assertEquals(18,items.getChildCount());assertEquals(1,screen.holdingPage1111);
+                android.view.View row=screen.extra33.findViewWithTag("portfolio-holding-1118:"+lastId);assertNotNull(row);
+                assertNull(screen.extra33.findViewWithTag("portfolio-holding-1118:"+firstId));assertFalse(screen.extra33.findViewWithTag("portfolio-next-page-1118").isEnabled());
+                assertTrue(row.findViewWithTag("portfolio-holding-toggle-1118").performClick());
+                assertTrue(row.findViewWithTag("portfolio-holding-edit-1118").performClick());
+            });
+            // The real edit form remains reachable in the grouped page; cancel without changing the ledger.
+            clickDialogText1118(inst,screen.tr36("Anulează","Cancel"));
+            inst.waitForIdleSync();
+            inst.runOnMainSync(()->{
+                android.view.View row=screen.extra33.findViewWithTag("portfolio-holding-1118:"+lastId);assertNotNull(row);
+                assertTrue(row.findViewWithTag("portfolio-holding-sell-1118").performClick());
+            });
+            clickDialogText1118(inst,screen.tr36("Anulează","Cancel"));
+            inst.waitForIdleSync();
+            inst.runOnMainSync(()->{
+                android.view.View row=screen.extra33.findViewWithTag("portfolio-holding-1118:"+lastId);assertNotNull(row);
+                assertTrue(row.findViewWithTag("portfolio-holding-delete-1118").performClick());
+            });
+            clickDialogText1118(inst,screen.tr36("Șterge","Delete"));
+            for(int i=0;i<100&&ledger.visible("hold33").length()!=52;i++)android.os.SystemClock.sleep(100);
+            assertEquals(52,ledger.visible("hold33").length());
+            waitPanel1118(inst,screen,Spot.HOLDINGS_1118,"portfolio-holdings-list-1118");
+            // Refresh stays on the dedicated page and uses the updated ledger, not the old snapshot.
+            for(int n=0;n<100;n++){
+                java.util.concurrent.atomic.AtomicBoolean ready=new java.util.concurrent.atomic.AtomicBoolean();
+                inst.runOnMainSync(()->{android.view.ViewGroup list=(android.view.ViewGroup)screen.extra33.findViewWithTag("portfolio-holdings-list-1118");ready.set(list!=null&&list.getChildCount()==17);});
+                if(ready.get())break;android.os.SystemClock.sleep(100);
+            }
+            inst.runOnMainSync(()->{
+                assertEquals(17,((android.view.ViewGroup)screen.extra33.findViewWithTag("portfolio-holdings-list-1118")).getChildCount());
+                assertNull(screen.extra33.findViewWithTag("portfolio-holding-1118:"+lastId));
+                assertTrue(screen.extra33.findViewWithTag("portfolio-back-1118").performClick());
+            });
+            waitPanel1118(inst,screen,0,"portfolio-holdings-card-1118");
+            inst.runOnMainSync(()->{
+                assertTrue(hasText(screen.extra33.findViewWithTag("portfolio-holdings-card-1118"),screen.countPortfolio1118(52,false)));
+                assertTrue(screen.extra33.findViewWithTag("portfolio-open-sales-1118").performClick());
+            });
+            waitPanel1118(inst,screen,Spot.SALES_1118,"portfolio-sale-1118:0");
+            inst.runOnMainSync(()->{assertNull(screen.extra33.findViewWithTag("portfolio-holdings-list-1118"));assertNotNull(screen.extra33.findViewWithTag("portfolio-sale-1118:0"));});
+            inst.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
+            waitPanel1118(inst,screen,0,"portfolio-holdings-card-1118");
+            assertEquals(1,ledger.visible("sales38").length());
+        }finally{inst.runOnMainSync(screen::finish);inst.waitForIdleSync();context.getSystemService(JobScheduler.class).cancelAll();}
+    }
+    private void waitPanel1118(android.app.Instrumentation inst,Spot screen,int panel,String tag)throws Exception{
+        for(int n=0;n<150;n++){
+            java.util.concurrent.atomic.AtomicBoolean loaded=new java.util.concurrent.atomic.AtomicBoolean();
+            inst.runOnMainSync(()->{if(screen.extra33!=null&&screen.portfolioPanel1118==panel&&screen.renderedPortfolioPanel1118==panel){android.view.View v=screen.extra33.findViewWithTag(tag);loaded.set(v!=null&&v.getWidth()>0);}});
+            if(loaded.get()){inst.waitForIdleSync();return;}android.os.SystemClock.sleep(100);
+        }fail("Portfolio panel did not render: "+tag);
+    }
+    private void clickDialogText1118(android.app.Instrumentation inst,String text)throws Exception{
+        for(int i=0;i<75;i++){
+            android.view.accessibility.AccessibilityNodeInfo root=inst.getUiAutomation().getRootInActiveWindow();
+            if(root!=null){for(android.view.accessibility.AccessibilityNodeInfo node:root.findAccessibilityNodeInfosByText(text)){
+                if(node.getText()!=null&&text.equalsIgnoreCase(node.getText().toString())&&node.isClickable()&&node.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)){inst.waitForIdleSync();return;}
+            }}
+            android.os.SystemClock.sleep(100);
+        }fail("Dialog action not found: "+text);
+    }
+    private void savePortfolioShot1118(android.graphics.Bitmap bitmap,String filename)throws Exception{
+        assertNotNull(bitmap);try(java.io.OutputStream out=context.openFileOutput(filename,Context.MODE_PRIVATE)){assertTrue(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,out));}finally{bitmap.recycle();}
+    }
     private void waitCharts1117(android.app.Instrumentation inst,Spot screen,String unit)throws Exception{
         for(int n=0;n<150;n++){
             java.util.concurrent.atomic.AtomicBoolean loaded=new java.util.concurrent.atomic.AtomicBoolean();

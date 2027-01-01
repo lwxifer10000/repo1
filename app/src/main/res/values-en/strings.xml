@@ -9,4 +9,21 @@
     <string name="portfolio_history_detail_1117">%1$s · %2$s\nInvested capital: %3$s</string>
     <string name="portfolio_history_value_1117">● Value</string>
     <string name="portfolio_history_capital_1117">● Invested capital</string>
+    <string name="portfolio_holdings_1118">My holdings</string>
+    <string name="portfolio_open_holdings_1118">View holdings</string>
+    <string name="portfolio_sales_1118">Sales history</string>
+    <string name="portfolio_open_sales_1118">View history</string>
+    <string name="portfolio_back_1118">‹ Back to portfolio</string>
+    <string name="portfolio_empty_holdings_1118">No holdings yet.</string>
+    <string name="portfolio_empty_sales_1118">No sales yet.</string>
+    <string name="portfolio_expanded_1118">Expanded</string>
+    <string name="portfolio_collapsed_1118">Collapsed</string>
+    <plurals name="portfolio_holdings_count_1118">
+        <item quantity="one">%d holding</item>
+        <item quantity="other">%d holdings</item>
+    </plurals>
+    <plurals name="portfolio_sales_count_1118">
+        <item quantity="one">%d sale</item>
+        <item quantity="other">%d sales</item>
+    </plurals>
 </resources>

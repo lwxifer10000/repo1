@@ -2,7 +2,7 @@ plugins { id 'com.android.application' version '9.5.3' }
 android {
  namespace 'ro.spotpatru'
  compileSdk = (project.findProperty("metalCompileSdk") ?: "37").toInteger()
- defaultConfig { applicationId 'ro.spotpatru'; minSdk 26; targetSdk 37; versionCode 116; versionName '11.17'; testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner' }
+ defaultConfig { applicationId 'ro.spotpatru'; minSdk 26; targetSdk 37; versionCode 117; versionName '11.18'; testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner' }
  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
  signingConfigs {
    if (System.getenv('METAL_KEYSTORE') && System.getenv('METAL_STORE_PASSWORD') && System.getenv('METAL_KEY_ALIAS') && System.getenv('METAL_KEY_PASSWORD')) {
