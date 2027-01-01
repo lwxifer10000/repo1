@@ -1,0 +1,92 @@
+name: Metal Prices 11.24 focused functional audit
+on:
+  push:
+    branches: [metal-prices-11.24-functional-audit]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  emulator:
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [36, 37]
+    runs-on: ubuntu-latest
+    timeout-minutes: 28
+    env:
+      DEVICE_API: ${{ matrix.api }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install Android SDK and AVD
+        run: |
+          echo "621008afc4f5d59357fcf06ffa644dd5aade5e091bdc363742710445f73cdaf8  gradle/wrapper/gradle-wrapper.jar" | sha256sum -c -
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/metal-avd" ANDROID_USER_HOME="$RUNNER_TEMP/metal-android"
+          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_USER_HOME=$ANDROID_USER_HOME" >> "$GITHUB_ENV"
+          mkdir -p "$ANDROID_AVD_HOME" "$ANDROID_USER_HOME"
+          manager="$(find "${ANDROID_HOME}" -type f -name sdkmanager -print -quit)"
+          test -n "$manager"
+          image="system-images;android-${DEVICE_API};google_apis;x86_64"
+          target="android-${DEVICE_API}"
+          if [ "$DEVICE_API" = 37 ]; then
+            target="android-37.0"
+            list="$RUNNER_TEMP/metal-sdk-packages.txt"
+            "$manager" --list > "$list"
+            image=""
+            for tag in default google_apis google_apis_ps16k; do
+              candidate="system-images;${target};${tag};x86_64"
+              if grep -F "$candidate " "$list" >/dev/null; then image="$candidate"; break; fi
+            done
+            if [ -z "$image" ]; then echo "::error::No Android 17 x86_64 system image found"; grep -F "system-images;android-37" "$list" || true; exit 1; fi
+          fi
+          echo "Selected system image: $image"
+          "${manager}" "platforms;android-37.0" "build-tools;37.0.0" "platform-tools" "emulator" "$image"
+          avd="$(dirname "$manager")/avdmanager"
+          mkdir -p "$ANDROID_AVD_HOME" "$ANDROID_USER_HOME"
+          avd_path="$ANDROID_AVD_HOME/metal-validation.avd"
+          echo no | "$avd" create avd --force --name metal-validation --path "$avd_path" --package "$image"
+          test -f "$avd_path/config.ini"
+          if [ ! -f "$ANDROID_AVD_HOME/metal-validation.ini" ]; then
+            printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=%s\n' "$avd_path" "$target" > "$ANDROID_AVD_HOME/metal-validation.ini"
+          fi
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx metal-validation
+          test -e /dev/kvm
+          sudo chmod a+rw /dev/kvm
+      - name: Launch emulator and execute regression tests
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          adb start-server
+          emulator -avd metal-validation -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect -memory 2048 > /tmp/metal-emulator.log 2>&1 &
+          pid=$!
+          trap 'adb emu kill || true; tail -100 /tmp/metal-emulator.log' EXIT
+          for i in $(seq 1 100); do
+            kill -0 "$pid" || { echo "::error::Emulator exited before boot"; exit 1; }
+            if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ]; then break; fi
+            sleep 3
+          done
+          test "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1
+          echo "Emulator API: $(adb shell getprop ro.build.version.sdk)"
+          test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = "$DEVICE_API"
+          adb shell input keyevent 82
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+          bash gradlew --no-daemon -Pandroid.testInstrumentationRunnerArguments.class=ro.spotpatru.FunctionalAudit1124Test :app:connectedDebugAndroidTest
+      - name: Upload device test reports
+        if: always()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4
+        with:
+          name: metal-prices-functional-audit-api-${{ matrix.api }}
+          path: |
+            app/build/reports/metal-device/
+            app/build/reports/androidTests/
+            app/build/outputs/androidTest-results/
+            /tmp/metal-emulator.log
+          if-no-files-found: warn
