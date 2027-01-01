@@ -18,7 +18,7 @@
     <string name="futures_dropdown" translatable="false">%1$s · %2$s=F  ▾</string>
     <string name="ounce_conversion">1 oz = 31,1034768 g</string>
     <string name="quote_time_status">Ora cotației: %1$s\n%2$s</string>
-    <string name="cached_fx_status">%1$s · FX salvat</string>
+    <string name="quote_fx_status">%1$s%2$s</string>
     <string name="daily_futures_label">Futures · ultimele 7 sesiuni · %1$s/g</string>
     <string name="fresh_count">Actuale: %1$d/4</string>
     <string name="futures_caption">Yahoo Finance · contracte futures · %1$s/g</string>
