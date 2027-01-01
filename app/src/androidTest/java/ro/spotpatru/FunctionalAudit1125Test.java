@@ -251,12 +251,12 @@ public class FunctionalAudit1125Test {
         }
         reopen();assertEquals(0,screen.provider);assertEquals("RON",screen.currency);
     }
-    @Test public void optionalApiKeyRemovalAndSettingsAbout(){
+    @Test public void optionalApiKeyRemovalAndSettingsAbout()throws Exception{
         // Synthetic key belongs to a nonselected provider while fallback is disabled; never sent.
         assertTrue(KeyVault.save(prefs,4,"audit-key-not-for-network"));
         launch();nav(3);button("Optional GoldPrice.dev key");expectDialog("GoldPrice.dev");
         dialog("Save");assertEquals("",KeyVault.read(prefs,4));
-        button("About");expectDialog("Metal Prices");expectDialog("11.26");dialog("Close");
+        button("About");expectDialog("Metal Prices");expectDialog(context.getPackageManager().getPackageInfo(context.getPackageName(),0).versionName);dialog("Close");
         reopen();nav(3);assertEquals("",KeyVault.read(prefs,4));
     }
     private void picker(String action,String mime,String label){
