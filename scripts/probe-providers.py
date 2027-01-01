@@ -7,7 +7,7 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self,*args,**kwargs): return None
 opener=urllib.request.build_opener(NoRedirect())
 def get(url):
-    req=urllib.request.Request(url,headers={"User-Agent":"MetalPrices/11.15 (health check)","Accept":"application/json"})
+    req=urllib.request.Request(url,headers={"User-Agent":"MetalPrices/11.16 (health check)","Accept":"application/json"})
     with opener.open(req,timeout=15) as f:
         data=f.read(8_000_001)
         if len(data)>8_000_000: raise ValueError("response size")

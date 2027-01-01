@@ -1,7 +1,7 @@
 <resources>
     <string name="license_footer" translatable="false">Metal Prices · GPL-3.0</string>
     <string name="wordmark" translatable="false">METAL PRICES</string>
-    <string name="about_version" translatable="false">Metal Prices 11.15 Stable · GPL-3.0</string>
+    <string name="about_version" translatable="false">Metal Prices 11.16 Stable · GPL-3.0</string>
     <string name="checked_prefix" translatable="false">✓  %1$s</string>
     <string name="checked_suffix" translatable="false">%1$s   ✓</string>
     <string name="dropdown_label" translatable="false">%1$s ▾</string>

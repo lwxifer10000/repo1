@@ -9,8 +9,9 @@ final class PortfolioViewData {
     final HistoryGraph historyGraph;
     final PortfolioMetrics metrics;
     final double realized,fx;
-    private PortfolioViewData(JSONArray holdings,JSONArray sales,JSONArray history,PortfolioMetrics metrics,double realized,double fx){
-        this.holdings=holdings;this.sales=sales;this.historyGraph=new HistoryGraph(history);this.metrics=metrics;this.realized=realized;this.fx=fx;
+    final double[] currencyFx;
+    private PortfolioViewData(JSONArray holdings,JSONArray sales,JSONArray history,PortfolioMetrics metrics,double realized,double fx,double[] currencyFx){
+        this.holdings=holdings;this.sales=sales;this.historyGraph=new HistoryGraph(history);this.metrics=metrics;this.realized=realized;this.fx=fx;this.currencyFx=currencyFx;
     }
     static final class HistoryGraph{
         final double[] values,costs; final long[] times;
@@ -43,6 +44,6 @@ final class PortfolioViewData {
             double realized=MoneyMath.realized(sold);
             double[] marks=new double[4];boolean[] fresh=new boolean[4];
             for(int i=0;i<marks.length;i++){marks[i]=QuoteEngine.price(prefs,snap,QuoteEngine.METALS[i],"RON",false,at);fresh[i]=QuoteEngine.positive(QuoteEngine.price(prefs,snap,QuoteEngine.METALS[i],"RON",true,at));}
-            return new PortfolioViewData(holding,sold,history,PortfolioMetrics.compute(holding,marks,fresh),realized,QuoteEngine.ronFx(snap,unit));
+            return new PortfolioViewData(holding,sold,history,PortfolioMetrics.compute(holding,marks,fresh),realized,QuoteEngine.ronFx(snap,unit),new double[]{QuoteEngine.ronFx(snap,"RON"),QuoteEngine.ronFx(snap,"EUR"),QuoteEngine.ronFx(snap,"USD")});
     }
 }

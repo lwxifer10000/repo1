@@ -459,4 +459,58 @@ public class DeviceRegressionTest {
             screen.show33(2);assertTrue(screen.nav33.getChildAt(2).isSelected());screen.show33(3);assertTrue(screen.nav33.getChildAt(3).isSelected());screen.show33(0);
         });}finally{inst.runOnMainSync(screen::finish);inst.waitForIdleSync();}
     }
+    @Test public void portfolioMetalTotalsRenderAllHoldingsAndSwitchCurrencies() throws Exception {
+        JSONArray fixtures=new JSONArray();
+        for(int n=0;n<36;n++)fixtures.put(holding(0).put("g",2).put("p",500));
+        for(int m=1;m<4;m++)fixtures.put(holding(m).put("p",1000));
+        ledger.restore(new JSONObject().put("hold33",fixtures));
+        prefs.edit().putString("portfolio42","RON").putBoolean("bg47",false).putBoolean("auto44",false).commit();
+        setQuotes(31.1034768,QuoteEngine.now());
+        android.app.Instrumentation inst=InstrumentationRegistry.getInstrumentation();
+        Spot screen=(Spot)inst.startActivitySync(new Intent(context,Spot.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        try{
+            waitReady(inst,screen);inst.waitForIdleSync();
+            inst.runOnMainSync(()->screen.show33(1));
+            String[] units={"RON","EUR","USD"};double[] rates={1,.2,1.0/4.5};
+            for(int step=0;step<units.length;step++){
+                final String unit=units[step];
+                final double rate=rates[step];
+                if(step!=0)inst.runOnMainSync(()->{
+                    android.view.View button=screen.extra33.findViewWithTag("portfolio-currency-"+unit);
+                    assertNotNull(button);assertTrue(button.performClick());
+                });
+                String expected=String.format(java.util.Locale.getDefault(),"%,.2f %s",162*rate,unit);
+                boolean done=false;
+                for(int n=0;n<150;n++){
+                    java.util.concurrent.atomic.AtomicBoolean loaded=new java.util.concurrent.atomic.AtomicBoolean();
+                    inst.runOnMainSync(()->{
+                        android.view.View gold=screen.extra33.findViewWithTag("portfolio-metal-total-XAU");
+                        loaded.set(gold!=null&&hasText(gold,expected));
+                    });
+                    if(loaded.get()){done=true;break;}android.os.SystemClock.sleep(100);
+                }
+                assertTrue("Gold total must include entries beyond the first page in "+unit,done);
+                inst.runOnMainSync(()->{
+                    android.view.View summary=screen.extra33.findViewWithTag("portfolio-summary-1116");
+                    assertNotNull(summary);
+                    android.view.View section=summary.findViewWithTag("portfolio-metal-totals-1116");
+                    assertNotNull(section);
+                    assertTrue(summary.findViewWithTag("portfolio-currency-"+unit).isSelected());
+                    android.view.View gold=section.findViewWithTag("portfolio-metal-total-XAU");
+                    assertTrue(hasText(gold,Spot.grossWeight1116(72,java.util.Locale.getDefault())));
+                    assertTrue(hasText(gold,String.format(java.util.Locale.getDefault(),"%.2f%%",162.0/297*100)));
+                    for(int m=1;m<4;m++){
+                        android.view.View metal=section.findViewWithTag("portfolio-metal-total-"+QuoteEngine.METALS[m]);
+                        assertNotNull(metal);assertTrue(hasText(metal,String.format(java.util.Locale.getDefault(),"%,.2f %s",45*rate,unit)));
+                        assertTrue(hasText(metal,Spot.grossWeight1116(10,java.util.Locale.getDefault())));
+                    }
+                    assertTrue(hasText(summary,String.format(java.util.Locale.getDefault(),"%,.2f %s",297*rate,unit)));
+                    assertTrue(hasText(summary,String.format(java.util.Locale.getDefault(),"%,.2f %s",39*1250*rate,unit)));
+                    assertTrue("Row remains inside scrollable summary",gold.getWidth()<=summary.getWidth());
+                    assertTrue("Accessible row describes its total",gold.getContentDescription().toString().contains(expected));
+                });
+            }
+            assertEquals(39,ledger.visible("hold33").length());
+        }finally{inst.runOnMainSync(screen::finish);inst.waitForIdleSync();context.getSystemService(JobScheduler.class).cancelAll();}
+    }
 }

@@ -1,4 +1,4 @@
-# Metal Prices 11.15 Stable — candidate
+# Metal Prices 11.16 Stable — candidate
 Native Android FOSS application for Au, Ag, Pd and Pt quotes, precious-metal calculators, portfolio, alerts, sales and historical futures charts. GPL-3.0-only. No gemstone evaluation or AI service integrations. In-app GitHub update checks remain removed.
 
 The earlier 11.13 candidate increments versionCode to 112 and uses versionName 11.13. The source branch is dedicated to validation; the existing 11.12 Stable APK and tag remain unchanged. The application ID, encrypted ledger format, settings keys, attachment storage, backup schema and permanent signing identity remain unchanged. No signing or publication occurs in validation workflows. Reusable CI checks validate the APK package, version, target SDK, debuggable flag and unsigned state. The upgrade fixture derives its expected version from Gradle; signing/publication remain separate authorized operations.
@@ -16,7 +16,7 @@ JDK 17, Android SDK 37, Android Gradle Plugin 9.5.3, checksum-pinned Gradle wrap
 ```sh
 bash gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleRelease
 ```
-The 11.15 candidate uses versionCode 114. The release APK is unsigned unless the existing production keystore is supplied via `METAL_KEYSTORE`, `METAL_STORE_PASSWORD`, `METAL_KEY_ALIAS`, and `METAL_KEY_PASSWORD`. Never publish the CI debug APK. Existing debug-signed installs may require certificate-compatible signing or a verified export/reinstall/restore migration. Validation workflows never publish releases. Prior published tags are immutable; validation does not automatically publish. Release publication requires a new version and verified permanent key.
+The 11.16 candidate uses versionCode 115. The release APK is unsigned unless the existing production keystore is supplied via `METAL_KEYSTORE`, `METAL_STORE_PASSWORD`, `METAL_KEY_ALIAS`, and `METAL_KEY_PASSWORD`. Never publish the CI debug APK. Existing debug-signed installs may require certificate-compatible signing or a verified export/reinstall/restore migration. Validation workflows never publish releases. Prior published tags are immutable; validation does not automatically publish. Release publication requires a new version and verified permanent key.
 
 Quotes are attributed per metal; source dates and fetch dates differ. The app preserves cached values for offline use but evaluates alerts only on verified fresh data. Daily benchmark and futures prices are not live spot prices. Jobs can be delayed by Android. The ledger migrates legacy preferences to authenticated encrypted SQLite storage. Portable encrypted JSON backup is optional, and the password cannot be recovered. Backup includes holdings, sales, price alerts, portfolio history, selected non-secret settings and readable attachments (up to 24 MiB). API credentials are stored in Android Keystore-protected envelopes and never exported. Export a verified backup before testing updates and record the signing certificate.
 
@@ -75,3 +75,9 @@ The owner authorized configuration of the four private secrets in the GitHub Act
 - The daily provider-health workflow produces sanitized diagnostics when present on the default branch; it needs time to accumulate evidence and does not guarantee provider uptime. Credentialed live checks require authorized secrets. Independent security review and real-device tests remain necessary for a production assurance claim.
 
 - A valid provider update now also repairs pre-existing invalid future timestamps in the cache (such as after changing the system clock). Reconnection recovers in both foreground and background without bypassing per-provider rate limits.
+
+### 11.16 Stable — candidate
+
+- Portfolio summary adds gross weight, purity-adjusted market value and portfolio share by metal, with the original history, allocation chart, currency selector and all holding tools retained. The whole ledger is aggregated off the UI thread, not just its visible page.
+- All currency amounts in the summary use the same detached quote/FX snapshot. Missing quotes show unavailable amounts (never a misleading zero); available metal totals and weights remain visible. Shares are only shown when the complete portfolio can be valued. Cached quotes remain identified.
+- The new display makes no changes to holdings, database schema, backup formats or the release signing identity. CI validates the actual 11.15 Stable APK upgrade using a disposable test certificate.
