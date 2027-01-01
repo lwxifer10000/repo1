@@ -57,6 +57,37 @@ public class Consolidation1115Test {
             assertEquals(RefreshCoordinator.State.COMPLETE,c.run(p,"a",15,true,true,loader).state);assertEquals(2,loads.get());
         }finally{c.closeForTest();}
     }
+    @Test public void validUpdatesRecoverFromFutureDatedLegacyCache()throws Exception{
+        android.content.SharedPreferences p=new EngineTest().prefs();long t=QuoteEngine.now(),future=t+24*QuoteEngine.HOUR;
+        JSONObject poisoned=new JSONObject().put("source",1).put("usd",2000).put("market",future).put("fetched",future);
+        JSONObject badFx=new JSONObject().put("RON",7).put("EUR",1.2).put("market",future).put("fetched",future);
+        p.edit().putString(QuoteEngine.CACHE,new JSONObject().put("metals",new JSONObject().put("XAU",poisoned)).put("fx",badFx).toString()).apply();
+        JSONObject good=new JSONObject().put("source",1).put("usd",1000).put("market",t).put("fetched",t);
+        JSONObject goodFx=new JSONObject().put("RON",4.5).put("EUR",.9).put("market",t).put("fetched",t);
+        // Bad or absent updates must not erase the existing display cache.
+        QuoteEngine.merge(p,new JSONObject().put("metals",new JSONObject().put("XAU",poisoned)));
+        assertEquals(2000,QuoteEngine.entry(p,"XAU").getDouble("usd"),0);
+        QuoteEngine.merge(p,new JSONObject().put("metals",new JSONObject().put("XAU",good)).put("fx",goodFx));
+        assertEquals(1000,QuoteEngine.entry(p,"XAU").getDouble("usd"),0);assertEquals(4.5,QuoteEngine.snapshot(p).ron,0);
+        assertTrue(QuoteEngine.positive(QuoteEngine.price(p,"XAU","RON",true)));
+        JSONObject older=new JSONObject(good.toString()).put("market",t-1000).put("usd",500);
+        QuoteEngine.merge(p,new JSONObject().put("metals",new JSONObject().put("XAU",older)));
+        assertEquals(1000,QuoteEngine.entry(p,"XAU").getDouble("usd"),0);
+    }
+    @Test public void automaticReconnectDoesNotWaitForOfflineBackoff()throws Exception{
+        android.content.SharedPreferences p=new EngineTest().prefs();AtomicLong clock=new AtomicLong(1000);RefreshCoordinator c=new RefreshCoordinator(clock::get);AtomicInteger loads=new AtomicInteger();
+        long t=QuoteEngine.now();JSONObject metals=new JSONObject();for(String code:QuoteEngine.METALS)metals.put(code,new JSONObject().put("source",1).put("usd",1000).put("market",t).put("fetched",t));
+        JSONObject result=new JSONObject().put("metals",metals).put("fx",new JSONObject().put("RON",4.5).put("EUR",.9).put("market",t).put("fetched",t));
+        RefreshCoordinator.Loader loader=b->{loads.incrementAndGet();return result;};
+        try{assertEquals(RefreshCoordinator.Reason.OFFLINE,c.run(p,"a",15,false,false,loader).reason);
+            clock.addAndGet(100);assertEquals(RefreshCoordinator.State.COMPLETE,c.run(p,"a",15,false,true,loader).state);assertEquals(1,loads.get());
+            clock.addAndGet(100);c.run(p,"a",15,false,true,loader);assertEquals(1,loads.get());
+        }finally{c.closeForTest();}
+    }
+    @Test public void providerRejectsNegativeMarketTime()throws Exception{
+        JSONObject out=Quotes.usd(1,"",(url,header,key)->new JSONObject().put("price",1000).put("updatedAt",url.endsWith("XAU")?-1:QuoteEngine.now()/1000));
+        assertFalse(out.has("XAU"));assertEquals(3,out.length());
+    }
     @Test public void chartDecimationPreservesBothExtremaAndEndpoints()throws Exception{
         JSONArray rows=new JSONArray();for(int i=1;i<=20000;i++)rows.put(new JSONObject().put("time",i*900000L).put("value",i==12341?999999:i==19000?1:100).put("cost",i==3421?888888:i==8412?2:80));
         PortfolioViewData.HistoryGraph g=new PortfolioViewData.HistoryGraph(rows);

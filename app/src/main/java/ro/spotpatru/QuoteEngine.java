@@ -128,8 +128,8 @@ final class QuoteEngine {
             if(!BACKOFF.allowed(source,monotonic())||ProviderBackoff.revision(prefs,source)!=revisions[source])continue;
             final boolean[] failed={false};
             try{Quotes.usd(source,tokens[source]==null?"":tokens[source],(url,header,key)->Quotes.request(url,header,key,budget),
-                incoming->{for(String code:METALS){JSONObject q=incoming.optJSONObject(code);if(q==null)continue;JSONObject chosen=results.optJSONObject(code);
-                    if(chosen==null||(!fresh(chosen,now())&&fresh(q,now())&&preferred!=5)||(!fresh(chosen,now())&&!fresh(q,now())&&preferred!=5&&newer(q,chosen)))results.put(code,q);}
+                incoming->{long at=now();for(String code:METALS){JSONObject q=incoming.optJSONObject(code);if(!validQuote(q,at))continue;JSONObject chosen=results.optJSONObject(code);
+                    if(!validQuote(chosen,at)||(!fresh(chosen,at)&&fresh(q,at)&&preferred!=5)||(!fresh(chosen,at)&&!fresh(q,at)&&preferred!=5&&newer(q,chosen)))results.put(code,q);}
                     budget.publish(response);
                 },error->{if(!failed[0]){failed[0]=true;BACKOFF.failed(prefs,source,revisions[source],monotonic(),now(),error);}else if(error instanceof Quotes.HttpError&&((Quotes.HttpError)error).stopProvider())BACKOFF.failed(prefs,source,revisions[source],monotonic(),now(),error);});
                 if(!failed[0])BACKOFF.succeeded(prefs,source,revisions[source]);
@@ -154,8 +154,11 @@ final class QuoteEngine {
         if(incoming==null)return;long at=now();
         JSONObject snapshot=read(p),saved=obj(snapshot,"metals"),got=obj(incoming,"metals");
         for(String code:METALS){JSONObject q=got.optJSONObject(code);if(!validQuote(q,at))continue;
-            JSONObject old=saved.optJSONObject(code);if(newer(q,old))saved.put(code,q);}
-        snapshot.put("metals",saved);JSONObject newFx=incoming.optJSONObject("fx");if(validFx(newFx,at)&&newer(newFx,snapshot.optJSONObject("fx")))snapshot.put("fx",newFx);
+            JSONObject old=saved.optJSONObject(code);
+            // Earlier versions or a wall-clock correction can leave an invalid future-dated cache.
+            // Keep it for offline display until a valid replacement actually arrives.
+            if(!validQuote(old,at)||newer(q,old))saved.put(code,q);}
+        snapshot.put("metals",saved);JSONObject newFx=incoming.optJSONObject("fx"),oldFx=snapshot.optJSONObject("fx");if(validFx(newFx,at)&&(!validFx(oldFx,at)||newer(newFx,oldFx)))snapshot.put("fx",newFx);
         p.edit().putString(CACHE,snapshot.toString()).apply();
     }
     static String status(SharedPreferences p,String code,String[] sources,boolean ro){

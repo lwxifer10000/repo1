@@ -51,7 +51,7 @@ final class Quotes {
     }
     static void put(JSONObject out,String code,double value,Object timestamp,int source)throws JSONException{
         long market=QuoteEngine.parseTime(timestamp),now=QuoteEngine.now();
-        if(!QuoteEngine.positive(value)||market>now+300000)return;
+        if(!QuoteEngine.positive(value)||market<0||market>now+300000)return;
         out.put(code,new JSONObject().put("usd",value).put("market",market).put("fetched",now).put("source",source));
     }
     static JSONObject usd(int source,String key)throws Exception{return usd(source,key,Quotes::request);}

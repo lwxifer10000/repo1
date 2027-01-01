@@ -63,8 +63,10 @@ final class RefreshCoordinator {
                 last=State.UNAVAILABLE;lastReason=Reason.OFFLINE;return new Result(last,Math.max(1000,delay(failures,minutes)-Math.max(0,now-completed)),lastReason);
             }
             if(same&&completed>=0){long age=Math.max(0,now-completed),wait=delay(failures,minutes)-age;
-                boolean reconnect=online&&force&&lastReason==Reason.OFFLINE;
-                if((!reconnect&&(completed>=arrived||age<MANUAL_COOLDOWN))||(!force&&wait>0))return new Result(last,Math.max(1000,wait),lastReason);
+                // A validated network return should recover promptly in background as well as foreground.
+                // Provider-specific backoff remains enforced independently by QuoteEngine.
+                boolean reconnect=lastReason==Reason.OFFLINE;
+                if(!reconnect&&(completed>=arrived||age<MANUAL_COOLDOWN||(!force&&wait>0)))return new Result(last,Math.max(1000,wait),lastReason);
             }
             if(!force&&(!same&&completed<0||same&&failures==0)&&!QuoteEngine.needs(p,minutes)&&!QuoteEngine.fxDue(p,QuoteEngine.now()))return new Result(State.CACHED,Math.max(1000,QuoteEngine.dueIn(p,minutes,QuoteEngine.now())));
             if(!same){config=requested;failures=0;}
