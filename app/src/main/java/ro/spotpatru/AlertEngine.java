@@ -32,29 +32,39 @@ final class AlertEngine {
             nm.createNotificationChannel(new NotificationChannel(CHANNEL,"Metal Prices",NotificationManager.IMPORTANCE_DEFAULT));
             NotificationChannel channel=nm.getNotificationChannel(CHANNEL);if(channel==null||channel.getImportance()==NotificationManager.IMPORTANCE_NONE)return;
             QuoteEngine.Snapshot snap=QuoteEngine.snapshot(p);long at=QuoteEngine.now();JSONArray alerts=ledger.visible("alerts33");boolean changed=false;boolean romanian="ro".equals(context.getSharedPreferences("language39",0).getString("lang","ro"));
+            // One durable intent batch before any notifications; never rewrite the whole ledger per hit.
+            java.util.ArrayList<Pending> pending=new java.util.ArrayList<>();
             for(int i=0;i<alerts.length();i++){JSONObject x=alerts.optJSONObject(i);if(x==null||!x.optBoolean("on"))continue;
                 int m=x.optInt("m",-1);if(m<0||m>=QuoteEngine.METALS.length)continue;
-                String unit=x.optString("unit47","RON");if(!java.util.Arrays.asList(QuoteEngine.UNITS).contains(unit))continue;
-                if(!targetFresh(x,snap,at))continue;
+                String unit=x.optString("unit47","RON");if(!java.util.Arrays.asList(QuoteEngine.UNITS).contains(unit)||!targetFresh(x,snap,at))continue;
                 double q=QuoteEngine.price(p,snap,QuoteEngine.METALS[m],unit,true,at),threshold=target(x,snap);
                 if(!QuoteEngine.positive(q)||!QuoteEngine.positive(threshold))continue;
                 boolean met=hit(x.optBoolean("above"),q,threshold),fired=x.optBoolean("fired");
                 try{
-                    if(met&&!fired){String key=x.getString("id119"),tag="price:"+key;int id=key.hashCode();
-                        // Durable pending state before side effects: on restart re-use the same notification identity.
-                        boolean recovery=x.optBoolean("pending1112");if(!recovery){x.put("pending1112",true);ledger.write("alerts33",new JSONArray(alerts.toString()));}
-                        boolean active=false;if(recovery)for(android.service.notification.StatusBarNotification n:nm.getActiveNotifications())
-                            if(id==n.getId()&&tag.equals(n.getTag())){active=true;break;}
-                        if(!active){String title=NAMES[m]+" · "+(romanian?"Prag atins":"Target reached");
-                            Intent intent=new Intent(context,Spot.class).setData(android.net.Uri.parse("metal-prices:alert/"+key));
-                            PendingIntent pi=PendingIntent.getActivity(context,id,intent,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
-                            nm.notify(tag,id,new Notification.Builder(context,CHANNEL).setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle(title).setContentText(String.format(romanian?java.util.Locale.forLanguageTag("ro-RO"):java.util.Locale.ENGLISH,"%.2f %s/g",q,unit)).setContentIntent(pi).setVisibility(Notification.VISIBILITY_PRIVATE).setOnlyAlertOnce(recovery).setAutoCancel(true).build());
-                        }
-                        x.put("fired",true);x.remove("pending1112");changed=true;}
+                    if(met&&!fired){boolean recovery=x.optBoolean("pending1112");String key=x.getString("id119");if(!recovery){x.put("pending1112",true);changed=true;}pending.add(new Pending(x,key,m,unit,q,recovery));}
                     else if(!met&&(fired||x.optBoolean("pending1112"))){x.put("fired",false);x.remove("pending1112");changed=true;}
-                }catch(Exception e){android.util.Log.w("MetalPrices","Alert unavailable",e);}
+                }catch(JSONException e){android.util.Log.w("MetalPrices","Invalid alert record");}
             }
-            if(changed)ledger.write("alerts33",alerts);
+            if(changed){JSONArray batch=new JSONArray();for(int i=0;i<alerts.length();i++)batch.put(alerts.optJSONObject(i));ledger.write("alerts33",batch);}
+            if(pending.isEmpty())return;
+            java.util.HashSet<String> active=new java.util.HashSet<>();
+            if(pending.stream().anyMatch(x->x.recovery))for(android.service.notification.StatusBarNotification n:nm.getActiveNotifications())active.add(n.getTag()+":"+n.getId());
+            boolean delivered=false;
+            for(Pending item:pending){if(Thread.currentThread().isInterrupted())break;try{
+                String tag="price:"+item.key;int id=item.key.hashCode();
+                if(!item.recovery||!active.contains(tag+":"+id)){
+                    String title=NAMES[item.m]+" · "+(romanian?"Prag atins":"Target reached");
+                    Intent intent=new Intent(context,Spot.class).setData(android.net.Uri.parse("metal-prices:alert/"+item.key));
+                    PendingIntent pi=PendingIntent.getActivity(context,id,intent,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
+                    nm.notify(tag,id,new Notification.Builder(context,CHANNEL).setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle(title).setContentText(String.format(romanian?java.util.Locale.forLanguageTag("ro-RO"):java.util.Locale.ENGLISH,"%.2f %s/g",item.quote,item.unit)).setContentIntent(pi).setVisibility(Notification.VISIBILITY_PRIVATE).setOnlyAlertOnce(item.recovery).setAutoCancel(true).build());
+                }
+                item.row.put("fired",true);item.row.remove("pending1112");delivered=true;
+            }catch(Exception e){android.util.Log.w("MetalPrices","Alert unavailable");}}
+            if(delivered)ledger.write("alerts33",alerts);
         }
+    }
+    private static final class Pending{
+        final JSONObject row;final String key,unit;final int m;final double quote;final boolean recovery;
+        Pending(JSONObject row,String key,int m,String unit,double quote,boolean recovery){this.row=row;this.key=key;this.m=m;this.unit=unit;this.quote=quote;this.recovery=recovery;}
     }
 }

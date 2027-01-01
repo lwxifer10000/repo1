@@ -64,3 +64,12 @@ The owner authorized configuration of the four private secrets in the GitHub Act
 - Stable document identifiers, report year, selected tab and pagination survive Activity recreation; corrupted or missing attachments report failure instead of silently appearing empty.
 - Alerts load asynchronously in pages. Manual refresh uses the same quota/cooldown protections as scheduled refresh, and results distinguish offline, provider failure and FX-only success.
 - Shared intraday Yahoo requests across currencies, retained cached trends, and clock-rollback-safe retry scheduling. No changes to application identity or stable signing configuration.
+
+### 11.15 Stable — candidate
+
+- HTTPS endpoints are explicitly allowlisted; redirects and cross-host credential headers are rejected. Invalid quotes/FX cannot replace valid cached values. Reconnection bypasses offline retry delay, while normal provider cooldowns remain enforced.
+- Local attachments use an authenticated binary AES-GCM envelope to reduce encoding overhead; existing encrypted text attachments are readable. The portable v2 archive format is unchanged. Before a downgrade, create a verified portable backup: older versions cannot read new local binary attachments directly.
+- Canonical encrypted portable archives are decoded with bounded streaming input and authenticated before parsing; noncanonical legacy envelopes remain supported. Structural limits and reference checks reject hostile archives; unused attachments are not staged. Existing external document links remain readable.
+- Alert notifications are batched with durable pending-state recovery; chart presentation is bounded while raw history is retained. Navigation and charts expose accessibility descriptions and selected states.
+- CI measures backup timing and PSS on synthetic 24 MiB attachments, startup, UI behavior at 150% font scale, and emulator diagnostics. These are not physical-phone battery measurements. The device regression uses the exact validated 11.14 candidate and public 11.13 APK, re-signed only with an isolated transient fixture key.
+- The daily provider-health workflow produces sanitized diagnostics when present on the default branch; it needs time to accumulate evidence and does not guarantee provider uptime. Credentialed live checks require authorized secrets. Independent security review and real-device tests remain necessary for a production assurance claim.

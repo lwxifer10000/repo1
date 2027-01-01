@@ -57,19 +57,23 @@ final class RefreshCoordinator {
         try{
             if(!valid.getAsBoolean())return new Result(State.CACHED,1000);
             long now=clock.millis();boolean same=requested.equals(config);
+            if(!online){
+                if(!same){config=requested;failures=0;}
+                if(lastReason!=Reason.OFFLINE||!same||completed<0||now-completed>=delay(failures,minutes)){failures=Math.min(6,failures+1);completed=now;}
+                last=State.UNAVAILABLE;lastReason=Reason.OFFLINE;return new Result(last,Math.max(1000,delay(failures,minutes)-Math.max(0,now-completed)),lastReason);
+            }
             if(same&&completed>=0){long age=Math.max(0,now-completed),wait=delay(failures,minutes)-age;
                 boolean reconnect=online&&force&&lastReason==Reason.OFFLINE;
                 if((!reconnect&&(completed>=arrived||age<MANUAL_COOLDOWN))||(!force&&wait>0))return new Result(last,Math.max(1000,wait),lastReason);
             }
             if(!force&&(!same&&completed<0||same&&failures==0)&&!QuoteEngine.needs(p,minutes)&&!QuoteEngine.fxDue(p,QuoteEngine.now()))return new Result(State.CACHED,Math.max(1000,QuoteEngine.dueIn(p,minutes,QuoteEngine.now())));
             if(!same){config=requested;failures=0;}
-            if(!online){last=State.UNAVAILABLE;lastReason=Reason.OFFLINE;failures=Math.min(6,failures+1);completed=clock.millis();return new Result(last,delay(failures,minutes),lastReason);}
             JSONObject incoming=null;boolean attemptedFx=QuoteEngine.fxDue(p,QuoteEngine.now());
             try{incoming=bounded(loader,MAX_REQUEST);if(!valid.getAsBoolean())return new Result(State.CACHED,1000);QuoteEngine.merge(p,incoming);}
             catch(InterruptedException e){throw e;}
             catch(Exception e){/* preserve last valid snapshot; no provider URLs or secrets in diagnostics */}
             if(!valid.getAsBoolean())return new Result(State.CACHED,1000);
-            last=QuoteEngine.classify(incoming,QuoteEngine.now());lastReason=last!=State.UNAVAILABLE?Reason.NONE:incoming!=null&&incoming.optJSONObject("fx")!=null?Reason.FX_ONLY:Reason.PROVIDERS;
+            last=QuoteEngine.classify(incoming,QuoteEngine.now());lastReason=last!=State.UNAVAILABLE?Reason.NONE:incoming!=null&&QuoteEngine.validFx(incoming.optJSONObject("fx"),QuoteEngine.now())?Reason.FX_ONLY:Reason.PROVIDERS;
             if(attemptedFx)fxAttempt=clock.millis();
             failures=(last==State.COMPLETE||last==State.STALE)?0:Math.min(6,failures+1);completed=clock.millis();
             return new Result(last,delay(failures,minutes),lastReason);

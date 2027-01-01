@@ -37,6 +37,8 @@ jobs:
         run: python3 scripts/test_legacy_export.py
       - name: Verify permanent signing identity guard using disposable keys
         run: bash scripts/test-signing-identity.sh
+      - name: Run deterministic application security checks
+        run: python3 scripts/security-check.py
       - name: Test and compile release
         run: bash gradlew --no-daemon -PmetalCompileSdk="$METAL_SDK" :app:testDebugUnitTest :app:assembleRelease :app:assembleDebug :app:assembleDebugAndroidTest
       - name: Verify internal APKs
@@ -73,37 +75,7 @@ jobs:
       - name: Public quote API contract smoke check
         if: always()
         continue-on-error: true
-        run: |
-          python3 - <<'PYTHON'
-          import json, urllib.request, math
-          def get(url):
-              with urllib.request.urlopen(urllib.request.Request(url,headers={"User-Agent":"MetalPrices/11.14 (GitHub validation)","Accept":"application/json"}),timeout=15) as f: return json.load(f)
-          codes = {"XAU","XAG","XPD","XPT"}
-          def probe(name, fn):
-              try:
-                  fn()
-                  print(name, "OK")
-              except Exception as exc:
-                  print(f"::warning::{name} unavailable or incomplete: {type(exc).__name__}: {exc}")
-          def gold(code):
-              q=get("https://api.gold-api.com/price/"+code)
-              assert float(q["price"])>0 and math.isfinite(float(q["price"])) and q.get("updatedAt")
-          def fx():
-              f=get("https://api.frankfurter.dev/v1/latest?base=USD&symbols=RON,EUR")
-              assert float(f["rates"]["EUR"])>0 and float(f["rates"]["RON"])>0 and f.get("date")
-          def goldprice():
-              a=get("https://api.goldprice.dev/v1/prices")["symbols"]
-              valid={x["symbol"] for x in a if x.get("quote_currency")=="USD" and x.get("unit")=="troy_ounce" and x.get("contract_type")=="spot" and not x.get("is_stale",True) and float(x.get("price",0))>0}
-              assert codes <= valid, "Missing current spot quotes: " + ",".join(sorted(codes-valid))
-          def ounceprice():
-              m=get("https://ounceprice.com/data/spot.json")["metals"]
-              assert all(float(m[x]["latest"]["usd"])>0 and m[x]["latest"].get("date") for x in ("gold","silver","palladium","platinum"))
-          for code in sorted(codes):
-              probe("GOLD_API "+code, lambda: gold(code))
-          probe("FX",fx)
-          probe("GOLDPRICE_DEV",goldprice)
-          probe("OUNCEPRICE",ounceprice)
-          PYTHON
+        run: python3 scripts/probe-providers.py --require-coverage --output provider-health.json
       - name: Credentialed provider checks (only when keys are configured)
         if: always()
         env:
@@ -113,10 +85,16 @@ jobs:
         run: |
           python3 - <<'PYTHON'
           import json, os, urllib.request, urllib.parse, urllib.error, math
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,*args,**kwargs): return None
+          opener=urllib.request.build_opener(NoRedirect())
           codes=("XAU","XAG","XPD","XPT")
           def get(url, headers=None):
-              req=urllib.request.Request(url,headers={"User-Agent":"MetalPrices/11.14 (GitHub validation)","Accept":"application/json",**(headers or {})})
-              with urllib.request.urlopen(req,timeout=15) as f:return json.load(f)
+              req=urllib.request.Request(url,headers={"User-Agent":"MetalPrices/11.15 (GitHub validation)","Accept":"application/json",**(headers or {})})
+              with opener.open(req,timeout=15) as f:
+                  raw=f.read(8_000_001)
+                  if len(raw)>8_000_000:raise ValueError("Response too large")
+                  return json.loads(raw)
           def positive(v):return isinstance(v,(int,float)) and math.isfinite(v) and v>0
           def metalprice(key):
               r=get("https://api.metalpriceapi.com/v1/latest?base=USD&currencies=XAU,XAG,XPD,XPT",{"X-API-KEY":key})
@@ -128,7 +106,10 @@ jobs:
               assert all(positive(r["metals"].get(c)) for c in ("gold","silver","platinum","palladium"))
           def goldapi(key):
               for c in codes:
-                  r=get("https://www.goldapi.io/api/price/"+c+"/USD",{"x-access-token":key})
+                  try: r=get("https://www.goldapi.io/api/price/"+c+"/USD",{"x-access-token":key})
+                  except urllib.error.HTTPError as ex:
+                      if ex.code not in (404,410):raise
+                      r=get("https://www.goldapi.io/api/"+c+"/USD",{"x-access-token":key})
                   assert positive(r.get("price")) and r.get("timestamp")
           for name,method in [("METALPRICEAPI_KEY",metalprice),("METALS_DEV_API_KEY",metalsdev),("GOLDAPI_IO_KEY",goldapi)]:
               key=os.environ.get(name,"")
@@ -151,6 +132,7 @@ jobs:
           path: |
             app/build/reports/tests/
             app/build/reports/lint-results-debug.*
+            provider-health.json
           if-no-files-found: warn
       - name: Upload internal artifacts only
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5

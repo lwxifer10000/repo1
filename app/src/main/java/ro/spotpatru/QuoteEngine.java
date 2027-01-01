@@ -141,18 +141,21 @@ final class QuoteEngine {
     }
     static RefreshCoordinator.State classify(JSONObject incoming,long at){
         JSONObject metals=obj(incoming==null?new JSONObject():incoming,"metals");int valid=0,current=0;
-        for(String code:METALS){JSONObject q=metals.optJSONObject(code);if(q!=null&&positive(q.optDouble("usd"))){valid++;if(fresh(q,at))current++;}}
+        for(String code:METALS){JSONObject q=metals.optJSONObject(code);if(validQuote(q,at)){valid++;if(fresh(q,at))current++;}}
         if(valid==0)return RefreshCoordinator.State.UNAVAILABLE;
         if(current==METALS.length)return RefreshCoordinator.State.COMPLETE;
         if(valid==METALS.length)return RefreshCoordinator.State.STALE;
         return RefreshCoordinator.State.PARTIAL;
     }
     static boolean newer(JSONObject next,JSONObject old){return old==null||marketTime(next)>marketTime(old)||marketTime(next)==marketTime(old)&&next.optLong("fetched")>old.optLong("fetched");}
+    static boolean validQuote(JSONObject q,long at){if(q==null||!positive(q.optDouble("usd")))return false;long market=marketTime(q),fetched=q.optLong("fetched",0);int source=q.optInt("source",-1);return source>=0&&source<=5&&market>=0&&market<=at+300000&&fetched>0&&fetched<=at+300000;}
+    static boolean validFx(JSONObject q,long at){return q!=null&&positive(q.optDouble("RON"))&&positive(q.optDouble("EUR"))&&marketTime(q)>0&&marketTime(q)<=at+HOUR&&q.optLong("fetched")>0&&q.optLong("fetched")<=at+300000;}
     static synchronized void merge(SharedPreferences p,JSONObject incoming)throws JSONException{
+        if(incoming==null)return;long at=now();
         JSONObject snapshot=read(p),saved=obj(snapshot,"metals"),got=obj(incoming,"metals");
-        for(String code:METALS){JSONObject q=got.optJSONObject(code);if(q==null||!positive(q.optDouble("usd")))continue;
+        for(String code:METALS){JSONObject q=got.optJSONObject(code);if(!validQuote(q,at))continue;
             JSONObject old=saved.optJSONObject(code);if(newer(q,old))saved.put(code,q);}
-        snapshot.put("metals",saved);JSONObject newFx=incoming.optJSONObject("fx");if(newFx!=null&&newer(newFx,snapshot.optJSONObject("fx")))snapshot.put("fx",newFx);
+        snapshot.put("metals",saved);JSONObject newFx=incoming.optJSONObject("fx");if(validFx(newFx,at)&&newer(newFx,snapshot.optJSONObject("fx")))snapshot.put("fx",newFx);
         p.edit().putString(CACHE,snapshot.toString()).apply();
     }
     static String status(SharedPreferences p,String code,String[] sources,boolean ro){

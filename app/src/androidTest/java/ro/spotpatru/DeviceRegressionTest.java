@@ -410,4 +410,53 @@ public class DeviceRegressionTest {
             AttachmentProvider.verifyForView(context,Uri.fromFile(file));
         }finally{file.delete();}
     }
+
+    private static long pss1115(){android.os.Debug.MemoryInfo info=new android.os.Debug.MemoryInfo();android.os.Debug.getMemoryInfo(info);return info.getTotalPss();}
+    @Test public void oldLocalAttachmentFormatRemainsReadable()throws Exception{
+        String id=java.util.UUID.randomUUID().toString();byte[] old={12,34,56,78};
+        java.io.File dir=new java.io.File(context.getFilesDir(),AttachmentProvider.DIR);assertTrue(dir.isDirectory()||dir.mkdirs());
+        String encrypted=Ledger.seal(AttachmentProvider.AAD+id,java.util.Base64.getEncoder().encodeToString(old));
+        try(java.io.FileOutputStream out=new java.io.FileOutputStream(new java.io.File(dir,id))){out.write(encrypted.getBytes(java.nio.charset.StandardCharsets.UTF_8));}
+        assertTrue(context.getSharedPreferences(AttachmentProvider.META,0).edit().putString(id,"image/png").putLong(id+":size",old.length).commit());
+        Uri uri=Uri.parse("content://"+context.getPackageName()+".attachments119/"+id);assertArrayEquals(old,AttachmentProvider.readVerified(context,uri,100));
+        ledger.write("hold33",new JSONArray().put(holding(0).put("photo45",uri.toString())));JSONObject backup=PortableBackup.create(context,prefs);PortableBackup.restore(context,prefs,backup);
+        assertArrayEquals(old,AttachmentProvider.readVerified(context,Uri.parse(ledger.visible("hold33").getJSONObject(0).getString("photo45")),100));
+    }
+    @Test public void largeEncryptedBackupAtAttachmentBudgetRoundTrips()throws Exception{
+        long started=android.os.SystemClock.elapsedRealtime(),pssBefore=pss1115();
+        String[] digest=new String[2];JSONArray records=new JSONArray();
+        for(int i=0;i<2;i++){byte[] data=new byte[PortableBackup.MAX_BYTES/2];new java.util.Random(1115+i).nextBytes(data);digest[i]=PortableBackup.digest(data);
+            String ref=AttachmentProvider.store(context,data,"application/pdf");java.util.Arrays.fill(data,(byte)0);records.put(holding(i).put("invoice45",ref));}
+        ledger.write("hold33",records);
+        java.io.File file=new java.io.File(context.getCacheDir(),"large-encrypted-fixture.json");char[] pw="large-synthetic-only".toCharArray();
+        try{
+            PortableBackup.writeVerified(context,Uri.fromFile(file),PortableBackup.create(context,prefs),pw);
+            assertTrue(file.length()>32L*1024*1024);assertTrue(file.length()<=PortableBackup.MAX_ARCHIVE_BYTES);
+            assertTrue(StreamingEnvelope.canonical(new java.io.FileInputStream(file)));
+            JSONObject decoded=StreamingEnvelope.read(new java.io.FileInputStream(file),PortableBackup.MAX_ARCHIVE_BYTES,pw,plain->ArchiveReader.read(new java.io.ByteArrayInputStream(plain),PortableBackup.MAX_ARCHIVE_BYTES));
+            PortableBackup.restore(context,prefs,decoded);
+            JSONArray restored=ledger.visible("hold33");assertEquals(2,restored.length());
+            for(int i=0;i<2;i++){byte[] bytes=AttachmentProvider.readVerified(context,Uri.parse(restored.getJSONObject(i).getString("invoice45")),PortableBackup.MAX_BYTES);assertEquals(digest[i],PortableBackup.digest(bytes));java.util.Arrays.fill(bytes,(byte)0);}
+            android.util.Log.i("MetalPerf","backup_24MiB elapsed_ms="+(android.os.SystemClock.elapsedRealtime()-started)+" pss_before_kib="+pssBefore+" pss_after_kib="+pss1115()+" archive_bytes="+file.length());
+        }finally{file.delete();java.util.Arrays.fill(pw,'\0');}
+    }
+    @Test public void batchAlertsPreserveHiddenLegacyRowsAndRecover()throws Exception{
+        android.app.Instrumentation inst=InstrumentationRegistry.getInstrumentation();if(android.os.Build.VERSION.SDK_INT>=33)inst.getUiAutomation().grantRuntimePermission(context.getPackageName(),"android.permission.POST_NOTIFICATIONS");
+        android.app.NotificationManager nm=context.getSystemService(android.app.NotificationManager.class);nm.cancelAll();JSONArray rows=new JSONArray();
+        for(int i=0;i<6;i++)rows.put(new JSONObject().put("m",i%4).put("v",1).put("unit47","USD").put("native50",true).put("on",true).put("above",true));
+        rows.put(new JSONObject().put("m",4).put("v",100).put("on",false));ledger.restore(new JSONObject().put("alerts33",rows));setQuotes(3100,QuoteEngine.now());
+        AlertEngine.evaluate(context,prefs);JSONArray all=ledger.read("alerts33");assertEquals(7,all.length());
+        for(int i=0;i<6;i++){assertTrue(all.getJSONObject(i).optBoolean("fired"));assertFalse(all.getJSONObject(i).optBoolean("pending1112"));}
+        AlertEngine.evaluate(context,prefs);assertEquals(7,ledger.read("alerts33").length());nm.cancelAll();
+    }
+    @Test public void accessibilityNavigationAndStateOnConfiguredDisplay()throws Exception{
+        setQuotes(3100,QuoteEngine.now());android.app.Instrumentation inst=InstrumentationRegistry.getInstrumentation();
+        Spot screen=(Spot)inst.startActivitySync(new Intent(context,Spot.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));waitReady(inst,screen);inst.waitForIdleSync();
+        try{inst.runOnMainSync(()->{
+            android.view.View nav=screen.nav33;assertNotNull(nav);assertTrue(nav.isShown());assertEquals(4,screen.nav33.getChildCount());
+            for(int i=0;i<4;i++){android.view.View item=screen.nav33.getChildAt(i);assertTrue(item.isFocusable());assertTrue(item.isClickable());assertNotNull(item.getContentDescription());assertTrue(item.getHeight()>=screen.dp(48));}
+            assertEquals(0,screen.tab33);assertNotNull(screen.chartViews119[0].getContentDescription());
+            screen.show33(2);assertTrue(screen.nav33.getChildAt(2).isSelected());screen.show33(3);assertTrue(screen.nav33.getChildAt(3).isSelected());screen.show33(0);
+        });}finally{inst.runOnMainSync(screen::finish);inst.waitForIdleSync();}
+    }
 }

@@ -5,6 +5,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 jobs:
   emulator:
     strategy:
@@ -78,6 +79,7 @@ jobs:
           adb shell settings put global transition_animation_scale 0
           adb shell settings put global animator_duration_scale 0
           bash gradlew --no-daemon :app:connectedDebugAndroidTest :app:assembleRelease
+          bash scripts/measure-device-emulator.sh
           bash scripts/verify-background-emulator.sh
           bash scripts/verify-upgrade-emulator.sh
       - name: Upload device test reports
@@ -86,6 +88,7 @@ jobs:
         with:
           name: metal-prices-device-regression-api-${{ matrix.api }}
           path: |
+            app/build/reports/metal-device/
             app/build/reports/androidTests/
             app/build/outputs/androidTest-results/
             /tmp/metal-emulator.log

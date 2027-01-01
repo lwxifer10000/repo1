@@ -59,7 +59,9 @@ final class PortableBackup {
         if(entry.has("sha256")&&!java.security.MessageDigest.isEqual(entry.getString("sha256").getBytes(java.nio.charset.StandardCharsets.US_ASCII),digest(data).getBytes(java.nio.charset.StandardCharsets.US_ASCII)))throw new IOException("Attachment checksum mismatch");
     }
     static void validate(JSONObject root)throws Exception{
-        if(root.has("holdings")){root.put("hold33",root.getJSONArray("holdings"));root.put("alerts33",root.getJSONArray("alerts"));root.remove("holdings");root.remove("alerts");}
+        if(root.has("format"))throw new JSONException("Unsupported backup format");
+        if(root.has("settings")&&root.optJSONObject("settings")==null)throw new JSONException("Invalid settings");
+        if(root.has("holdings")){if(root.has("hold33")||root.has("alerts33"))throw new JSONException("Conflicting backup collections");root.put("hold33",root.getJSONArray("holdings"));root.put("alerts33",root.getJSONArray("alerts"));root.remove("holdings");root.remove("alerts");}
         if(!root.has("hold33")||!root.has("alerts33"))throw new JSONException("Incomplete backup");
         if(root.has("schema")&&root.getInt("schema")!=2)throw new JSONException("Unsupported backup");
         for(String type:Ledger.COLLECTIONS){JSONArray a=root.optJSONArray(type);if(a==null){if(root.has(type))throw new JSONException("Invalid collection");continue;}if(a.length()>(type.equals("history37")?200000:100000))throw new JSONException("Too many records");for(int i=0;i<a.length();i++){JSONObject x=a.getJSONObject(i);
@@ -69,6 +71,7 @@ final class PortableBackup {
             if(type.equals("alerts33")){if(!QuoteEngine.positive(x.optDouble("v")))throw new JSONException("Invalid target");x.put("fired",false);x.remove("pending1112");}
             else if(!QuoteEngine.positive(x.optDouble("g"))||!QuoteEngine.positive(x.optDouble("p"))||x.optDouble("p")>1000||!Double.isFinite(x.optDouble("cost"))||x.optDouble("cost")<0)throw new JSONException("Invalid holding");}}
     }
+    static boolean safeLegacyReference(String ref){try{java.net.URI uri=new java.net.URI(ref);return "content".equals(uri.getScheme())&&uri.getRawAuthority()!=null&&uri.getRawUserInfo()==null&&uri.getRawFragment()==null;}catch(Exception e){return false;}}
     static java.util.List<String> missingCollections(JSONObject root){java.util.List<String> missing=new ArrayList<>();for(String name:Ledger.COLLECTIONS)if(!root.has(name))missing.add(name);return missing;}
     static void restore(Context c,SharedPreferences p,JSONObject incoming)throws Exception{restore(c,p,incoming,false);}
     static void restore(Context c,SharedPreferences p,JSONObject incoming,boolean preserveMissing)throws Exception{
@@ -79,22 +82,24 @@ final class PortableBackup {
         }
         validate(root);
         JSONObject files=root.optJSONObject("attachments");if(root.has("attachments")&&files==null)throw new JSONException("Invalid attachments");
+        if(files==null&&root.optInt("schema")!=2)for(String type:new String[]{"hold33","sales38"}){JSONArray rows=root.optJSONArray(type);if(rows==null)continue;for(int i=0;i<rows.length();i++){JSONObject x=rows.getJSONObject(i);for(String field:new String[]{"photo45","invoice45"}){String ref=x.optString(field);if(!ref.isEmpty()&&!safeLegacyReference(ref))throw new IOException("Invalid legacy document reference");}}}
         Map<String,String> mapped=new HashMap<>();
         boolean committed=false;
         try{
             if(files!=null){
                 // Validate all attachment references before writing any file.
+                Set<String> referenced=new HashSet<>();
                 for(String type:new String[]{"hold33","sales38"}){
                     JSONArray records=root.optJSONArray(type);if(records==null)continue;
                     for(int i=0;i<records.length();i++){
                         JSONObject x=records.getJSONObject(i);
                         for(String key:new String[]{"photo45","invoice45"}){
                             String v=x.optString(key);
-                            if(!v.isEmpty()&&(!v.startsWith("backup119:")||!files.has(v.substring(10))))throw new IOException("Missing or invalid attachment reference");
+                            if(!v.isEmpty()&&(!v.startsWith("backup119:")||!files.has(v.substring(10))))throw new IOException("Missing or invalid attachment reference");if(!v.isEmpty())referenced.add(v.substring(10));
                         }
                     }
                 }
-                Iterator<String> ids=files.keys();int size=0;
+                Iterator<String> ids=referenced.iterator();int size=0;
                 while(ids.hasNext()){
                     String id=ids.next();JSONObject x=files.getJSONObject(id);String encoded=x.getString("data");if(encoded.length()>4L*((MAX_BYTES-size+2L)/3))throw new IOException("Attachment limit");byte[] bytes=Base64.getDecoder().decode(encoded);
                     try{verifyAttachment(x,bytes);size+=bytes.length;if(size>MAX_BYTES)throw new IOException("Attachment limit");mapped.put(id,AttachmentProvider.store(c,bytes,x.optString("mime","application/octet-stream")));}

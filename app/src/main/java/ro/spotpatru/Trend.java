@@ -51,10 +51,11 @@ final class Trend {
  }NavigableMap<LocalDate,Double> result=fxHistory.get(unit);if(result==null)throw new java.io.IOException("Unsupported FX");return result.subMap(from,true,to,true);}
  }
  static JSONObject historyRequest(String url)throws Exception{
- javax.net.ssl.HttpsURLConnection c=(javax.net.ssl.HttpsURLConnection)new java.net.URL(url).openConnection();
- try{c.setConnectTimeout(12000);c.setReadTimeout(12000);c.setRequestProperty("User-Agent","Mozilla/5.0");c.setRequestProperty("Accept","application/json");
- try(java.io.BufferedReader reader=new java.io.BufferedReader(new java.io.InputStreamReader(c.getInputStream(),"UTF-8"))){StringBuilder b=new StringBuilder();String l;while((l=reader.readLine())!=null){if(b.length()+l.length()>8_000_000)throw new java.io.IOException("History response too large");b.append(l);}return new JSONObject(b.toString());}
- }finally{c.disconnect();}
+     Quotes.Budget budget=new Quotes.Budget(24000);javax.net.ssl.HttpsURLConnection c=SecureEndpoint.connect(url,null);
+     try{budget.attach(c);c.setConnectTimeout(budget.remaining(10000));c.setReadTimeout(budget.remaining(12000));c.setRequestProperty("User-Agent","Mozilla/5.0");c.setRequestProperty("Accept","application/json");
+         int status=c.getResponseCode();if(status<200||status>=300)throw new java.io.IOException("History unavailable");
+         try(java.io.InputStream in=c.getInputStream();java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream()){byte[] buffer=new byte[8192];int n;while(true){c.setReadTimeout(budget.remaining(12000));n=in.read(buffer);if(n<0)break;if(out.size()+n>8_000_000)throw new java.io.IOException("History response too large");out.write(buffer,0,n);}budget.remaining(1);return new JSONObject(out.toString("UTF-8"));}
+     }finally{budget.detach(c);c.disconnect();}
  }
  static final class Series{final long[] dates;final double[] values;Series(long[] dates,double[] values){this.dates=dates;this.values=values;}}
  static final java.util.concurrent.ConcurrentHashMap<String,Series> series=new java.util.concurrent.ConcurrentHashMap<>();
