@@ -911,4 +911,59 @@ public class DeviceRegressionTest {
         JSONArray history=ledger.visible("history37");assertTrue(history.length()>=2);assertEquals(0,history.getJSONObject(history.length()-1).getDouble("value"),0);assertEquals(0,history.getJSONObject(history.length()-1).getDouble("cost"),0);
         PortfolioViewData detail=PortfolioViewData.load(ledger,prefs,"RON",2,0,"");assertEquals(1,detail.sales.length());assertEquals(0,detail.holdings.length());assertEquals(0,detail.historyGraph.times.length);
     }
+    @Test public void fullCsvRoundTripAndIdempotentImport()throws Exception{
+        String ref=AttachmentProvider.store(context,new byte[]{1,2,3},"image/png");
+        ledger.write("hold33",new JSONArray().put(holding(0).put("name","=example, \nmultiline").put("date","2025-03-03").put("photo45",ref)));
+        ledger.write("sales38",new JSONArray().put(holding(1).put("sale",1500).put("sold",QuoteEngine.now()).put("date","2025-04-04")));
+        JSONArray[] records=LedgerActions.reportSnapshot(ledger);
+        java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();CsvFull1123.write(records[0],records[1],out);
+        String csv=out.toString("UTF-8");assertFalse(csv.contains(ref));assertTrue(csv.contains("'=example"));
+        StarsCsv1122.Document doc=StarsCsv1122.parse(new java.io.ByteArrayInputStream(out.toByteArray()));assertTrue(doc.fullNative);
+        StarsCsv1122.Result incoming=StarsCsv1122.convert(doc,"RON",(day,u)->{throw new AssertionError();});
+        assertEquals(2,LedgerActions.importPlan(ledger,incoming,false).duplicates);
+        ledger.write("hold33",new JSONArray());ledger.write("sales38",new JSONArray());
+        LedgerActions.importPlan(ledger,incoming,true);
+        assertEquals(1,ledger.visible("hold33").length());assertEquals(1,ledger.visible("sales38").length());
+        assertEquals("=example, \nmultiline",ledger.visible("hold33").getJSONObject(0).getString("name"));assertEquals(2,LedgerActions.importPlan(ledger,incoming,true).duplicates);
+    }
+    @Test public void offlineTransactionEventsAreDurableAndPortable()throws Exception{
+        LedgerActions.edit(ledger,"hold33","",holding(0));
+        JSONArray events=ledger.read(Ledger.EVENTS1123);assertEquals(1,events.length());JSONObject event=events.getJSONObject(0);
+        assertEquals(1250,event.getDouble("cost"),0);assertFalse(event.has("value"));assertFalse(event.getBoolean("valuationKnown"));
+        assertEquals(0,ledger.visible("history37").length());
+        assertEquals(1,PortfolioViewData.load(ledger,prefs,"RON").offlineEvents.length());
+        assertEquals(0,PortfolioViewData.load(ledger,prefs,"RON",1,-1,"").offlineEvents.length());
+        JSONObject backup=PortableBackup.create(context,prefs);ledger.write(Ledger.EVENTS1123,new JSONArray());PortableBackup.restore(context,prefs,backup);
+        assertEquals(1,ledger.read(Ledger.EVENTS1123).length());
+        // A failure in the offline-event insert must also roll back the holding change.
+        SQLiteDatabase db=ledger.getWritableDatabase();db.execSQL("CREATE TRIGGER reject_event BEFORE INSERT ON state WHEN NEW.name='offlineEvents1123' BEGIN SELECT RAISE(FAIL,'fixture failure'); END");
+        try{LedgerActions.edit(ledger,"hold33","",holding(1));fail("Non-atomic offline mutation");}catch(IllegalStateException expected){}finally{db.execSQL("DROP TRIGGER reject_event");}
+        assertEquals(1,ledger.visible("hold33").length());assertEquals(1,ledger.read(Ledger.EVENTS1123).length());
+    }
+    @Test public void extendedBackupAtExact256MiBAndOverLimit()throws Exception{
+        final int mib=1024*1024;JSONArray holdings=new JSONArray();java.util.List<String> refs=new java.util.ArrayList<>(),digests=new java.util.ArrayList<>();
+        char[] password="test-256MiB-boundary".toCharArray();java.io.File file=new java.io.File(context.getCacheDir(),"extended-256-fixture.mpbackup");Uri uri=Uri.fromFile(file);
+        try{
+            int total=0;for(int n=0;total<ExtendedBackup1122.MAX_TOTAL;n++){
+                int length=Math.min(24*mib,ExtendedBackup1122.MAX_TOTAL-total);byte[] bytes=new byte[length];new java.util.Random(112300+n).nextBytes(bytes);
+                digests.add(PortableBackup.digest(bytes));String ref=AttachmentProvider.store(context,bytes,"application/octet-stream");refs.add(ref);java.util.Arrays.fill(bytes,(byte)0);
+                holdings.put(holding(n%4).put("photo45",ref));total+=length;
+            }
+            assertEquals(256*mib,total);ledger.write("hold33",holdings);
+            String extra=AttachmentProvider.store(context,new byte[]{1},"application/octet-stream");holdings.put(holding(0).put("photo45",extra));ledger.write("hold33",holdings);
+            try(java.io.FileOutputStream sentinel=new java.io.FileOutputStream(file)){sentinel.write(42);}
+            try{ExtendedBackup1122.write(context,prefs,uri,password);fail("Over-limit archive accepted");}catch(java.io.IOException expected){}
+            assertEquals(1,file.length());try(java.io.FileInputStream input=new java.io.FileInputStream(file)){assertEquals(42,input.read());}
+            holdings.remove(holdings.length()-1);ledger.write("hold33",holdings);AttachmentProvider.discardStaged(context,extra);
+            ExtendedBackup1122.write(context,prefs,uri,password);
+            assertTrue(file.length()>256L*mib);ExtendedBackup1122.Preview preview=ExtendedBackup1122.preview(context,uri,password);assertEquals(refs.size(),preview.docs.length());
+            ledger.write("hold33",new JSONArray());for(String ref:refs)AttachmentProvider.discardStaged(context,ref);
+            ExtendedBackup1122.restore(context,prefs,uri,password,preview.fingerprint);
+            JSONArray restored=ledger.visible("hold33");assertEquals(refs.size(),restored.length());
+            for(int i=0;i<restored.length();i++){byte[] data=AttachmentProvider.readVerified(context,Uri.parse(restored.getJSONObject(i).getString("photo45")),PortableBackup.MAX_BYTES);assertEquals(digests.get(i),PortableBackup.digest(data));java.util.Arrays.fill(data,(byte)0);}
+        }finally{file.delete();java.util.Arrays.fill(password,'\0');}
+    }
+    @Test public void dailyReferenceSourceIsThrottled()throws Exception{
+        long now=QuoteEngine.now();assertTrue(QuoteEngine.reserveDaily1123(prefs,now));assertFalse(QuoteEngine.reserveDaily1123(prefs,now+QuoteEngine.HOUR));assertTrue(QuoteEngine.reserveDaily1123(prefs,now+24*QuoteEngine.HOUR));
+    }
 }

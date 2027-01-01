@@ -7,12 +7,15 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self,*args,**kwargs): return None
 opener=urllib.request.build_opener(NoRedirect())
 def get(url):
-    req=urllib.request.Request(url,headers={"User-Agent":"MetalPrices/11.17 (health check)","Accept":"application/json"})
+    req=urllib.request.Request(url,headers={"User-Agent":"MetalPrices/11.23 (health check)","Accept":"application/json"})
     with opener.open(req,timeout=15) as f:
         data=f.read(8_000_001)
         if len(data)>8_000_000: raise ValueError("response size")
         return json.loads(data)
-def positive(v):return isinstance(v,(int,float)) and math.isfinite(v) and v>0
+def positive(v):
+    if isinstance(v,bool):return False
+    try:return math.isfinite(float(v)) and float(v)>0
+    except (ValueError,TypeError,OverflowError):return False
 def gold():
     found=[]
     for c in CODES:
@@ -22,7 +25,23 @@ def gold():
         except Exception:pass
     return found
 def goldprice():
-    return sorted({q["symbol"] for q in get("https://api.goldprice.dev/v1/prices")["symbols"] if q.get("symbol") in CODES and q.get("quote_currency")=="USD" and q.get("unit")=="troy_ounce" and q.get("contract_type")=="spot" and not q.get("is_stale",True) and positive(q.get("price")) and q.get("computed_at")})
+    def read(url):
+        return {q["symbol"] for q in get(url)["symbols"] if q.get("symbol") in CODES and q.get("quote_currency")=="USD" and q.get("unit")=="troy_ounce" and q.get("contract_type")=="spot" and not q.get("is_stale",True) and positive(q.get("price")) and q.get("computed_at")}
+    try:
+        found=read("https://api.goldprice.dev/v1/prices")
+        if found:return sorted(found)
+    except urllib.error.HTTPError as e:
+        if e.code not in (400,404,410):raise
+    found=set()
+    for c in CODES:
+        try:found.update(read("https://api.goldprice.dev/v1/prices?symbol="+c+"-USD-SPOT")&{c})
+        except urllib.error.HTTPError as e:
+            if e.code in (401,403,429,503):break
+        except Exception:pass
+    return sorted(found)
+def xaus():
+    r=get("https://xaus.com/api/v1/spot?currency=USD&unit=oz&compact=1")
+    return ["XAU"] if r.get("data_state",{}).get("status")=="fresh" and r.get("stale") is False and r.get("price_as_of") and positive(r.get("spot_usd_oz")) and r.get("xau",{}).get("currency")=="USD" and r.get("xau",{}).get("unit")=="troy_oz" else []
 def ounceprice():
     m=get("https://ounceprice.com/data/spot.json")["metals"]
     return [c for c,n in zip(CODES,NAMES) if positive(m[n]["latest"].get("usd")) and m[n]["latest"].get("date")]
@@ -32,12 +51,13 @@ def fx():
 def main():
     parser=argparse.ArgumentParser();parser.add_argument("--output",default="provider-health.json");parser.add_argument("--require-coverage",action="store_true");args=parser.parse_args()
     checks={};coverage=set()
-    for name,method,expected in [("gold_api",gold,CODES),("goldprice_dev",goldprice,CODES),("ounceprice_daily",ounceprice,CODES),("frankfurter_fx",fx,("RON","EUR"))]:
+    for name,method,expected in [("gold_api",gold,CODES),("goldprice_dev",goldprice,CODES),("ounceprice_daily",ounceprice,CODES),("xaus_gold",xaus,("XAU",)),("frankfurter_fx",fx,("RON","EUR"))]:
         try:
             found=method();missing=sorted(set(expected)-set(found));checks[name]={"available":sorted(found),"missing":missing,"status":"ok" if not missing else "partial" if found else "unavailable"}
-            if name in ("gold_api","goldprice_dev"):coverage.update(found)
+            if name in ("gold_api","goldprice_dev","xaus_gold"):coverage.update(found)
         except Exception as e:checks[name]={"available":[],"missing":list(expected),"status":"unavailable","error":type(e).__name__}
-    report={"utc":datetime.datetime.now(datetime.timezone.utc).isoformat(),"sources":checks,"spot_coverage":sorted(coverage),"missing_spot":sorted(set(CODES)-coverage),"fx_complete":checks["frankfurter_fx"]["status"]=="ok"}
+    redundancy={c:sum(c in checks[name]["available"] for name in ("gold_api","goldprice_dev","xaus_gold")) for c in CODES}
+    report={"spot_source_count":redundancy,"utc":datetime.datetime.now(datetime.timezone.utc).isoformat(),"sources":checks,"spot_coverage":sorted(coverage),"missing_spot":sorted(set(CODES)-coverage),"fx_complete":checks["frankfurter_fx"]["status"]=="ok"}
     pathlib.Path(args.output).write_text(json.dumps(report,indent=2)+"\n")
     print(json.dumps(report,indent=2))
     if args.require_coverage and (report["missing_spot"] or not report["fx_complete"]):raise SystemExit(1)

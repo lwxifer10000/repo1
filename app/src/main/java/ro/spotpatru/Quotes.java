@@ -42,7 +42,7 @@ final class Quotes {
     static JSONObject request(String url,String header,String key)throws Exception{return request(url,header,key,new Budget(24000));}
     static JSONObject request(String url,String header,String key,Budget budget)throws Exception {
         int connect=budget.remaining(10000);HttpsURLConnection c=SecureEndpoint.connect(url,header);
-        try{budget.attach(c);c.setRequestProperty("User-Agent","MetalPrices/11.22 (Android)");c.setRequestProperty("Accept","application/json");c.setConnectTimeout(connect);c.setReadTimeout(budget.remaining(12000));c.setInstanceFollowRedirects(false);if(header!=null)c.setRequestProperty(header,key);
+        try{budget.attach(c);c.setRequestProperty("User-Agent","MetalPrices/11.23 (Android)");c.setRequestProperty("Accept","application/json");c.setConnectTimeout(connect);c.setReadTimeout(budget.remaining(12000));c.setInstanceFollowRedirects(false);if(header!=null)c.setRequestProperty(header,key);
             int status=c.getResponseCode();budget.remaining(12000);if(status<200||status>=300)throw new HttpError(status,retryAfter(c.getHeaderField("Retry-After"),QuoteEngine.now()));
             try(InputStream in=c.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){
                 byte[] b=new byte[4096];while(true){c.setReadTimeout(budget.remaining(12000));int n=in.read(b);if(n==-1)break;if(out.size()+n>8_000_000)throw new IOException("Response too large");out.write(b,0,n);}budget.remaining(1);return new JSONObject(out.toString("UTF-8"));
@@ -80,12 +80,33 @@ final class Quotes {
                 put(out,code,q.optDouble("price"),q.opt("timestamp"),source);progress.accept(out);
             }catch(Exception e){failure.accept(e);if(e instanceof HttpError&&((HttpError)e).stopProvider()||Thread.currentThread().isInterrupted())break;}
         }else if(source==4){
-            JSONArray a=transport.request("https://api.goldprice.dev/v1/prices",null,"").getJSONArray("symbols");
-            for(int i=0;i<a.length();i++){JSONObject q=a.getJSONObject(i);String code=q.optString("symbol");if(!java.util.Arrays.asList(codes).contains(code)||!"USD".equals(q.optString("quote_currency"))||!"troy_ounce".equals(q.optString("unit"))||!"spot".equals(q.optString("contract_type"))||q.optBoolean("is_stale",true))continue;put(out,code,q.optDouble("price"),q.opt("computed_at"),source);}
+            String header=key.isEmpty()?null:"Authorization",token=key.isEmpty()?"":"Bearer "+key;
+            boolean individual=false;
+            try{JSONObject root=transport.request("https://api.goldprice.dev/v1/prices",header,token);parseGoldPrice1123(root,out,null);progress.accept(out);individual=out.length()==0;}
+            catch(HttpError ex){if(ex.status!=400&&ex.status!=404&&ex.status!=410)throw ex;individual=true;}
+            catch(JSONException ex){individual=true;}
+            if(individual)for(String code:codes)try{
+                parseGoldPrice1123(transport.request("https://api.goldprice.dev/v1/prices?symbol="+code+"-USD-SPOT",header,token),out,code);progress.accept(out);
+            }catch(Exception e){failure.accept(e);if(e instanceof HttpError&&((HttpError)e).stopProvider()||Thread.currentThread().isInterrupted())break;}
         }else if(source==5){
             JSONObject m=transport.request("https://ounceprice.com/data/spot.json",null,"").getJSONObject("metals");for(int i=0;i<4;i++){JSONObject record=m.optJSONObject(names[i]);JSONObject q=record==null?null:record.optJSONObject("latest");if(q!=null)put(out,codes[i],q.optDouble("usd"),q.opt("date"),source);}
+        }else if(source==6){
+            JSONObject root=transport.request("https://xaus.com/api/v1/spot?currency=USD&unit=oz&compact=1",null,"");
+            JSONObject x=root.getJSONObject("xau");
+            if(!"USD".equals(x.optString("currency"))||!"troy_oz".equals(x.optString("unit"))||!QuoteEngine.positive(root.optDouble("spot_usd_oz")))throw new IOException("Invalid XAUS quote");
+            if(!root.optBoolean("stale",true)&&"fresh".equals(root.optJSONObject("data_state")==null?"":root.getJSONObject("data_state").optString("status"))){
+                long at=QuoteEngine.parseTime(root.opt("price_as_of"));if(at>0)put(out,"XAU",root.optDouble("spot_usd_oz"),at,source);
+            }
+            // Silver has no independently documented quote timestamp; do not call it fresh spot.
         }else throw new IOException("Unknown provider");
         if(out.length()==0)throw new IOException("No valid quotes");progress.accept(out);return out;
+    }
+    static void parseGoldPrice1123(JSONObject root,JSONObject out,String requested)throws Exception{
+        JSONArray a=root.getJSONArray("symbols");int delay=Math.max(0,root.optInt("delayed_minutes",0));
+        for(int i=0;i<a.length();i++){JSONObject q=a.getJSONObject(i);String code=q.optString("symbol");
+            if(requested!=null&&!requested.equals(code)||!java.util.Arrays.asList(QuoteEngine.METALS).contains(code)||!"USD".equals(q.optString("quote_currency"))||!"troy_ounce".equals(q.optString("unit"))||!"spot".equals(q.optString("contract_type"))||q.optBoolean("is_stale",true)||QuoteEngine.parseTime(q.opt("computed_at"))<=0)continue;
+            put(out,code,q.optDouble("price"),q.opt("computed_at"),4);if(out.has(code))out.getJSONObject(code).put("delayMinutes1123",delay);
+        }
     }
     // Health probes and backward compatibility: returns normalized rates only.
     static String provider(int source,String base,String key)throws Exception{

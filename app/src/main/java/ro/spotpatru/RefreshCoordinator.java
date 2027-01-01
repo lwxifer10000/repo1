@@ -39,13 +39,13 @@ final class RefreshCoordinator {
     }
     static Result refresh(SharedPreferences p,int provider,String[] keys,boolean fallback,int minutes,boolean force,boolean online)throws Exception{
         // A refresh begun with outdated UI credentials must not publish after configuration changes.
-        long[] revisions=new long[6];
+        long[] revisions=new long[QuoteEngine.SOURCE_COUNT];
         synchronized(ProviderBackoff.class){
-            for(int i=0;i<6;i++){revisions[i]=ProviderBackoff.revision(p,i);if(!java.util.Objects.equals(keys[i]==null?"":keys[i],KeyVault.read(p,i)))return new Result(State.CACHED,1000);}
+            for(int i=0;i<QuoteEngine.SOURCE_COUNT;i++){revisions[i]=ProviderBackoff.revision(p,i);if(!java.util.Objects.equals(keys[i]==null?"":keys[i],KeyVault.read(p,i)))return new Result(State.CACHED,1000);}
         }
         java.util.function.BooleanSupplier valid=()->{
-            if(Math.max(0,Math.min(5,p.getInt("provider",0)))!=provider||p.getBoolean("auto44",true)!=fallback)return false;
-            for(int i=0;i<6;i++)if(ProviderBackoff.revision(p,i)!=revisions[i])return false;return true;
+            if(Math.max(0,Math.min(QuoteEngine.SOURCE_COUNT-1,p.getInt("provider",0)))!=provider||p.getBoolean("auto44",true)!=fallback)return false;
+            for(int i=0;i<QuoteEngine.SOURCE_COUNT;i++)if(ProviderBackoff.revision(p,i)!=revisions[i])return false;return true;
         };
         return INSTANCE.run(p,configuration(provider,keys,fallback),minutes,force,online,budget->QuoteEngine.refresh(provider,keys,fallback,p,budget,revisions),valid);
     }

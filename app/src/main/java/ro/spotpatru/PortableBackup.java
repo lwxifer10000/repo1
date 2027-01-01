@@ -74,6 +74,10 @@ final class PortableBackup {
         if(root.has("holdings")){if(root.has("hold33")||root.has("alerts33"))throw new JSONException("Conflicting backup collections");root.put("hold33",root.getJSONArray("holdings"));root.put("alerts33",root.getJSONArray("alerts"));root.remove("holdings");root.remove("alerts");}
         if(!root.has("hold33")||!root.has("alerts33"))throw new JSONException("Incomplete backup");
         if(root.has("schema")&&root.getInt("schema")!=2)throw new JSONException("Unsupported backup");
+        if(root.has(Ledger.EVENTS1123)){
+            JSONArray events=root.getJSONArray(Ledger.EVENTS1123);if(events.length()>Ledger.recordLimit(Ledger.EVENTS1123))throw new JSONException("Too many offline events");
+            for(int i=0;i<events.length();i++){JSONObject event=events.getJSONObject(i);if(event.optLong("time")<=0||!Double.isFinite(event.optDouble("cost"))||event.optDouble("cost")<0||event.optInt("positions",-1)<0||event.optBoolean("valuationKnown",true))throw new JSONException("Invalid offline event");}
+        }
         for(String type:Ledger.COLLECTIONS){JSONArray a=root.optJSONArray(type);if(a==null){if(root.has(type))throw new JSONException("Invalid collection");continue;}if(a.length()>(Ledger.recordLimit(type)))throw new JSONException("Too many records");for(int i=0;i<a.length();i++){JSONObject x=a.getJSONObject(i);
             if(type.equals("sales38")&&(!Double.isFinite(x.optDouble("sale"))||x.optDouble("sale")<0||x.optLong("sold")<=0))throw new JSONException("Invalid sale");
             if(type.equals("history37")){if(x.optLong("time")<=0||!Double.isFinite(x.optDouble("value"))||!Double.isFinite(x.optDouble("cost")))throw new JSONException("Invalid history");continue;}
@@ -145,7 +149,7 @@ final class PortableBackup {
         SharedPreferences.Editor edit=p.edit();
         for(String k:SETTINGS){Object v=settings.opt(k);
             if(v instanceof Boolean&&Arrays.asList("auto44","bg47","privacy38","hide45").contains(k))edit.putBoolean(k,(Boolean)v);
-            else if(v instanceof Integer&&k.equals("provider"))edit.putInt(k,Math.max(0,Math.min(5,(Integer)v)));
+            else if(v instanceof Integer&&k.equals("provider"))edit.putInt(k,Math.max(0,Math.min(QuoteEngine.SOURCE_COUNT-1,(Integer)v)));
             else if(v instanceof Integer&&k.equals("interval47")&&Arrays.asList(15,30,60).contains(v))edit.putInt(k,(Integer)v);
             else if(v instanceof String&&(Arrays.asList("currency","portfolio42").contains(k))&&Arrays.asList(QuoteEngine.UNITS).contains(v))edit.putString(k,(String)v);
         }

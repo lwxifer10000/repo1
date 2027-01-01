@@ -54,7 +54,7 @@ final class PortfolioCharts {
             a.addUpdateListener(v->{
                 if(animator!=a)return;long now=SystemClock.uptimeMillis();
                 if(now-policyCheck>=200){policyCheck=now;if(!permitted()){finishMotion();return;}}
-                progress=(float)v.getAnimatedValue();invalidate();
+                float next=(float)v.getAnimatedValue();if(Math.abs(next-progress)<.002f)return;progress=next;invalidate();
             });
             a.addListener(new android.animation.AnimatorListenerAdapter(){@Override public void onAnimationEnd(android.animation.Animator animation){if(animator==a){animator=null;progress=1;invalidate();}}});
             a.start();
@@ -91,7 +91,7 @@ final class PortfolioCharts {
         private final RectF plot=new RectF(),background=new RectF(),tip=new RectF();
         private float[] px=new float[0],py=new float[0];
         private final String[] ticks=new String[5],dates=new String[3];
-        private LinearGradient areaGradient;
+        private LinearGradient areaGradient;private Picture gridPicture;
         private int selected=-1;
         private boolean activeTouch,horizontalScrub;
         private float downX,downY;
@@ -108,7 +108,7 @@ final class PortfolioCharts {
         float pointX(int index){return px[index];}float pointY(int index){return py[index];}
         @Override protected void onSizeChanged(int w,int h,int oldw,int oldh){super.onSizeChanged(w,h,oldw,oldh);rebuild(w,h);}
         private void rebuild(int w,int h){
-            int count=graph==null?0:graph.times.length;px=new float[count];py=new float[count];valuePath.reset();costPath.reset();area.reset();
+            int count=graph==null?0:graph.times.length;px=new float[count];py=new float[count];valuePath.reset();costPath.reset();area.reset();gridPicture=null;
             background.set(dp(1),dp(1),Math.max(dp(2),w-dp(1)),Math.max(dp(2),h-dp(1)));
             float left=Math.min(w*.26f,Math.max(dp(43),sp(29))),right=Math.max(left+1,w-dp(10));
             float top=Math.max(dp(15),sp(13)),bottom=Math.max(top+1,h-Math.max(dp(28),sp(19)));
@@ -130,6 +130,7 @@ final class PortfolioCharts {
             }
             area.set(valuePath);area.lineTo(px[count-1],plot.bottom);area.lineTo(px[0],plot.bottom);area.close();
             areaGradient=new LinearGradient(0,plot.top,0,plot.bottom,0x55E8C78B,0x00E8C78B,Shader.TileMode.CLAMP);
+            gridPicture=new Picture();Canvas gridCanvas=gridPicture.beginRecording(w,h);drawGrid1123(gridCanvas);gridPicture.endRecording();
         }
         private static String compact(double v){
             if(!Double.isFinite(v))return "—";
@@ -146,9 +147,7 @@ final class PortfolioCharts {
             if(callback!=null)callback.changed(next,selectedDate,selectedMoney,selectedCost);
             invalidate();
         }
-        @Override protected void onDraw(Canvas c){
-            super.onDraw(c);fill(0xFF0C0D10);c.drawRoundRect(background,dp(14),dp(14),paint);stroke(0xFF39342C,1);c.drawRoundRect(background,dp(14),dp(14),paint);
-            if(graph.times.length==0||plot.width()<=1||plot.height()<=1)return;
+        private void drawGrid1123(Canvas c){
             for(int i=0;i<5;i++){
                 float y=plot.bottom-plot.height()*i/4;stroke(GRID,.65f);c.drawLine(plot.left,y,plot.right,y,paint);
                 label(c,ticks[i],plot.left-dp(4),y+sp(3),10,GREY,Paint.Align.RIGHT,false,plot.left-dp(6));
@@ -159,10 +158,15 @@ final class PortfolioCharts {
                 label(c,dates[0],plot.left,getHeight()-dp(9),10,GREY,Paint.Align.LEFT,false,plot.width()*.48f);
                 label(c,dates[2],plot.right,getHeight()-dp(9),10,GREY,Paint.Align.RIGHT,false,plot.width()*.48f);
             }
+        }
+        @Override protected void onDraw(Canvas c){
+            super.onDraw(c);fill(0xFF0C0D10);c.drawRoundRect(background,dp(14),dp(14),paint);stroke(0xFF39342C,1);c.drawRoundRect(background,dp(14),dp(14),paint);
+            if(graph.times.length==0||plot.width()<=1||plot.height()<=1)return;
+            if(gridPicture!=null)c.drawPicture(gridPicture);else drawGrid1123(c);
             int save=c.save();float reveal=plot.left+plot.width()*progress;c.clipRect(plot.left-dp(6),plot.top-dp(8),Math.min(plot.right+dp(6),reveal+dp(4)),plot.bottom+dp(3));
             fill(GOLD);paint.setShader(areaGradient);c.drawPath(area,paint);paint.setShader(null);
             stroke(GREY,1.15f);c.drawPath(costPath,paint);
-            stroke(0x12EBC17A,9);c.drawPath(valuePath,paint);stroke(0x32EBC17A,5);c.drawPath(valuePath,paint);stroke(GOLD,2.1f);c.drawPath(valuePath,paint);
+            if(progress>=1){stroke(0x12EBC17A,9);c.drawPath(valuePath,paint);}stroke(0x32EBC17A,5);c.drawPath(valuePath,paint);stroke(GOLD,2.1f);c.drawPath(valuePath,paint);
             if(px.length==1){fill(GOLD);c.drawCircle(px[0],py[0],dp(3.2f),paint);}c.restoreToCount(save);
             if(selected<0||selected>=px.length)return;
             int marker=progress<1?PortfolioChartModel.nearest(graph,progress):selected;
@@ -199,7 +203,7 @@ final class PortfolioCharts {
         private final RectF ring=new RectF();private int selected;private float cx,cy,radius;
         private String percent="",name="",amount="",animatedPercent="";private int lastTenths=-1;private float downX,downY;private final int slop;
         private final String[] centerLines=new String[3];
-        private final float[] centerSizes=new float[3],centerAscents=new float[3],centerDescents=new float[3],centerBaselines=new float[3];
+        private Picture dialPicture;private final float[] centerSizes=new float[3],centerAscents=new float[3],centerDescents=new float[3],centerBaselines=new float[3];
         DonutView(Context c,double[] parts,double total,double fx,String unit,int[] colors,String[] names,int preferred,MetalSelection cb){
             super(c);this.parts=parts.clone();this.total=total;this.fx=fx;this.unit=unit;this.colors=colors.clone();this.names=names.clone();callback=cb;slop=ViewConfiguration.get(c).getScaledTouchSlop();setTag("portfolio-donut-1117");
             selected=-1;select(PortfolioChartModel.share(parts,total,preferred)>0?preferred:PortfolioChartModel.largest(parts,total),false);
@@ -212,11 +216,14 @@ final class PortfolioCharts {
             setContentDescription(tr("Distribuția portofoliului: ","Portfolio allocation: ")+name+", "+percent+", "+amount);
             if(callback!=null)callback.changed(m);invalidate();
         }
-        @Override protected void onSizeChanged(int w,int h,int oldw,int oldh){super.onSizeChanged(w,h,oldw,oldh);cx=w*.5f;cy=h*.5f;radius=Math.max(0,Math.min(w,h)*.5f-dp(22));ring.set(cx-radius,cy-radius,cx+radius,cy+radius);}
-        @Override protected void onDraw(Canvas c){
-            super.onDraw(c);if(radius<dp(15)||selected<0)return;
+        @Override protected void onSizeChanged(int w,int h,int oldw,int oldh){super.onSizeChanged(w,h,oldw,oldh);cx=w*.5f;cy=h*.5f;radius=Math.max(0,Math.min(w,h)*.5f-dp(22));ring.set(cx-radius,cy-radius,cx+radius,cy+radius);dialPicture=null;if(w>0&&h>0&&radius>=dp(15)){dialPicture=new Picture();Canvas dial=dialPicture.beginRecording(w,h);drawDial1123(dial);dialPicture.endRecording();}}
+        private void drawDial1123(Canvas c){
             stroke(0xFF322C22,1);c.drawCircle(cx,cy,radius+dp(11),paint);stroke(0xFF232326,13);c.drawCircle(cx,cy,radius,paint);stroke(0xFF2E2B25,1);c.drawCircle(cx,cy,radius-dp(13),paint);
             for(int k=0;k<60;k++){double a=Math.toRadians(k*6-90);float ca=(float)Math.cos(a),sa=(float)Math.sin(a),outer=radius+dp(14),inner=outer-dp(k%5==0?4:2);stroke(k%5==0?0xFF6C5839:0xFF34302A,.7f);c.drawLine(cx+inner*ca,cy+inner*sa,cx+outer*ca,cy+outer*sa,paint);}
+        }
+        @Override protected void onDraw(Canvas c){
+            super.onDraw(c);if(radius<dp(15)||selected<0)return;
+            if(dialPicture!=null)c.drawPicture(dialPicture);else drawDial1123(c);
             float start=-90,limit=-90+progress*360;
             for(int i=0;i<parts.length;i++){
                 float sweep=(float)(360*PortfolioChartModel.share(parts,total,i)),end=start+sweep,visible=Math.min(end,limit)-start;

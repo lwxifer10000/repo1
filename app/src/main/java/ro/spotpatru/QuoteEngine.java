@@ -9,6 +9,8 @@ import java.time.*;
 final class QuoteEngine {
     static final String[] METALS={"XAU","XAG","XPD","XPT"};
     static final String[] UNITS={"RON","EUR","USD"};
+    static final int SOURCE_COUNT=7, FX_SOURCE=7, DAILY_SOURCE=5;
+    static boolean liveSource(int source){return source>=0&&source<SOURCE_COUNT&&source!=DAILY_SOURCE;}
     static final long HOUR=3600000L;
     static final double OZ=31.1034768;
     static final String CACHE="quote119";
@@ -33,7 +35,7 @@ final class QuoteEngine {
         long market=marketTime(q), fetch=q.optLong("fetched",0);
         int source=q.optInt("source",-1);
         // Daily benchmark is not a live alert source. Unknown dates are never fresh.
-        return source>=0&&source<5&&market>0&&market<=at+300000&&at-market<=2*HOUR&&fetch>0&&fetch<=at+300000&&at-fetch<=2*HOUR;
+        return liveSource(source)&&market>0&&market<=at+300000&&at-market<=2*HOUR&&fetch>0&&fetch<=at+300000&&at-fetch<=2*HOUR;
     }
     static boolean needs(SharedPreferences p,int interval){return dueIn(p,interval,now())==0;}
     static long dueIn(SharedPreferences p,int interval,long at){Snapshot snap=snapshot(p);long period=RefreshCoordinator.interval(interval),next=period;for(long t:snap.fetches){if(t<=0||t>at+300000)return 0;next=Math.min(next,period-Math.max(0,at-t));}return Math.max(0,next);}
@@ -44,7 +46,7 @@ final class QuoteEngine {
         private final long[] markets=new long[4],fetches=new long[4];
         private final int[] sources=new int[4];
         final double ron,eur; final long fxMarket,fxFetched;
-        Snapshot(JSONObject input){JSONObject metals=obj(input,"metals"),fx=obj(input,"fx");for(int i=0;i<METALS.length;i++){JSONObject q=obj(metals,METALS[i]);prices[i]=q.optDouble("usd");markets[i]=marketTime(q);fetches[i]=q.optLong("fetched");sources[i]=q.optInt("source",-1);fresh[i]=sources[i]>=0&&sources[i]<5;}ron=fx.optDouble("RON");eur=fx.optDouble("EUR");fxMarket=fx.optLong("market");fxFetched=fx.optLong("fetched");}
+        Snapshot(JSONObject input){JSONObject metals=obj(input,"metals"),fx=obj(input,"fx");for(int i=0;i<METALS.length;i++){JSONObject q=obj(metals,METALS[i]);prices[i]=q.optDouble("usd");markets[i]=marketTime(q);fetches[i]=q.optLong("fetched");sources[i]=q.optInt("source",-1);fresh[i]=liveSource(sources[i]);}ron=fx.optDouble("RON");eur=fx.optDouble("EUR");fxMarket=fx.optLong("market");fxFetched=fx.optLong("fetched");}
         double fx(String unit){return "USD".equals(unit)?1:"RON".equals(unit)?ron:"EUR".equals(unit)?eur:Double.NaN;}
         boolean fxFresh(String unit,long at){return "USD".equals(unit)||positive(fx(unit))&&fxMarketFresh(fxMarket,at);}
         double price(String code,String unit,boolean mustFresh,long at){int i=Arrays.asList(METALS).indexOf(code);if(i<0)return Double.NaN;double rate=fx(unit);if(mustFresh&&(!fresh[i]||markets[i]<=0||markets[i]>at+300000||at-markets[i]>2*HOUR||fetches[i]<=0||fetches[i]>at+300000||at-fetches[i]>2*HOUR||!fxFresh(unit,at)))return Double.NaN;return positive(prices[i])&&positive(rate)&&positive(prices[i]*rate)?prices[i]*rate/OZ:Double.NaN;}
@@ -110,22 +112,23 @@ final class QuoteEngine {
     private static long monotonic(){return android.os.SystemClock.elapsedRealtime();}
     private static final ProviderBackoff BACKOFF=new ProviderBackoff();
     static JSONObject coordinatedFx(SharedPreferences prefs,Quotes.Budget budget)throws Exception{
-        long rev=BACKOFF.prepare(prefs,6,monotonic(),now());
-        if(!BACKOFF.allowed(6,monotonic()))throw new java.io.IOException("FX retry deferred");
-        try{JSONObject currency=fx(budget);BACKOFF.succeeded(prefs,6,rev);return currency;}
-        catch(Exception e){if(!Thread.currentThread().isInterrupted())BACKOFF.failed(prefs,6,rev,monotonic(),now(),e);throw e;}
+        long rev=BACKOFF.prepare(prefs,FX_SOURCE,monotonic(),now());
+        if(!BACKOFF.allowed(FX_SOURCE,monotonic()))throw new java.io.IOException("FX retry deferred");
+        try{JSONObject currency=fx(budget);BACKOFF.succeeded(prefs,FX_SOURCE,rev);return currency;}
+        catch(Exception e){if(!Thread.currentThread().isInterrupted())BACKOFF.failed(prefs,FX_SOURCE,rev,monotonic(),now(),e);throw e;}
     }
     static JSONObject refresh(int preferred,String[] tokens,boolean fallback,SharedPreferences prefs,Quotes.Budget budget,long[] revisions)throws Exception{
-        for(int i=0;i<6;i++)if(revisions[i]!=BACKOFF.prepare(prefs,i,monotonic(),now()))throw new java.io.IOException("Configuration changed");
+        for(int i=0;i<SOURCE_COUNT;i++)if(revisions[i]!=BACKOFF.prepare(prefs,i,monotonic(),now()))throw new java.io.IOException("Configuration changed");
         JSONObject results=new JSONObject();JSONObject response=new JSONObject().put("metals",results).put("fx",JSONObject.NULL);
         boolean fxDue=fxDue(prefs,now());
         if(fxDue)try{
             JSONObject currency=coordinatedFx(prefs,budget);response.put("fx",currency);budget.publish(response);
         }catch(Exception ignored){}
-        for(int i=0;i<6&&budget.available();i++){
-            int source=(preferred+i)%6;if(i>0&&!fallback)break;
+        for(int i=0;i<SOURCE_COUNT&&budget.available();i++){
+            int source=(preferred+i)%SOURCE_COUNT;if(i>0&&!fallback)break;
             if(source!=1&&source<4&&(tokens[source]==null||tokens[source].trim().isEmpty()))continue;
             if(!BACKOFF.allowed(source,monotonic())||ProviderBackoff.revision(prefs,source)!=revisions[source])continue;
+            if(source==DAILY_SOURCE&&!reserveDaily1123(prefs,now()))continue;
             final boolean[] failed={false};
             try{Quotes.usd(source,tokens[source]==null?"":tokens[source],(url,header,key)->Quotes.request(url,header,key,budget),
                 incoming->{long at=now();for(String code:METALS){JSONObject q=incoming.optJSONObject(code);if(!validQuote(q,at))continue;JSONObject chosen=results.optJSONObject(code);
@@ -139,6 +142,12 @@ final class QuoteEngine {
         if(results.length()==0&&response.isNull("fx"))throw new java.io.IOException("Quote sources unavailable");
         return response;
     }
+    @android.annotation.SuppressLint("ApplySharedPref")
+    static synchronized boolean reserveDaily1123(SharedPreferences prefs,long at){
+        long prior=prefs.getLong("dailySourceAttempt1123",0);
+        if(prior>0&&prior<=at+300000&&at-prior<24*HOUR)return false;
+        return prefs.edit().putLong("dailySourceAttempt1123",at).commit();
+    }
     static RefreshCoordinator.State classify(JSONObject incoming,long at){
         JSONObject metals=obj(incoming==null?new JSONObject():incoming,"metals");int valid=0,current=0;
         for(String code:METALS){JSONObject q=metals.optJSONObject(code);if(validQuote(q,at)){valid++;if(fresh(q,at))current++;}}
@@ -148,7 +157,7 @@ final class QuoteEngine {
         return RefreshCoordinator.State.PARTIAL;
     }
     static boolean newer(JSONObject next,JSONObject old){return old==null||marketTime(next)>marketTime(old)||marketTime(next)==marketTime(old)&&next.optLong("fetched")>old.optLong("fetched");}
-    static boolean validQuote(JSONObject q,long at){if(q==null||!positive(q.optDouble("usd")))return false;long market=marketTime(q),fetched=q.optLong("fetched",0);int source=q.optInt("source",-1);return source>=0&&source<=5&&market>=0&&market<=at+300000&&fetched>0&&fetched<=at+300000;}
+    static boolean validQuote(JSONObject q,long at){if(q==null||!positive(q.optDouble("usd")))return false;long market=marketTime(q),fetched=q.optLong("fetched",0);int source=q.optInt("source",-1);return source>=0&&source<SOURCE_COUNT&&market>=0&&market<=at+300000&&fetched>0&&fetched<=at+300000;}
     static boolean validFx(JSONObject q,long at){return q!=null&&positive(q.optDouble("RON"))&&positive(q.optDouble("EUR"))&&marketTime(q)>0&&marketTime(q)<=at+HOUR&&q.optLong("fetched")>0&&q.optLong("fetched")<=at+300000;}
     static synchronized void merge(SharedPreferences p,JSONObject incoming)throws JSONException{
         if(incoming==null)return;long at=now();
@@ -170,6 +179,8 @@ final class QuoteEngine {
     static String status(SharedPreferences p,String code,String[] sources,boolean ro){
         JSONObject q=entry(p,code);if(!positive(q.optDouble("usd"))){for(String unit:UNITS)if(positive(objJson(p.getString("last44:"+unit,"{}")).optDouble(unit+code)))return ro?"Date migrate · sursă necunoscută":"Migrated cache · source unknown";return ro?"Indisponibil":"Unavailable";}
         int i=q.optInt("source",-1);String name=i>=0&&i<sources.length?sources[i]:(ro?"Date migrate":"Migrated");
+        if(i==4)name+=" · https://goldprice.dev";else if(i==5)name+=" · https://ounceprice.com";else if(i==6)name+=" · https://xaus.com";
+        if(q.optInt("delayMinutes1123")>0)name+=" · "+q.optInt("delayMinutes1123")+(ro?" min întârziere":" min delayed");
         long market=marketTime(q);String date=market==0?(ro?"oră necunoscută":"time unknown"):java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT,java.text.DateFormat.SHORT).format(new Date(market));
         long fetched=q.optLong("fetched",0);String check=fetched<=0?"":(ro?" · verificat ":" · checked ")+java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT,java.text.DateFormat.SHORT).format(new Date(fetched));
         return name+" · "+date+check+" · "+(fresh(q,now())?(ro?"Actual":"Fresh"):(i==5?(ro?"Zilnic":"Daily"):(ro?"Salvat / vechi":"Cached / stale")));

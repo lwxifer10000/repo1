@@ -68,9 +68,25 @@ final class ExtendedBackup1122 {
         if(password.length==0)throw new IOException("Password required");byte[] magic=new byte[MAGIC.length];in.readFully(magic);if(!Arrays.equals(magic,MAGIC))throw new IOException("Invalid backup");
         byte[] salt=new byte[16];in.readFully(salt);return BackupCodec.derive(password,salt);
     }
+    static void preflightTotal1123(Context c,Collection<String> refs)throws Exception{
+        long total=0;
+        for(String ref:refs){
+            Uri uri=Uri.parse(ref);long size=-1;
+            if(AttachmentProvider.owned(c,uri)){
+                size=c.getSharedPreferences(AttachmentProvider.META,0).getLong(uri.getLastPathSegment()+":size",-1);
+                if(size<0)throw new IOException("Missing attachment metadata");
+            }else try(android.database.Cursor cursor=c.getContentResolver().query(uri,new String[]{android.provider.OpenableColumns.SIZE},null,null,null)){
+                if(cursor!=null&&cursor.moveToFirst()&&!cursor.isNull(0))size=cursor.getLong(0);
+            }catch(RuntimeException ignored){}
+            if(size>PortableBackup.MAX_BYTES)throw new IOException("Attachment size limit");
+            if(size>=0){total+=size;if(total>MAX_TOTAL)throw new IOException("Extended attachment budget exceeded");}
+        }
+        // Unknown external sizes are still bounded by authenticated reads during staging.
+    }
     static void write(Context c,SharedPreferences p,Uri uri,char[] password)throws Exception{
         if(password.length==0)throw new IOException("Password required");Snapshot snapshot=snapshot(c,p);byte[] salt=new byte[16];RNG.nextBytes(salt);byte[] key=null;
         try{
+            preflightTotal1123(c,snapshot.refs.values());
             key=BackupCodec.derive(password,salt);
             // Stage only encrypted output in app-private cache, so an unavailable attachment cannot overwrite the destination.
             File tmp=File.createTempFile("metal-extended-", ".tmp",c.getCacheDir());

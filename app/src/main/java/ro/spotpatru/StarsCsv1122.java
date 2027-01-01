@@ -16,12 +16,14 @@ final class StarsCsv1122 {
     static final class Result {
         final JSONArray holdings=new JSONArray(),sales=new JSONArray();
         final String unit;
+        Document source;
+        final Map<String,JSONObject> purchaseRows=new LinkedHashMap<>();
         Result(String unit){this.unit=unit;}
     }
     static final class Document {
         final Map<Long,Map<String,String>> purchases=new LinkedHashMap<>(),sales=new LinkedHashMap<>(),allocations=new LinkedHashMap<>();
-        boolean legacy;
-        JSONArray nativeRows;
+        boolean legacy, fullNative;
+        JSONArray nativeRows, nativeSales;
         Set<LocalDate> dates()throws Exception{
             Set<LocalDate> dates=new TreeSet<>();
             for(Map<String,String> p:purchases.values())dates.add(date(p,"purchase_date"));
@@ -74,12 +76,14 @@ final class StarsCsv1122 {
                     if(row.get(0).startsWith("#"))continue;
                     header=new ArrayList<>();for(String col:row){String k=col.trim();if(k.isEmpty()||header.contains(k))throw new IOException("Invalid CSV header");header.add(k);}
                     d.legacy=header.equals(Arrays.asList("metal","grams","purity","cost_RON"));
-                    if(d.legacy)d.nativeRows=new JSONArray();
+                    d.fullNative=header.equals(CsvFull1123.HEADER_COLUMNS);
+                    if(d.legacy||d.fullNative){d.nativeRows=new JSONArray();d.nativeSales=new JSONArray();}
                     else if(!header.contains("record_type")||!header.contains("id"))throw new IOException("Unknown CSV format");
                     continue;
                 }
                 if(++n>MAX_ROWS||row.size()>header.size())throw new IOException("CSV record limit or excess columns");
                 Map<String,String> fields=new LinkedHashMap<>();for(int i=0;i<header.size();i++)fields.put(header.get(i),i<row.size()?row.get(i).trim():"");
+                if(d.fullNative){CsvFull1123.readRow(fields,d.nativeRows,d.nativeSales);continue;}
                 if(d.legacy){
                     int m=metal(req(fields,"metal"));double g=positive(fields,"grams"),p=positive(fields,"purity"),cost=nonnegative(fields,"cost_RON");
                     if(p>1000)throw new IOException("Invalid purity");
@@ -91,7 +95,7 @@ final class StarsCsv1122 {
             }
             if(header==null)throw new IOException("CSV header missing");
         }
-        if(!d.legacy)validate(d);
+        if(d.fullNative)CsvFull1123.validate(d.nativeRows,d.nativeSales);else if(!d.legacy)validate(d);
         return d;
     }
     static void validate(Document d)throws Exception{
@@ -119,8 +123,8 @@ final class StarsCsv1122 {
     }
     static Result convert(Document d,String unit,Fx lookup)throws Exception{
         if(!Arrays.asList(QuoteEngine.UNITS).contains(unit))throw new IOException("Invalid currency");
-        Result result=new Result(d.legacy?"RON":unit);
-        if(d.legacy){for(int i=0;i<d.nativeRows.length();i++)result.holdings.put(d.nativeRows.getJSONObject(i));return result;}
+        Result result=new Result(d.legacy||d.fullNative?"RON":unit);result.source=d;
+        if(d.legacy||d.fullNative){for(int i=0;i<d.nativeRows.length();i++)result.holdings.put(d.nativeRows.getJSONObject(i));if(d.fullNative)for(int i=0;i<d.nativeSales.length();i++)result.sales.put(d.nativeSales.getJSONObject(i));return result;}
         validate(d);
         Map<LocalDate,JSONObject> rates=new HashMap<>();
         Fx fx=(day,u)->{JSONObject x=rates.get(day);if(x==null){x="RON".equals(u)?new JSONObject().put("rate",1).put("date",day.toString()):lookup.resolve(day,u);LocalDate date=LocalDate.parse(x.getString("date"));if(!QuoteEngine.positive(x.getDouble("rate"))||date.isAfter(day)||date.isBefore(day.minusDays(7)))throw new IOException("Missing historical FX");rates.put(day,x);}return x;};
@@ -132,12 +136,14 @@ final class StarsCsv1122 {
         }
         for(Map.Entry<Long,Map<String,String>> e:d.purchases.entrySet()){
             Map<String,String> p=e.getValue();long remaining=remaining(p);
-            if(remaining==0)continue;
             double total=purchaseTotal(p),open=MoneyMath.finite(MoneyMath.decimal(total).subtract(allocatedCosts.getOrDefault(e.getKey(),BigDecimal.ZERO)));
-            if(open<0)throw new IOException("Allocated cost exceeds purchase total");
+            if(open< -0.0000001||remaining==0&&Math.abs(open)>0.01)throw new IOException("Allocated cost does not reconcile with purchase total");
+            if(open<0)open=0;
             JSONObject x=holding(p,remaining,open,unit,fx);
-            x.put("stars1122","purchase:"+e.getKey()).put("starsFingerprint1122",fingerprint(p));
-            result.holdings.put(x);
+            x.put("stars1122","purchase:"+e.getKey()).put("starsFingerprint1122",fingerprint(p))
+              .put("starsStable1123",purchaseStable(p)).put("starsRemaining1123",remaining);
+            result.purchaseRows.put("purchase:"+e.getKey(),x);
+            if(remaining>0)result.holdings.put(x);
         }
         for(Map.Entry<Long,Map<String,String>> saleEntry:d.sales.entrySet()){
             Map<String,String> sale=saleEntry.getValue();long quantity=quantity(sale,"quantity_sold");double proceeds=saleTotal(sale),allocated=0;
@@ -150,8 +156,8 @@ final class StarsCsv1122 {
                 long q=quantity(row,"quantity_allocated");
                 double amount=i==allocations.size()-1?MoneyMath.subtract(proceeds,allocated):MoneyMath.portion(proceeds,q,quantity);allocated=MoneyMath.finite(MoneyMath.decimal(allocated).add(MoneyMath.decimal(amount)));
                 JSONObject x=holding(p,q,allocationCost(row),unit,fx);
-                x.put("sale",MoneyMath.divide(amount,saleFx.getDouble("rate"))).put("saleOriginal119",amount).put("saleUnit119",unit).put("saleFx119",saleFx.getDouble("rate")).put("saleFxDate1122",saleFx.getString("date")).put("sold",saleDate.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli());
-                x.put("stars1122","allocation:"+a.getKey()).put("starsFingerprint1122",fingerprint(p,sale,row)).put("starsSaleId1122",saleEntry.getKey()).put("starsSaleNotes1122",val(sale,"sale_notes"));
+                x.put("sale",MoneyMath.divide(amount,saleFx.getDouble("rate"))).put("saleOriginal119",amount).put("saleUnit119",unit).put("saleFx119",saleFx.getDouble("rate")).put("saleFxDate1122",saleFx.getString("date")).put("saleFxManual1123",saleFx.optBoolean("manual")).put("sold",saleDate.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli());
+                x.put("stars1122","allocation:"+a.getKey()).put("starsFingerprint1122",fingerprint(p,sale,row)).put("starsSaleId1122",saleEntry.getKey()).put("starsSaleNotes1122",val(sale,"sale_notes")).put("starsPurchaseId1123",id(row,"allocation_purchase_id")).put("starsQuantity1123",q).put("starsStable1123",allocationStable(p,sale,row));
                 result.sales.put(x);
             }
         }
@@ -160,11 +166,18 @@ final class StarsCsv1122 {
     static JSONObject holding(Map<String,String> p,long quantity,double amount,String unit,Fx fx)throws Exception{
         LocalDate day=date(p,"purchase_date");JSONObject rate=fx.resolve(day,unit);double v=rate.getDouble("rate");
         return new JSONObject().put("m",metal(req(p,"metal"))).put("g",MoneyMath.multiply(grams(p),quantity)).put("p",MoneyMath.multiply(positive(p,"purity"),1000))
-          .put("cost",MoneyMath.divide(amount,v)).put("costOriginal61",amount).put("costUnit61",unit).put("costFx61",v).put("costFxDate119",rate.getString("date"))
+          .put("cost",MoneyMath.divide(amount,v)).put("costOriginal61",amount).put("costUnit61",unit).put("costFx61",v).put("costFxDate119",rate.getString("date")).put("costFxManual1122",rate.optBoolean("manual"))
           .put("date",day.toString()).put("name",req(p,"product_name")).put("shop",val(p,"seller_name")).put("starsOrder1122",val(p,"order_number")).put("starsNotes1122",val(p,"purchase_notes")).put("starsType1122",val(p,"product_type")).put("starsForm1122",val(p,"product_form")).put("starsPayment1122",val(p,"payment_method"))
           .put("starsFees1122",new JSONObject().put("shipping",val(p,"shipping_cost")).put("tax",val(p,"tax_amount")).put("payment",val(p,"payment_fees")).put("other",val(p,"other_fees")));
     }
-    @SafeVarargs private static String fingerprint(Map<String,String>... maps)throws Exception{
+    static Map<String,String> withRemaining(Map<String,String> p,long remaining){
+        Map<String,String> copy=new LinkedHashMap<>(p);copy.put("quantity_remaining",String.valueOf(remaining));return copy;
+    }
+    static String purchaseStable(Map<String,String> p)throws Exception{
+        Map<String,String> copy=new LinkedHashMap<>(p);copy.remove("quantity_remaining");return fingerprint(copy);
+    }
+    static String allocationStable(Map<String,String> p,Map<String,String> s,Map<String,String> a)throws Exception{return fingerprint(Collections.singletonMap("purchase",purchaseStable(p)),s,a);}
+    @SafeVarargs static String fingerprint(Map<String,String>... maps)throws Exception{
         java.security.MessageDigest d=java.security.MessageDigest.getInstance("SHA-256");
         for(Map<String,String> m:maps)for(Map.Entry<String,String> e:new TreeMap<>(m).entrySet()){
             for(String part:new String[]{e.getKey(),e.getValue()}){byte[] bytes=part.getBytes(StandardCharsets.UTF_8);d.update(java.nio.ByteBuffer.allocate(4).putInt(bytes.length).array());d.update(bytes);}

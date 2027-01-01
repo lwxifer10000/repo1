@@ -14,7 +14,7 @@ final class PortfolioHistory {
     }
     private static boolean record(Ledger ledger,SharedPreferences p,long at,boolean event)throws Exception{
         synchronized(ledger){
-            JSONArray holdings=ledger.visible("hold33"),points=ledger.visible("history37");
+            JSONArray holdings=ledger.visible("hold33");Ledger.CollectionSnapshot history=ledger.collectionSnapshot("history37");JSONArray points=history.visible;
             if(holdings.length()==0){
                 if(points.length()==0&&!event)return false;
                 if(!event&&points.length()>0){JSONObject latest=null;for(int i=0;i<points.length();i++){JSONObject x=points.getJSONObject(i);if(latest==null||x.optLong("time")>=latest.optLong("time"))latest=x;}if(latest!=null&&latest.optDouble("value")==0&&latest.optDouble("cost")==0)return false;}
@@ -26,7 +26,7 @@ final class PortfolioHistory {
             JSONObject point=new JSONObject().put("time",at).put("value",metrics.value).put("cost",metrics.cost);
             if(event)point.put("event1122",true);
             if(!append(points,point))return false;
-            ledger.write("history37",points);return true;
+            ledger.writePrepared(history,points,false);return true;
         }
     }
     // Bucket by UTC hour, not by time since the last replacement.

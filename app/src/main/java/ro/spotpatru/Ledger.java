@@ -14,6 +14,7 @@ import java.nio.charset.StandardCharsets;
 /** Encrypted, versioned ledger. Original preferences are removed only after successful migration. */
 final class Ledger extends SQLiteOpenHelper {
     static final String[] COLLECTIONS={"hold33","alerts33","sales38","history37","alerts38"};
+    static final String EVENTS1123="offlineEvents1123";
     static final String RESTORE_SETTINGS="restore-settings-1112";
     static final String ALIAS="metal-prices-ledger-119";
     static Ledger instance;
@@ -87,13 +88,47 @@ final class Ledger extends SQLiteOpenHelper {
     synchronized JSONArray visible(String name){JSONArray all=read(name),v=new JSONArray();for(int i=0;i<all.length();i++){JSONObject x=all.optJSONObject(i);if(x!=null&&x.optInt("m",-1)!=4)v.put(x);}return v;}
     JSONArray preserve(String name,JSONArray next){return preserve(read(name),next);}
     JSONArray preserve(JSONArray original,JSONArray next){for(int i=0;i<original.length();i++){JSONObject x=original.optJSONObject(i);if(x!=null&&x.optInt("m",-1)==4)next.put(x);}return next;}
-    static int recordLimit(String collection){return "history37".equals(collection)?200000:100000;}
+    static int recordLimit(String collection){return "history37".equals(collection)||EVENTS1123.equals(collection)?200000:100000;}
     static void checkGrowth(String collection,int oldCount,int nextCount)throws java.io.IOException{
         if(nextCount>oldCount&&nextCount>recordLimit(collection))throw new java.io.IOException("Record limit: "+collection);
     }
-    synchronized void write(String name,JSONArray a){try{JSONArray original=read(name);int oldCount=original.length();JSONArray next=preserve(original,a);checkGrowth(name,oldCount,next.length());put(getWritableDatabase(),name,next);remember(name,next.toString());}catch(Exception e){throw new IllegalStateException("Ledger write failed",e);}}
-    synchronized void pair(String first,JSONArray a,String second,JSONArray b){SQLiteDatabase db=getWritableDatabase();JSONArray beforeA=read(first),beforeB=read(second);JSONArray aa=preserve(beforeA,a),bb=preserve(beforeB,b);db.beginTransaction();try{checkGrowth(first,beforeA.length(),aa.length());checkGrowth(second,beforeB.length(),bb.length());put(db,first,aa);put(db,second,bb);db.setTransactionSuccessful();}catch(Exception e){throw new IllegalStateException("Ledger write failed",e);}finally{db.endTransaction();invalidate(first,second);}}
-    synchronized JSONObject backup()throws JSONException{JSONObject root=new JSONObject().put("schema",2);for(String collection:COLLECTIONS)root.put(collection,read(collection));return root;}
+    /** A single authenticated collection read per mutation, performed under the ledger monitor. */
+    static final class CollectionSnapshot{
+        final String name;final JSONArray all,visible;
+        CollectionSnapshot(String name,JSONArray all){this.name=name;this.all=all;visible=new JSONArray();for(int i=0;i<all.length();i++){JSONObject x=all.optJSONObject(i);if(x!=null&&x.optInt("m",-1)!=4)visible.put(x);}}
+    }
+    synchronized CollectionSnapshot collectionSnapshot(String name){return new CollectionSnapshot(name,read(name));}
+    synchronized void write(String name,JSONArray a){writePrepared(collectionSnapshot(name),a,false);}
+    synchronized void writePrepared(CollectionSnapshot before,JSONArray a,boolean mutation){
+        SQLiteDatabase db=getWritableDatabase();JSONArray next=preserve(before.all,a);
+        try{
+            checkGrowth(before.name,before.all.length(),next.length());
+            if(mutation&&"hold33".equals(before.name)){db.beginTransaction();try{put(db,before.name,next);recordOfflineEvent1123(db,a);db.setTransactionSuccessful();}finally{db.endTransaction();invalidate(before.name,EVENTS1123);}}
+            else{put(db,before.name,next);remember(before.name,next.toString());}
+        }catch(Exception e){throw new IllegalStateException("Ledger write failed",e);}
+    }
+    synchronized void pair(String first,JSONArray a,String second,JSONArray b){pairPrepared(collectionSnapshot(first),a,collectionSnapshot(second),b,false);}
+    synchronized void pairPrepared(CollectionSnapshot first,JSONArray a,CollectionSnapshot second,JSONArray b,boolean mutation){
+        SQLiteDatabase db=getWritableDatabase();JSONArray aa=preserve(first.all,a),bb=preserve(second.all,b);db.beginTransaction();
+        try{checkGrowth(first.name,first.all.length(),aa.length());checkGrowth(second.name,second.all.length(),bb.length());put(db,first.name,aa);put(db,second.name,bb);
+            if(mutation&&"hold33".equals(first.name))recordOfflineEvent1123(db,a);
+            db.setTransactionSuccessful();
+        }catch(Exception e){throw new IllegalStateException("Ledger write failed",e);}finally{db.endTransaction();invalidate(first.name,second.name,EVENTS1123);}
+    }
+    /** Cost-only event is durable in the same transaction when a fresh mark cannot be computed.
+     * Do not fabricate a zero market value or retroactively value an offline transaction. */
+    private void recordOfflineEvent1123(SQLiteDatabase db,JSONArray holdings)throws Exception{
+        JSONArray visible=new CollectionSnapshot("hold33",holdings).visible;
+        QuoteEngine.Snapshot snap=QuoteEngine.snapshot(legacy);long at=QuoteEngine.now();boolean[] fresh=new boolean[4];
+        for(int i=0;i<4;i++)fresh[i]=QuoteEngine.positive(QuoteEngine.price(legacy,snap,QuoteEngine.METALS[i],"RON",true,at));
+        boolean missing=false;for(int i=0;i<visible.length();i++){JSONObject x=visible.getJSONObject(i);int m=x.optInt("m",-1);if(m<0||m>=4||!fresh[m]){missing=true;break;}}
+        if(!missing)return;
+        java.math.BigDecimal cost=java.math.BigDecimal.ZERO;for(int i=0;i<visible.length();i++)cost=cost.add(MoneyMath.decimal(visible.getJSONObject(i).getDouble("cost")));
+        JSONArray events=read(EVENTS1123);checkGrowth(EVENTS1123,events.length(),events.length()+1);
+        events.put(new JSONObject().put("time",at).put("cost",MoneyMath.finite(cost)).put("positions",visible.length()).put("valuationKnown",false));
+        put(db,EVENTS1123,events);invalidate(EVENTS1123);
+    }
+    synchronized JSONObject backup()throws JSONException{JSONObject root=new JSONObject().put("schema",2);for(String collection:COLLECTIONS)root.put(collection,read(collection));root.put(EVENTS1123,read(EVENTS1123));return root;}
     synchronized void restore(JSONObject root)throws Exception{
         restore(root,null);
     }
@@ -101,6 +136,7 @@ final class Ledger extends SQLiteOpenHelper {
     synchronized void restore(JSONObject root,JSONObject settings)throws Exception{
         SQLiteDatabase db=getWritableDatabase();db.beginTransaction();try{
             for(String collection:COLLECTIONS)if(root.has(collection))put(db,collection,root.getJSONArray(collection));
+            if(root.has(EVENTS1123))put(db,EVENTS1123,root.getJSONArray(EVENTS1123));
             if(settings!=null){ContentValues v=new ContentValues();v.put("name",RESTORE_SETTINGS);v.put("payload",seal(RESTORE_SETTINGS,settings.toString()));
                 if(db.insertWithOnConflict("state",null,v,SQLiteDatabase.CONFLICT_REPLACE)==-1)throw new SQLiteException("Restore journal write failed");}
             db.setTransactionSuccessful();
@@ -119,5 +155,5 @@ final class Ledger extends SQLiteOpenHelper {
             for(String field:new String[]{"photo45","invoice45"}){String uri=x.optString(field);if(!uri.isEmpty())references.add(uri);}}}
         return references;
     }
-    static boolean sensitive(String name){for(String c:COLLECTIONS)if(c.equals(name))return true;return false;}
+    static boolean sensitive(String name){for(String c:COLLECTIONS)if(c.equals(name))return true;return EVENTS1123.equals(name);}
 }

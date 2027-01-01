@@ -1,4 +1,4 @@
-# Metal Prices 11.22 Stable — candidate
+# Metal Prices 11.23 Stable — candidate
 Native Android FOSS application for Au, Ag, Pd and Pt quotes, precious-metal calculators, portfolio, alerts, sales and historical futures charts. GPL-3.0-only. No gemstone evaluation or AI service integrations. In-app GitHub update checks remain removed.
 
 The earlier 11.13 candidate increments versionCode to 112 and uses versionName 11.13. The source branch is dedicated to validation; the existing 11.12 Stable APK and tag remain unchanged. The application ID, encrypted ledger format, settings keys, attachment storage, backup schema and permanent signing identity remain unchanged. No signing or publication occurs in validation workflows. Reusable CI checks validate the APK package, version, target SDK, debuggable flag and unsigned state. The upgrade fixture derives its expected version from Gradle; signing/publication remain separate authorized operations.
@@ -16,7 +16,7 @@ JDK 17, Android SDK 37, Android Gradle Plugin 9.5.3, checksum-pinned Gradle wrap
 ```sh
 bash gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleRelease
 ```
-The 11.22 candidate uses versionCode 121. The release APK is unsigned unless the existing production keystore is supplied via `METAL_KEYSTORE`, `METAL_STORE_PASSWORD`, `METAL_KEY_ALIAS`, and `METAL_KEY_PASSWORD`. Never publish the CI debug APK. Existing debug-signed installs may require certificate-compatible signing or a verified export/reinstall/restore migration. Validation workflows never publish releases. Prior published tags are immutable; validation does not automatically publish. Release publication requires a new version and verified permanent key.
+The 11.23 candidate uses versionCode 122. The release APK is unsigned unless the existing production keystore is supplied via `METAL_KEYSTORE`, `METAL_STORE_PASSWORD`, `METAL_KEY_ALIAS`, and `METAL_KEY_PASSWORD`. Never publish the CI debug APK. Existing debug-signed installs may require certificate-compatible signing or a verified export/reinstall/restore migration. Validation workflows never publish releases. Prior published tags are immutable; validation does not automatically publish. Release publication requires a new version and verified permanent key.
 
 Quotes are attributed per metal; source dates and fetch dates differ. The app preserves cached values for offline use but evaluates alerts only on verified fresh data. Daily benchmark and futures prices are not live spot prices. Jobs can be delayed by Android. The ledger migrates legacy preferences to authenticated encrypted SQLite storage. Portable encrypted JSON backup is optional, and the password cannot be recovered. Backup includes holdings, sales, price alerts, portfolio history, selected non-secret settings and readable attachments (up to 24 MiB). API credentials are stored in Android Keystore-protected envelopes and never exported. Export a verified backup before testing updates and record the signing certificate.
 
@@ -117,3 +117,13 @@ The owner authorized configuration of the four private secrets in the GitHub Act
 - Existing JSON backup is unchanged in format; writes respect restore record/structure limits. An optional encrypted MPBACKUP3 archive keeps documents in individually authenticated frames (24 MiB each, 256 MiB total), verifies the full written file, and stages restored documents until every frame is validated. It is not readable by earlier versions; use JSON for backwards interchange.
 - Portfolio history records mutation events when valuation is known and zero after full liquidation. Detail lists support filters and do not load unrelated collections or history. Enhanced PDF includes cost, fineness, estimated value and profit; per-metal quote status reports exchange-rate date. Historical purchase rate can be explicitly entered when fetch fails.
 - 11.21 was not published. Device upgrade gates therefore start at published 11.20 and exercise the 11.22 candidate with the existing isolated disposable fixture key. The encrypted ledger schema and production certificate are unchanged.
+
+
+### 11.23 Stable — candidate
+
+- Stars-Stacks imports reconcile subsequent partial and full sales with verified purchase IDs, source allocation IDs, original financial basis and original FX. Ambiguous source IDs or locally changed financial data fail closed rather than overwrite local records. Missing historical currency rates may be entered individually by date; no synthetic FX is used.
+- Complete financial CSV export/import is additional to the original CSV format. It preserves financial records, IDs and non-document metadata, distinguishes acquisitions from sales, and prevents duplicate or conflicting imports. Documents remain in encrypted backups, not CSV.
+- Offline transaction events maintain an encrypted, portable record of cost changes without inventing market valuations. They are separate from the value curve. Collection snapshots reduce repeated reads; chart drawing caches static geometry while retaining animation and interaction.
+- GoldPrice.dev supports a scoped optional token and current response format; XAUS adds a separately attributed gold-only source. Daily benchmarks remain daily and are not represented as live spot; fallback, attribution, freshness and FX status remain explicit.
+- Extended backup enforces the aggregate 256 MiB document limit before staging, with the original 24 MiB per-file limit. Regression fixtures cover the exact limit and rejection above it.
+- No production release/signing changes. Validation upgrades from the previous published Stable using a disposable test identity. Device-specific battery/biometric and animation-perceptibility checks still require physical devices.

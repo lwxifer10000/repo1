@@ -5,15 +5,15 @@ import org.json.*;
 
 /** Detached view model: complete reads and aggregates happen off the UI thread. */
 final class PortfolioViewData {
-    final JSONArray holdings,sales;
+    final JSONArray holdings,sales,offlineEvents;
     final HistoryGraph historyGraph;
     static final int[] HISTORY_DAYS={7,30,90,0};
     final HistoryGraph[] historyRanges;
     final PortfolioMetrics metrics;
     final double realized,fx;
     final double[] currencyFx;
-    private PortfolioViewData(JSONArray holdings,JSONArray sales,JSONArray history,PortfolioMetrics metrics,double realized,double fx,double[] currencyFx){
-        this.holdings=holdings;this.sales=sales;this.historyRanges=HistoryGraph.ranges(history);this.historyGraph=historyRanges[3];this.metrics=metrics;this.realized=realized;this.fx=fx;this.currencyFx=currencyFx;
+    private PortfolioViewData(JSONArray holdings,JSONArray sales,JSONArray history,JSONArray offlineEvents,PortfolioMetrics metrics,double realized,double fx,double[] currencyFx){
+        this.holdings=holdings;this.sales=sales;this.offlineEvents=offlineEvents;this.historyRanges=HistoryGraph.ranges(history);this.historyGraph=historyRanges[3];this.metrics=metrics;this.realized=realized;this.fx=fx;this.currencyFx=currencyFx;
     }
     static final class HistoryGraph{
         final double[] values,costs; final long[] times;
@@ -69,9 +69,9 @@ final class PortfolioViewData {
     static PortfolioViewData load(Ledger ledger,SharedPreferences prefs,String unit){return load(ledger,prefs,unit,0,-1,"");}
     /** A detail page does not load or decimate history or the other record collection. */
     static PortfolioViewData load(Ledger ledger,SharedPreferences prefs,String unit,int panel,int metal,String query){
-        JSONArray holding,sold,history;QuoteEngine.Snapshot snap;long at;
+        JSONArray holding,sold,history,offlineEvents;QuoteEngine.Snapshot snap;long at;
         synchronized(ledger){
-            holding=panel==2?new JSONArray():ledger.visible("hold33");sold=panel==1?new JSONArray():ledger.visible("sales38");history=panel==0?ledger.visible("history37"):new JSONArray();
+            holding=panel==2?new JSONArray():ledger.visible("hold33");sold=panel==1?new JSONArray():ledger.visible("sales38");history=panel==0?ledger.visible("history37"):new JSONArray();offlineEvents=panel==0?ledger.visible(Ledger.EVENTS1123):new JSONArray();
             snap=QuoteEngine.snapshot(prefs);at=QuoteEngine.now();
         }
         if(panel==1)holding=filter1122(holding,metal,query);
@@ -79,6 +79,6 @@ final class PortfolioViewData {
         double realized=MoneyMath.realized(sold);
         double[] marks=new double[4];boolean[] fresh=new boolean[4];
         for(int i=0;i<marks.length;i++){marks[i]=QuoteEngine.price(prefs,snap,QuoteEngine.METALS[i],"RON",false,at);fresh[i]=QuoteEngine.positive(QuoteEngine.price(prefs,snap,QuoteEngine.METALS[i],"RON",true,at));}
-        return new PortfolioViewData(holding,sold,history,PortfolioMetrics.compute(holding,marks,fresh),realized,QuoteEngine.ronFx(snap,unit),new double[]{QuoteEngine.ronFx(snap,"RON"),QuoteEngine.ronFx(snap,"EUR"),QuoteEngine.ronFx(snap,"USD")});
+        return new PortfolioViewData(holding,sold,history,offlineEvents,PortfolioMetrics.compute(holding,marks,fresh),realized,QuoteEngine.ronFx(snap,unit),new double[]{QuoteEngine.ronFx(snap,"RON"),QuoteEngine.ronFx(snap,"EUR"),QuoteEngine.ronFx(snap,"USD")});
     }
 }
