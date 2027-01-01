@@ -166,7 +166,7 @@ final class PortfolioCharts {
             int save=c.save();float reveal=plot.left+plot.width()*progress;c.clipRect(plot.left-dp(6),plot.top-dp(8),Math.min(plot.right+dp(6),reveal+dp(4)),plot.bottom+dp(3));
             fill(GOLD);paint.setShader(areaGradient);c.drawPath(area,paint);paint.setShader(null);
             stroke(GREY,1.55f);c.drawPath(costPath,paint);
-            if(progress>=1){stroke(0x12EBC17A,9);c.drawPath(valuePath,paint);}stroke(0x32EBC17A,5);c.drawPath(valuePath,paint);stroke(GOLD,2.1f);c.drawPath(valuePath,paint);
+            if(progress>=1){stroke(0x12EBC17A,9);c.drawPath(valuePath,paint);}stroke(0x32EBC17A,5);c.drawPath(valuePath,paint);stroke(GOLD,1.8f);c.drawPath(valuePath,paint);
             if(px.length==1){fill(GOLD);c.drawCircle(px[0],py[0],dp(3.2f),paint);}c.restoreToCount(save);
             if(selected<0||selected>=px.length)return;
             int marker=progress<1?PortfolioChartModel.nearest(graph,progress):selected;
@@ -224,7 +224,7 @@ final class PortfolioCharts {
             float start=-90,limit=-90+progress*360;
             for(int i=0;i<parts.length;i++){
                 float sweep=(float)(360*PortfolioChartModel.share(parts,total,i)),end=start+sweep,visible=Math.min(end,limit)-start;
-                if(visible>0){float gap=Math.min(.8f,visible*.2f),arc=Math.max(0,visible-gap);int tint=colors[i],glow=(tint&0xFFFFFF)|(i==selected?0x40000000:0x18000000);
+                if(visible>0){float gap=sweep>=359.999f?0:Math.min(1.7f,visible*.22f),arc=Math.max(0,visible-gap);int tint=colors[i],glow=(tint&0xFFFFFF)|(i==selected?0x40000000:0x18000000);
                     stroke(glow,i==selected?22:17);paint.setStrokeCap(Paint.Cap.BUTT);c.drawArc(ring,start+gap/2,arc,false,paint);
                     stroke(tint,i==selected?13:10);paint.setStrokeCap(Paint.Cap.BUTT);c.drawArc(ring,start+gap/2,arc,false,paint);
                     stroke((tint&0xFFFFFF)|0x60000000,1);paint.setStrokeCap(Paint.Cap.BUTT);c.drawArc(ring,start+gap/2,arc,false,paint);}

@@ -97,7 +97,7 @@ visual1126() {
   adb shell settings put system font_scale "$scale"
   adb shell am instrument -w -e class 'ro.spotpatru.FunctionalAudit1125Test#visualLayoutAndControls1126' "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee "$out/visual-1126-$suffix.txt"
   grep -Eq 'OK \(1 test\)' "$out/visual-1126-$suffix.txt"
-  for name in quotes portfolio purity holdings alerts settings api; do
+  for name in quotes source portfolio purity holdings alerts settings api; do
     adb exec-out run-as "$pkg" cat "files/visual-1126-$name.png" > "$out/visual-1126-$name-$suffix.png"
     test -s "$out/visual-1126-$name-$suffix.png"
   done

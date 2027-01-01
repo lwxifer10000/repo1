@@ -480,9 +480,29 @@ public class FunctionalAudit1125Test {
             }
         });
         visualShot1126("quotes");
+        main(()->{
+            for(int i=0;i<4;i++){
+                TextView toggle=screen.sourceSummary1127[i];
+                assertTrue(toggle.length()>0);
+                assertTrue(toggle.getHeight()>=screen.dp(48));
+                assertEquals(View.GONE,screen.quoteStatus119[i].getVisibility());
+                assertTrue(toggle.performClick());
+                assertEquals(View.VISIBLE,screen.quoteStatus119[i].getVisibility());
+                assertTrue(toggle.isSelected());
+            }
+        });
+        visualShot1126("source");
+        main(()->{
+            for(int i=0;i<4;i++){
+                assertTrue(screen.sourceSummary1127[i].performClick());
+                assertEquals(View.GONE,screen.quoteStatus119[i].getVisibility());
+            }
+        });
         int brandHeight=screen.dp(88);
         nav(1);waitFor("visual portfolio",()->ui(()->{View v=screen.extra33.findViewWithTag("portfolio-summary-1116");return v!=null&&v.getWidth()>0&&v.getHeight()>0;}));
         main(()->{
+            TextView total=screen.extra33.findViewWithTag("portfolio-value-1117");
+            assertEquals(android.view.Gravity.CENTER_HORIZONTAL,total.getGravity()&android.view.Gravity.HORIZONTAL_GRAVITY_MASK);
             View brand=screen.shell33.findViewWithTag("brand43");assertTrue(brand.getLayoutParams().height<brandHeight);
             View summary=screen.extra33.findViewWithTag("portfolio-summary-1116"),tools=screen.extra33.findViewWithTag("section-body-1126:tools");
             assertEquals(View.GONE,tools.getVisibility());assertTrue(screen.extra33.indexOfChild(summary)<screen.extra33.indexOfChild((View)tools.getParent()));
@@ -512,6 +532,10 @@ public class FunctionalAudit1125Test {
             assertEquals(View.GONE,screen.extra33.findViewWithTag("section-body-1126:settings-security").getVisibility());
             assertNotNull(screen.extra33.findViewWithTag("api-test-1124"));
             for(String code:Spot.codes)assertEquals(View.GONE,screen.extra33.findViewWithTag("section-body-1126:api-metal-"+code).getVisibility());
+            for(String key:new String[]{"sources","language","security","appearance","data"}){
+                TextView category=screen.extra33.findViewWithTag("section-toggle-1126:settings-"+key);
+                assertNotNull(category.getCompoundDrawables()[0]);
+            }
         });visualShot1126("settings");
         AtomicReference<View> api=new AtomicReference<>();main(()->api.set(screen.extra33.findViewWithTag("api-diagnostic-1124")));scrollTo1126(api.get());visualShot1126("api");
         openSection("settings-appearance");switchTo("Feedback haptic",false);assertFalse(prefs.getBoolean("haptic1126",true));
