@@ -31,7 +31,7 @@ final class PortfolioCharts {
     /** Animates only on first exposure / data change and stops immediately offscreen or on pause. */
     abstract static class MotionChart extends View {
         final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
-        private static final Typeface NORMAL=Typeface.create("sans-serif",Typeface.NORMAL),BOLD=Typeface.create("sans-serif",Typeface.BOLD);
+        static final Typeface NORMAL=Typeface.create("sans-serif",Typeface.NORMAL),BOLD=Typeface.create("sans-serif",Typeface.BOLD);
         private final PowerManager power;
         private final Rect visibleRect=new Rect();
         private final ViewTreeObserver.OnScrollChangedListener scrollListener=this::updateVisibility;
@@ -198,6 +198,8 @@ final class PortfolioCharts {
         private final double[] parts;private final double total,fx;private final String unit;private final int[] colors;private final String[] names;private final MetalSelection callback;
         private final RectF ring=new RectF();private int selected;private float cx,cy,radius;
         private String percent="",name="",amount="",animatedPercent="";private int lastTenths=-1;private float downX,downY;private final int slop;
+        private final String[] centerLines=new String[3];
+        private final float[] centerSizes=new float[3],centerAscents=new float[3],centerDescents=new float[3],centerBaselines=new float[3];
         DonutView(Context c,double[] parts,double total,double fx,String unit,int[] colors,String[] names,int preferred,MetalSelection cb){
             super(c);this.parts=parts.clone();this.total=total;this.fx=fx;this.unit=unit;this.colors=colors.clone();this.names=names.clone();callback=cb;slop=ViewConfiguration.get(c).getScaledTouchSlop();setTag("portfolio-donut-1117");
             selected=-1;select(PortfolioChartModel.share(parts,total,preferred)>0?preferred:PortfolioChartModel.largest(parts,total),false);
@@ -225,10 +227,31 @@ final class PortfolioCharts {
                 start=end;
             }
             if(progress<1){double angle=Math.toRadians(limit);fill(GOLD_TEXT);c.drawCircle(cx+(radius+dp(13))*(float)Math.cos(angle),cy+(radius+dp(13))*(float)Math.sin(angle),dp(2.5f),paint);}
-            float max=2*(radius-dp(16));int tenths=(int)Math.round(1000*PortfolioChartModel.share(parts,total,selected)*progress);if(tenths!=lastTenths){lastTenths=tenths;animatedPercent=share(tenths/1000.0);}String center=progress>=1?percent:animatedPercent;
-            label(c,center,cx,cy-sp(9),28,GOLD_TEXT,Paint.Align.CENTER,true,max);
-            label(c,name,cx,cy+sp(12),14,colors[selected],Paint.Align.CENTER,true,max);
-            label(c,amount,cx,cy+sp(29),11,GREY,Paint.Align.CENTER,false,max);
+            int tenths=(int)Math.round(1000*PortfolioChartModel.share(parts,total,selected)*progress);if(tenths!=lastTenths){lastTenths=tenths;animatedPercent=share(tenths/1000.0);}String center=progress>=1?percent:animatedPercent;
+            centerLines[0]=center;centerLines[1]=name;centerLines[2]=amount;
+            layoutCenter();
+            for(int i=0;i<3;i++){fill(i==0?GOLD_TEXT:i==1?colors[selected]:GREY);paint.setTypeface(i==2?NORMAL:BOLD);paint.setTextAlign(Paint.Align.CENTER);paint.setTextSize(centerSizes[i]);c.drawText(centerLines[i],cx,centerBaselines[i],paint);}
+        }
+        // Position each baseline using the actual scaled font metrics. Android 14+ scales
+        // text nonlinearly, so converting fixed sp offsets can otherwise overlap labels.
+        private void layoutCenter(){
+            float inner=Math.max(1,radius-dp(18)),maxWidth=inner*1.55f,maxHeight=inner*1.15f;
+            float gap=Math.min(dp(3),inner*.04f),height=2*gap;
+            for(int i=0;i<3;i++){
+                paint.setTypeface(i==2?NORMAL:BOLD);paint.setTextSize(sp(i==0?28:i==1?14:11));
+                float w=paint.measureText(centerLines[i]);if(w>maxWidth)paint.setTextSize(paint.getTextSize()*maxWidth/w);
+                centerSizes[i]=paint.getTextSize();centerAscents[i]=paint.ascent();centerDescents[i]=paint.descent();height+=centerDescents[i]-centerAscents[i];
+            }
+            float scale=Math.min(1,maxHeight/height);
+            float top=cy-height*scale*.5f;
+            for(int i=0;i<3;i++){centerSizes[i]*=scale;centerAscents[i]*=scale;centerDescents[i]*=scale;centerBaselines[i]=top-centerAscents[i];top=centerBaselines[i]+centerDescents[i]+gap*scale;}
+        }
+        boolean centerLabelsFitForTest(){
+            for(int i=0;i<3;i++){
+                if(centerSizes[i]<=0||centerBaselines[i]+centerAscents[i]<cy-radius||centerBaselines[i]+centerDescents[i]>cy+radius)return false;
+                if(i>0&&centerBaselines[i]+centerAscents[i]<centerBaselines[i-1]+centerDescents[i-1])return false;
+            }
+            return true;
         }
         int metalAt(float x,float y){double d=Math.hypot(x-cx,y-cy);if(radius<=0||Math.abs(d-radius)>dp(22))return -1;return PortfolioChartModel.atAngle(parts,total,Math.toDegrees(Math.atan2(y-cy,x-cx))+90);}
         @Override public boolean performClick(){return super.performClick();}

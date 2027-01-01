@@ -574,7 +574,7 @@ public class DeviceRegressionTest {
                 donut.setMotionAllowed(false);donut.replay();assertFalse(donut.isAnimatingForTest());assertEquals(1f,donut.progress,0);
                 android.view.View summary=screen.extra33.findViewWithTag("portfolio-summary-1116");
                 android.graphics.Bitmap image=android.graphics.Bitmap.createBitmap(summary.getWidth(),summary.getHeight(),android.graphics.Bitmap.Config.ARGB_8888);
-                summary.draw(new android.graphics.Canvas(image));screenshot.set(image);
+                summary.draw(new android.graphics.Canvas(image));assertTrue("Donut labels must not overlap even with nonlinear font scaling",donut.centerLabelsFitForTest());screenshot.set(image);
                 screen.extra33.findViewWithTag("portfolio-currency-EUR").performClick();
             });
             android.graphics.Bitmap image=screenshot.get();assertNotNull(image);
