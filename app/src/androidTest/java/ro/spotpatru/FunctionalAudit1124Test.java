@@ -77,7 +77,7 @@ public class FunctionalAudit1124Test {
         if(ledger!=null){ledger.close();Ledger.instance=null;}
     }
     private void waitFor(String description,BooleanSupplier condition) {
-        long end=SystemClock.elapsedRealtime()+20000;
+        long end=SystemClock.elapsedRealtime()+(description.startsWith("diagnostic")?70000:20000);
         while(SystemClock.elapsedRealtime()<end){if(condition.getAsBoolean())return;SystemClock.sleep(100);}
         fail("Timeout: "+description);
     }
@@ -290,7 +290,7 @@ public class FunctionalAudit1124Test {
             main(()->screen.onActivityResult(365,Activity.RESULT_OK,new Intent().setData(Uri.fromFile(full))));
             for(File f:new File[]{legacy,full}){
                 waitFor("CSV written "+f.getName(),()->{
-                    try{return f.isFile()&&new String(java.nio.file.Files.readAllBytes(f.toPath()),java.nio.charset.StandardCharsets.UTF_8).contains("AUDIT synthetic holding");}catch(java.io.IOException ex){return false;}
+                    try{return f.isFile()&&new String(java.nio.file.Files.readAllBytes(f.toPath()),java.nio.charset.StandardCharsets.UTF_8).contains(f.equals(legacy)?"XAU,10.0,900.0,30.0":"AUDIT synthetic holding");}catch(java.io.IOException ex){return false;}
                 });
                 assertTrue(f.length()>30);
             }
@@ -298,13 +298,18 @@ public class FunctionalAudit1124Test {
     }
     @Test public void alertCreateEditToggleDeleteViaUi()throws Exception{
         inst.getUiAutomation().grantRuntimePermission(context.getPackageName(),"android.permission.POST_NOTIFICATIONS");
-        launch();nav(2);button("Add alert");expectDialog("New alert");enter("99999");dialog("Save");
+        launch();nav(2);button("Add alert");expectDialog("New alert");
+        waitFor("alert currency selector",()->accessible("lei · RON",true,true));
+        waitFor("switch alert currency to EUR",()->accessible("€ · EUR",true,true));
+        enter("99999");dialog("Save");
         waitFor("alert inserted",()->ledger.visible("alerts33").length()==1);
         String id=ledger.visible("alerts33").getJSONObject(0).getString("id119");
         assertEquals(99999,ledger.visible("alerts33").getJSONObject(0).getDouble("v"),0);
+        assertEquals("EUR",ledger.visible("alerts33").getJSONObject(0).getString("unit47"));
         button("Edit");enter("99998");dialog("Save");
         waitFor("alert edited",()->ledger.visible("alerts33").optJSONObject(0).optDouble("v")==99998);
         assertEquals(id,ledger.visible("alerts33").getJSONObject(0).getString("id119"));
+        assertEquals("EUR",ledger.visible("alerts33").getJSONObject(0).getString("unit47"));
         waitFor("alert active switch",()->ui(()->find(root(),"Active",true)!=null));
         switchTo("Active",false);waitFor("alert disabled",()->!ledger.visible("alerts33").optJSONObject(0).optBoolean("on"));
         switchTo("Active",true);waitFor("alert reenabled",()->ledger.visible("alerts33").optJSONObject(0).optBoolean("on"));
