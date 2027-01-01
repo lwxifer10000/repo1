@@ -8,10 +8,15 @@ out=app/build/reports/metal-device
 mkdir -p "$out"
 adb logcat -d -s MetalPerf:I '*:S' > "$out/backup-memory.txt"
 font="$(adb shell settings get system font_scale | tr -d '\r')"
+animator="$(adb shell settings get global animator_duration_scale | tr -d '\r')"
+saver="$(adb shell settings get global low_power | tr -d '\r')"
 restore() {
   adb shell am force-stop "$pkg" || true
   adb shell wm size reset || true
   adb shell wm density reset || true
+  adb shell cmd power set-mode "$([ "$saver" = 1 ] && echo 1 || echo 0)" || true
+  adb shell dumpsys battery reset || true
+  if [[ "$animator" = null ]]; then adb shell settings delete global animator_duration_scale || true; else adb shell settings put global animator_duration_scale "$animator" || true; fi
   if [[ "$font" = null ]]; then adb shell settings delete system font_scale || true; else adb shell settings put system font_scale "$font" || true; fi
 }
 trap restore EXIT
@@ -23,10 +28,19 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 testapk="$(find app/build/outputs/apk/androidTest -name '*.apk' -print -quit)"
 test -n "$testapk"
 adb install -r "$testapk"
-adb shell am instrument -w -e class 'ro.spotpatru.DeviceRegressionTest#futuristicPortfolioChartsUseRealHistoryAndInteractiveMetals' "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee "$out/charts-standard-font.txt"
+adb shell settings put global animator_duration_scale 1
+adb shell am instrument -w -e expect_animation true -e class 'ro.spotpatru.DeviceRegressionTest#futuristicPortfolioChartsUseRealHistoryAndInteractiveMetals' "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee "$out/charts-standard-font.txt"
 grep -Eq 'OK \(1 test\)' "$out/charts-standard-font.txt"
 adb exec-out run-as "$pkg" cat files/portfolio-futuristic.png > "$out/portfolio-futuristic.png"
 test -s "$out/portfolio-futuristic.png"
+# Exercise real power saver with animator scale still enabled, on the disposable emulator.
+adb shell dumpsys battery unplug
+adb shell cmd power set-mode 1
+adb shell am instrument -w -e expect_power_saver true -e class 'ro.spotpatru.DeviceRegressionTest#futuristicPortfolioChartsUseRealHistoryAndInteractiveMetals' "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee "$out/charts-power-saver.txt"
+grep -Eq 'OK \(1 test\)' "$out/charts-power-saver.txt"
+adb shell cmd power set-mode 0
+adb shell dumpsys battery reset
+adb shell settings put global animator_duration_scale 0
 adb shell settings put system font_scale 1.5
 adb shell am instrument -w -e class 'ro.spotpatru.DeviceRegressionTest#accessibilityNavigationAndStateOnConfiguredDisplay' "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee "$out/accessibility-large-font.txt"
 grep -Eq 'OK \(1 test\)' "$out/accessibility-large-font.txt"

@@ -527,6 +527,21 @@ public class DeviceRegressionTest {
         try{
             waitReady(inst,screen);inst.waitForIdleSync();inst.runOnMainSync(()->screen.show33(1));
             waitCharts1117(inst,screen,"RON");
+            boolean requireMotion="true".equals(InstrumentationRegistry.getArguments().getString("expect_animation"));
+            boolean requireSaver="true".equals(InstrumentationRegistry.getArguments().getString("expect_power_saver"));
+            java.util.concurrent.atomic.AtomicReference<PortfolioCharts.HistoryView> motionChart=new java.util.concurrent.atomic.AtomicReference<>();
+            inst.runOnMainSync(()->{
+                PortfolioCharts.HistoryView chart=(PortfolioCharts.HistoryView)screen.extra33.findViewWithTag("portfolio-history-1117");
+                android.widget.ScrollView scroll=(android.widget.ScrollView)screen.extra33.getParent();
+                int[] chartLocation=new int[2],scrollLocation=new int[2];chart.getLocationOnScreen(chartLocation);scroll.getLocationOnScreen(scrollLocation);
+                scroll.scrollTo(0,Math.max(0,scroll.getScrollY()+chartLocation[1]-scrollLocation[1]-screen.dp(12)));
+                android.graphics.Rect visible=new android.graphics.Rect();assertTrue("Chart exposed for animation QA",chart.getGlobalVisibleRect(visible));
+                chart.replay();motionChart.set(chart);
+                if(requireMotion){assertTrue("System motion enabled",android.animation.ValueAnimator.areAnimatorsEnabled());assertTrue("Visible chart must start finite animation",chart.isAnimatingForTest());}
+                if(requireSaver){assertTrue(context.getSystemService(android.os.PowerManager.class).isPowerSaveMode());assertFalse("Power saver must suppress animation",chart.isAnimatingForTest());}
+                if(!android.animation.ValueAnimator.areAnimatorsEnabled())assertFalse("System motion disabled",chart.isAnimatingForTest());
+            });
+            if(requireMotion){android.os.SystemClock.sleep(1700);inst.runOnMainSync(()->{assertFalse("Entrance must finish, not loop indefinitely",motionChart.get().isAnimatingForTest());assertEquals(1f,motionChart.get().progress,0);});}
             PortfolioViewData model=PortfolioViewData.load(ledger,prefs,"RON");
             java.util.concurrent.atomic.AtomicReference<android.graphics.Bitmap> screenshot=new java.util.concurrent.atomic.AtomicReference<>();
             inst.runOnMainSync(()->{
