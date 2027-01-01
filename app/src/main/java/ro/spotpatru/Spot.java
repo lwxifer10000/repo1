@@ -381,13 +381,13 @@ label33(extra33,(java.util.Locale.getDefault().getLanguage().equals("ro")?"Porto
   TextView detail=new TextView(this);detail.setTextColor(0xFFE8D6B5);detail.setTextSize(12);detail.setTag("portfolio-history-detail-1117");detail.setPadding(0,dp(6),0,dp(3));
   PortfolioCharts.HistoryView chart=new PortfolioCharts.HistoryView(this,data.historyRanges[historyRange1117],historyFx,historyUnit,(index,date,amount,capital)->{
    if(index<0){detail.setText(tr36("Nu există înregistrări în interval.","No observations in this period."));return;}
-   detail.setText(date+" · "+amount+"\n"+tr36("Capital investit: ","Invested capital: ")+capital);
+   detail.setText(getString(R.string.portfolio_history_detail_1117,date,amount,capital));
   });
   int height=(int)Math.ceil(158+Math.max(0,getResources().getConfiguration().fontScale-1)*35);
   LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,dp(Math.min(245,height)));cp.topMargin=dp(6);chartArea.addView(chart,cp);
   LinearLayout legend=new LinearLayout(this);chartArea.addView(legend,new LinearLayout.LayoutParams(-1,-2));
-  TextView v=new TextView(this);v.setText("● "+tr36("Valoare","Value"));v.setTextColor(PortfolioCharts.GOLD);v.setTextSize(12);legend.addView(v,new LinearLayout.LayoutParams(0,-2,1));
-  TextView inv=new TextView(this);inv.setText("● "+tr36("Capital investit","Invested capital"));inv.setTextColor(0xFFAAAAAA);inv.setTextSize(12);legend.addView(inv,new LinearLayout.LayoutParams(0,-2,1.5f));
+  TextView v=new TextView(this);v.setText(R.string.portfolio_history_value_1117);v.setTextColor(PortfolioCharts.GOLD);v.setTextSize(12);legend.addView(v,new LinearLayout.LayoutParams(0,-2,1));
+  TextView inv=new TextView(this);inv.setText(R.string.portfolio_history_capital_1117);inv.setTextColor(0xFFAAAAAA);inv.setTextSize(12);legend.addView(inv,new LinearLayout.LayoutParams(0,-2,1.5f));
   chartArea.addView(detail,new LinearLayout.LayoutParams(-1,-2));
   range.setContentDescription(tr36("Interval istoric: ","History range: ")+periods[historyRange1117]);
   range.setOnClickListener(vw->choose90(tr36("Interval istoric","History range"),periods,historyRange1117,k->selectHistoryRange1117(k,range,chart,data)));

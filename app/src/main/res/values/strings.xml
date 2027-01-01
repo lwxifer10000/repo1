@@ -23,4 +23,7 @@
     <string name="fresh_count">Actuale: %1$d/4</string>
     <string name="futures_caption">Yahoo Finance · contracte futures · %1$s/g</string>
     <string name="futures_caption_note">Yahoo Finance · contracte futures · %1$s/g · %2$s</string>
+    <string name="portfolio_history_detail_1117">%1$s · %2$s\nCapital investit: %3$s</string>
+    <string name="portfolio_history_value_1117">● Valoare</string>
+    <string name="portfolio_history_capital_1117">● Capital investit</string>
 </resources>

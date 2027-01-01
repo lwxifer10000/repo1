@@ -80,6 +80,8 @@ final class PortfolioCharts {
     }
 
     interface HistorySelection {void changed(int index,String date,String value,String cost);}
+    // These views require a real data model and are instantiated programmatically, never from XML.
+    @android.annotation.SuppressLint("ViewConstructor")
     static final class HistoryView extends MotionChart{
         private PortfolioViewData.HistoryGraph graph;
         private final String unit;
@@ -175,6 +177,7 @@ final class PortfolioCharts {
             }
         }
         private void scrub(float x){if(graph.times.length>0&&plot.width()>0)select(PortfolioChartModel.nearest(graph,(x-plot.left)/plot.width()),true);}
+        @Override public boolean performClick(){return super.performClick();}
         @Override public boolean onTouchEvent(android.view.MotionEvent e){
             if(graph.times.length==0)return false;switch(e.getActionMasked()){
                 case MotionEvent.ACTION_DOWN:downX=e.getX();downY=e.getY();activeTouch=true;horizontalScrub=false;return true;
@@ -190,6 +193,7 @@ final class PortfolioCharts {
     }
 
     interface MetalSelection{void changed(int metal);}
+    @android.annotation.SuppressLint("ViewConstructor")
     static final class DonutView extends MotionChart{
         private final double[] parts;private final double total,fx;private final String unit;private final int[] colors;private final String[] names;private final MetalSelection callback;
         private final RectF ring=new RectF();private int selected;private float cx,cy,radius;
@@ -227,6 +231,7 @@ final class PortfolioCharts {
             label(c,amount,cx,cy+sp(29),11,GREY,Paint.Align.CENTER,false,max);
         }
         int metalAt(float x,float y){double d=Math.hypot(x-cx,y-cy);if(radius<=0||Math.abs(d-radius)>dp(22))return -1;return PortfolioChartModel.atAngle(parts,total,Math.toDegrees(Math.atan2(y-cy,x-cx))+90);}
+        @Override public boolean performClick(){return super.performClick();}
         @Override public boolean onTouchEvent(MotionEvent e){
             switch(e.getActionMasked()){case MotionEvent.ACTION_DOWN:downX=e.getX();downY=e.getY();return true;
                 case MotionEvent.ACTION_UP:if(Math.hypot(e.getX()-downX,e.getY()-downY)<=slop){int m=metalAt(e.getX(),e.getY());if(m>=0)select(m,true);performClick();}return true;
