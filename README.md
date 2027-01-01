@@ -1,4 +1,4 @@
-# Metal Prices 11.18 Stable — candidate
+# Metal Prices 11.19 Stable — candidate
 Native Android FOSS application for Au, Ag, Pd and Pt quotes, precious-metal calculators, portfolio, alerts, sales and historical futures charts. GPL-3.0-only. No gemstone evaluation or AI service integrations. In-app GitHub update checks remain removed.
 
 The earlier 11.13 candidate increments versionCode to 112 and uses versionName 11.13. The source branch is dedicated to validation; the existing 11.12 Stable APK and tag remain unchanged. The application ID, encrypted ledger format, settings keys, attachment storage, backup schema and permanent signing identity remain unchanged. No signing or publication occurs in validation workflows. Reusable CI checks validate the APK package, version, target SDK, debuggable flag and unsigned state. The upgrade fixture derives its expected version from Gradle; signing/publication remain separate authorized operations.
@@ -16,7 +16,7 @@ JDK 17, Android SDK 37, Android Gradle Plugin 9.5.3, checksum-pinned Gradle wrap
 ```sh
 bash gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleRelease
 ```
-The 11.18 candidate uses versionCode 117. The release APK is unsigned unless the existing production keystore is supplied via `METAL_KEYSTORE`, `METAL_STORE_PASSWORD`, `METAL_KEY_ALIAS`, and `METAL_KEY_PASSWORD`. Never publish the CI debug APK. Existing debug-signed installs may require certificate-compatible signing or a verified export/reinstall/restore migration. Validation workflows never publish releases. Prior published tags are immutable; validation does not automatically publish. Release publication requires a new version and verified permanent key.
+The 11.19 candidate uses versionCode 118. The release APK is unsigned unless the existing production keystore is supplied via `METAL_KEYSTORE`, `METAL_STORE_PASSWORD`, `METAL_KEY_ALIAS`, and `METAL_KEY_PASSWORD`. Never publish the CI debug APK. Existing debug-signed installs may require certificate-compatible signing or a verified export/reinstall/restore migration. Validation workflows never publish releases. Prior published tags are immutable; validation does not automatically publish. Release publication requires a new version and verified permanent key.
 
 Quotes are attributed per metal; source dates and fetch dates differ. The app preserves cached values for offline use but evaluates alerts only on verified fresh data. Daily benchmark and futures prices are not live spot prices. Jobs can be delayed by Android. The ledger migrates legacy preferences to authenticated encrypted SQLite storage. Portable encrypted JSON backup is optional, and the password cannot be recovered. Backup includes holdings, sales, price alerts, portfolio history, selected non-secret settings and readable attachments (up to 24 MiB). API credentials are stored in Android Keystore-protected envelopes and never exported. Export a verified backup before testing updates and record the signing certificate.
 
@@ -94,3 +94,10 @@ The owner authorized configuration of the four private secrets in the GitHub Act
 - Overview contains a compact holdings card with count, add/open actions and a separate sales summary. The full ledger is still aggregated for the existing charts and totals. No individual holding or sales views are created in the overview.
 - Dedicated in-tab holdings and sales screens keep pagination and back navigation. Holdings show metal, name, weight, purity and current value; the full details, record sale, edit and delete actions are one tap away. Expanded state uses the existing immutable ledger ID so it follows the actual holding after pagination or deletions.
 - The ledger and backup schemas are unchanged.
+
+
+### 11.19 Stable — candidate
+
+- Tap the total for a metal to expand the portfolio value by every exact recorded fineness (gold also shows its mathematical karat equivalent). Distinct fractional finenesses are never rounded together. Each group shows gross grams and purity-adjusted estimated value, in the chosen currency, using the same immutable quote/FX snapshot as the parent total.
+- Breakdown covers every holding across all ledger pages; unknown prices/invalid data remain unavailable, and cached marks are labelled. The accordion renders only a bounded page of the expanded groups, retains currency-switch and activity-recreation state, and still selects the metal in the interactive allocation chart.
+- No changes to the ledger schema, backups, user holdings or signing identity.

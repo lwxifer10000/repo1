@@ -563,6 +563,7 @@ public class DeviceRegressionTest {
                 screen.selectHistoryRange1117(0,period,chart,model);assertEquals(model.historyRanges[0].times.length,chart.pointCount());
                 screen.selectHistoryRange1117(1,period,chart,model);
                 android.view.View silver=screen.extra33.findViewWithTag("portfolio-metal-total-XAG");assertTrue(silver.performClick());assertEquals(1,donut.selectedMetal());assertTrue(silver.isSelected());
+                assertTrue(silver.performClick()); // Close the purity accordion; the chart selection is unchanged.
                 // Tap a real segment in the donut's top-right quadrant (gold holds 80%).
                 tapChart1117(donut,donut.centerX()+donut.ringRadius(),donut.centerY());assertEquals(0,donut.selectedMetal());
                 donut.performAccessibilityAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_FORWARD,null);assertEquals(1,donut.selectedMetal());
@@ -587,6 +588,63 @@ public class DeviceRegressionTest {
             });
             assertEquals(3,ledger.visible("hold33").length());assertTrue(ledger.visible("history37").length()>=40);
         }finally{inst.runOnMainSync(screen::finish);inst.waitForIdleSync();context.getSystemService(JobScheduler.class).cancelAll();}
+    }
+    @Test public void metalTapShowsExactPurityValuesAndPagesInSelectedCurrency()throws Exception{
+        JSONArray fixtures=new JSONArray();long now=QuoteEngine.now();
+        for(int i=0;i<36;i++)fixtures.put(holding(0).put("g",2).put("p",585));
+        fixtures.put(holding(0).put("g",5).put("p",750));fixtures.put(holding(0).put("g",1).put("p",999.9));
+        fixtures.put(holding(1).put("g",38).put("p",900));fixtures.put(holding(1).put("g",15).put("p",925));
+        for(int i=0;i<12;i++)fixtures.put(holding(1).put("g",1).put("p",960+i));
+        fixtures.put(holding(2).put("g",2).put("p",950));fixtures.put(holding(3).put("g",3).put("p",999.5));
+        ledger.restore(new JSONObject().put("hold33",fixtures));
+        prefs.edit().putString("portfolio42","RON").putBoolean("bg47",false).putBoolean("auto44",false).commit();
+        setQuotes(31.1034768,now);
+        android.app.Instrumentation inst=InstrumentationRegistry.getInstrumentation();
+        Spot screen=(Spot)inst.startActivitySync(new Intent(context,Spot.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        try{
+            waitReady(inst,screen);inst.runOnMainSync(()->screen.show33(1));
+            waitPanel1118(inst,screen,0,"portfolio-metal-total-XAU");
+            inst.runOnMainSync(()->{
+                android.view.View gold=screen.extra33.findViewWithTag("portfolio-metal-total-XAU");
+                android.view.ViewGroup panel=screen.extra33.findViewWithTag("portfolio-purity-details-1119-XAU");
+                assertEquals(android.view.View.GONE,panel.getVisibility());assertEquals(0,panel.getChildCount());
+                assertTrue(gold.performClick());assertEquals(android.view.View.VISIBLE,panel.getVisibility());
+                assertPurity1119(screen,"XAU",585,72,189.54,"RON");assertPurity1119(screen,"XAU",750,5,16.875,"RON");assertPurity1119(screen,"XAU",999.9,1,4.49955,"RON");
+                assertTrue(hasText(panel,screen.purityLabel1119(0,585)));assertTrue(hasText(panel,screen.purityLabel1119(0,999.9)));
+                assertEquals(0,((PortfolioCharts.DonutView)screen.extra33.findViewWithTag("portfolio-donut-1117")).selectedMetal());
+            });
+            inst.waitForIdleSync();java.util.concurrent.atomic.AtomicReference<android.graphics.Bitmap> shot=new java.util.concurrent.atomic.AtomicReference<>();
+            inst.runOnMainSync(()->{
+                screen.stopPortfolioMotion1117();android.view.View summary=screen.extra33.findViewWithTag("portfolio-summary-1116");
+                android.graphics.Bitmap image=android.graphics.Bitmap.createBitmap(summary.getWidth(),summary.getHeight(),android.graphics.Bitmap.Config.ARGB_8888);summary.draw(new android.graphics.Canvas(image));shot.set(image);
+                assertTrue(screen.extra33.findViewWithTag("portfolio-metal-total-XAG").performClick());
+                assertEquals(android.view.View.GONE,screen.extra33.findViewWithTag("portfolio-purity-details-1119-XAU").getVisibility());
+                assertEquals(1,((PortfolioCharts.DonutView)screen.extra33.findViewWithTag("portfolio-donut-1117")).selectedMetal());
+                assertNull(screen.extra33.findViewWithTag("portfolio-purity-1119-XAG-900"));
+                assertTrue(screen.extra33.findViewWithTag("portfolio-purity-next-1119").performClick());
+                assertPurity1119(screen,"XAG",925,15,62.4375,"RON");assertPurity1119(screen,"XAG",900,38,153.9,"RON");
+                assertTrue(screen.extra33.findViewWithTag("portfolio-currency-EUR").performClick());
+            });
+            savePortfolioShot1118(shot.get(),"portfolio-purity-breakdown.png");
+            for(int n=0;n<150;n++){
+                java.util.concurrent.atomic.AtomicBoolean ready=new java.util.concurrent.atomic.AtomicBoolean();
+                inst.runOnMainSync(()->{android.view.View v=screen.extra33.findViewWithTag("portfolio-purity-1119-XAG-900");ready.set(v!=null&&hasText(v,String.format(java.util.Locale.getDefault(),"%,.2f EUR",30.78)));});
+                if(ready.get())break;android.os.SystemClock.sleep(100);
+            }
+            inst.runOnMainSync(()->{
+                assertEquals(1,screen.expandedMetal1119);assertEquals(1,screen.purityPage1119);assertPurity1119(screen,"XAG",900,38,30.78,"EUR");
+                assertTrue(screen.extra33.findViewWithTag("portfolio-metal-total-XPD").performClick());assertPurity1119(screen,"XPD",950,2,1.71,"EUR");
+                assertTrue(screen.extra33.findViewWithTag("portfolio-metal-total-XPT").performClick());assertPurity1119(screen,"XPT",999.5,3,2.69865,"EUR");
+                assertTrue(screen.extra33.findViewWithTag("portfolio-metal-total-XPT").performClick());assertEquals(-1,screen.expandedMetal1119);
+                assertEquals(android.view.View.GONE,screen.extra33.findViewWithTag("portfolio-purity-details-1119-XPT").getVisibility());
+            });
+            assertEquals(54,ledger.visible("hold33").length());
+        }finally{inst.runOnMainSync(screen::finish);inst.waitForIdleSync();context.getSystemService(JobScheduler.class).cancelAll();}
+    }
+    private void assertPurity1119(Spot screen,String metal,double purity,double grams,double amount,String unit){
+        String key=MoneyMath.decimal(purity).stripTrailingZeros().toPlainString();android.view.View group=screen.extra33.findViewWithTag("portfolio-purity-1119-"+metal+"-"+key);
+        assertNotNull("Fineness group "+metal+" "+key,group);assertTrue(hasText(group,Spot.grossWeight1116(grams,java.util.Locale.getDefault())));
+        assertTrue("Expected amount for "+key+" "+unit,hasText(group,String.format(java.util.Locale.getDefault(),"%,.2f %s",amount,unit)));
     }
     @Test public void groupedPortfolioKeepsFiftyThreeHoldingsAndTheirActions() throws Exception{
         JSONArray fixtures=new JSONArray();long now=QuoteEngine.now();

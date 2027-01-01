@@ -47,4 +47,7 @@
         <item quantity="few">%d vânzări</item>
         <item quantity="other">%d vânzări</item>
     </plurals>
+    <string name="portfolio_unknown_purity_1119">Puritate necunoscută</string>
+    <string name="portfolio_purity_breakdown_1119">Valoare estimată pe purități</string>
+    <string name="portfolio_purity_page_1119">Pagina %1$d / %2$d</string>
 </resources>

@@ -39,6 +39,10 @@ for name in grouped-overview grouped-holdings; do
   adb exec-out run-as "$pkg" cat "files/portfolio-$name.png" > "$out/portfolio-$name.png"
   test -s "$out/portfolio-$name.png"
 done
+adb shell am instrument -w -e class 'ro.spotpatru.DeviceRegressionTest#metalTapShowsExactPurityValuesAndPagesInSelectedCurrency' "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee "$out/purity-standard-font.txt"
+grep -Eq 'OK \(1 test\)' "$out/purity-standard-font.txt"
+adb exec-out run-as "$pkg" cat files/portfolio-purity-breakdown.png > "$out/portfolio-purity-breakdown.png"
+test -s "$out/portfolio-purity-breakdown.png"
 # Exercise real power saver with animator scale still enabled, on the disposable emulator.
 adb shell dumpsys battery unplug
 adb shell cmd power set-mode 1
@@ -62,6 +66,10 @@ for name in grouped-overview grouped-holdings; do
   adb exec-out run-as "$pkg" cat "files/portfolio-$name.png" > "$out/portfolio-$name-large-font.png"
   test -s "$out/portfolio-$name-large-font.png"
 done
+adb shell am instrument -w -e class 'ro.spotpatru.DeviceRegressionTest#metalTapShowsExactPurityValuesAndPagesInSelectedCurrency' "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee "$out/purity-large-font.txt"
+grep -Eq 'OK \(1 test\)' "$out/purity-large-font.txt"
+adb exec-out run-as "$pkg" cat files/portfolio-purity-breakdown.png > "$out/portfolio-purity-breakdown-large-font.png"
+test -s "$out/portfolio-purity-breakdown-large-font.png"
 adb shell am force-stop "$pkg"
 adb shell am start -W -n "$pkg/ro.spotpatru.Spot" | tee "$out/startup.txt"
 grep -q 'Status: ok' "$out/startup.txt"
