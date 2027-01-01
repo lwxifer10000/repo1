@@ -1,0 +1,332 @@
+package ro.spotpatru;
+
+import android.app.Activity;
+import android.app.Instrumentation;
+import android.app.job.JobInfo;
+import android.app.job.JobScheduler;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.SharedPreferences;
+import android.graphics.pdf.PdfRenderer;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.ParcelFileDescriptor;
+import android.os.SystemClock;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowManager;
+import android.view.accessibility.AccessibilityNodeInfo;
+import android.widget.Switch;
+import android.widget.TextView;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry;
+import androidx.test.runner.lifecycle.Stage;
+import org.json.*;
+import org.junit.*;
+import org.junit.runner.RunWith;
+import java.io.File;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BooleanSupplier;
+import static org.junit.Assert.*;
+
+/** UI action audit of unmodified 11.24 production sources; destructive only in .validation. */
+@RunWith(AndroidJUnit4.class)
+public class FunctionalAudit1124Test {
+    private Instrumentation inst;
+    private Context context;
+    private SharedPreferences prefs, language;
+    private Ledger ledger;
+    private Spot screen;
+    private String previousLanguage;
+    private JobScheduler scheduler;
+    @Before public void setup() throws Exception {
+        inst=InstrumentationRegistry.getInstrumentation();
+        context=inst.getTargetContext();
+        assertTrue("Validation package only",context.getPackageName().endsWith(".validation"));
+        language=context.getSharedPreferences("language39",0);
+        previousLanguage=language.getString("lang","ro");
+        assertTrue(language.edit().putString("lang","en").commit());
+        if(Ledger.instance!=null){Ledger.instance.close();Ledger.instance=null;}
+        context.deleteDatabase("metal-ledger.db");
+        prefs=context.getSharedPreferences("quotes",0);
+        assertTrue(prefs.edit().clear().putInt("provider",1).putBoolean("auto44",false)
+                .putBoolean("bg47",false).putString("currency","RON").putString("portfolio42","RON").commit());
+        scheduler=context.getSystemService(JobScheduler.class);
+        scheduler.cancelAll();
+        ledger=Ledger.get(context);
+        long now=QuoteEngine.now();
+        JSONObject metals=new JSONObject();
+        for(String code:QuoteEngine.METALS)metals.put(code,new JSONObject().put("source",1).put("usd",31.1034768).put("market",now).put("fetched",now));
+        QuoteEngine.merge(prefs,new JSONObject().put("metals",metals).put("fx",new JSONObject().put("RON",4.5).put("EUR",.9).put("market",now).put("fetched",now)));
+        ledger.restore(new JSONObject().put("hold33",new JSONArray().put(new JSONObject().put("m",0).put("g",10).put("p",900).put("cost",30).put("name","AUDIT synthetic holding").put("date","2026-12-01"))));
+    }
+    @After public void cleanup(){
+        if(inst!=null) {
+            inst.runOnMainSync(()->{
+                for(Activity a:ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED))
+                    if(a instanceof Spot)a.finish();
+            });
+            inst.waitForIdleSync();
+        }
+        if(scheduler!=null)scheduler.cancelAll();
+        if(prefs!=null)prefs.edit().remove("lock40").remove("privacy38").putBoolean("bg47",false).apply();
+        if(language!=null)language.edit().putString("lang",previousLanguage).commit();
+        if(ledger!=null){ledger.close();Ledger.instance=null;}
+    }
+    private void waitFor(String description,BooleanSupplier condition) {
+        long end=SystemClock.elapsedRealtime()+20000;
+        while(SystemClock.elapsedRealtime()<end){if(condition.getAsBoolean())return;SystemClock.sleep(100);}
+        fail("Timeout: "+description);
+    }
+    private boolean ui(BooleanSupplier condition){
+        AtomicBoolean result=new AtomicBoolean();
+        inst.runOnMainSync(()->result.set(condition.getAsBoolean()));return result.get();
+    }
+    private void main(Runnable action){inst.runOnMainSync(action);inst.waitForIdleSync();}
+    private void launch(){
+        screen=(Spot)inst.startActivitySync(new Intent(context,Spot.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        waitFor("screen ready",()->ui(()->screen.nav33!=null&&screen.visible));
+    }
+    private void reopen(){
+        main(screen::finish);
+        waitFor("old activity destroyed",()->ui(()->screen.isDestroyed()));
+        launch();
+    }
+    private void nav(int tab){
+        main(()->assertTrue(screen.nav33.getChildAt(tab).performClick()));
+        waitFor("tab "+tab,()->ui(()->screen.tab33==tab&&screen.nav33.getChildAt(tab).isSelected()));
+    }
+    private static View find(View view,String label,boolean action){
+        if(view instanceof TextView && view.isShown()){
+            String t=((TextView)view).getText().toString().trim();
+            if((t.equalsIgnoreCase(label)||t.endsWith(" "+label))&&(!action||view.isClickable()))return view;
+        }
+        if(view instanceof ViewGroup){ViewGroup group=(ViewGroup)view;for(int n=0;n<group.getChildCount();n++){View match=find(group.getChildAt(n),label,action);if(match!=null)return match;}}
+        return null;
+    }
+    private View root(){return screen.findViewById(android.R.id.content);}
+    private void button(String text){
+        waitFor("button "+text,()->ui(()->find(root(),text,true)!=null));
+        main(()->{View v=find(root(),text,true);assertNotNull(text,v);assertTrue(text,v.isEnabled());assertTrue(text,v.performClick());});
+    }
+    private void switchTo(String text,boolean state){
+        main(()->{View v=find(root(),text,true);assertTrue(text,v instanceof Switch);Switch s=(Switch)v;if(s.isChecked()!=state)assertTrue(s.performClick());assertEquals(text,state,s.isChecked());});
+    }
+    private static String normalize(CharSequence text){
+        return text==null?"":text.toString().trim().replaceFirst("^[✓✔☑]\\s*","");
+    }
+    private boolean accessible(String text,boolean click,boolean partial){
+        AccessibilityNodeInfo root=inst.getUiAutomation().getRootInActiveWindow();if(root==null)return false;
+        for(AccessibilityNodeInfo node:root.findAccessibilityNodeInfosByText(text)){
+            String t=normalize(node.getText());
+            if(!(partial?t.contains(text):t.equalsIgnoreCase(text)))continue;
+            if(!click)return true;
+            for(AccessibilityNodeInfo v=node;v!=null;v=v.getParent())
+                if(v.isEnabled()&&v.isClickable()&&v.performAction(AccessibilityNodeInfo.ACTION_CLICK))return true;
+        }
+        return false;
+    }
+    private void dialog(String text){waitFor("dialog action "+text,()->accessible(text,true,false));inst.waitForIdleSync();}
+    private void expectDialog(String text){waitFor("dialog text "+text,()->accessible(text,false,true));}
+    private boolean editFirst(AccessibilityNodeInfo n,String value){
+        if(n==null)return false;
+        if(n.isEditable()){
+            Bundle args=new Bundle();args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,value);
+            if(n.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT,args))return true;
+        }
+        for(int i=0;i<n.getChildCount();i++)if(editFirst(n.getChild(i),value))return true;
+        return false;
+    }
+    private void enter(String text){waitFor("editable dialog field",()->editFirst(inst.getUiAutomation().getRootInActiveWindow(),text));inst.waitForIdleSync();}
+    private void back(){inst.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);inst.waitForIdleSync();}
+    private void interval(int minutes){
+        main(()->{int old=prefs.getInt("interval47",60);View v=find(root(),old+" min ▾",true);if(v==null)v=find(root(),old+" min",true);assertNotNull("Interval selector",v);assertTrue(v.performClick());});
+        dialog(minutes+" min");
+        assertEquals(minutes,prefs.getInt("interval47",-1));
+    }
+    private void verifyJob(boolean enabled,int minutes){
+        JobInfo job=scheduler.getPendingJob(4701);
+        if(!enabled)assertNull("Job must be cancelled",job);
+        else{assertNotNull("Job must exist",job);assertEquals(minutes*60000L,job.getIntervalMillis());assertTrue(job.isPersisted());assertEquals(1,scheduler.getAllPendingJobs().stream().filter(j->j.getId()==4701).count());}
+    }
+    @Test public void allTwelveRefreshSettingsCombinationsAndReopen(){
+        launch();nav(3);
+        for(int minutes:new int[]{15,30,60}){
+            interval(minutes);
+            for(boolean fallback:new boolean[]{false,true}){
+                switchTo("Automatic source fallback",fallback);
+                for(boolean bg:new boolean[]{false,true}){
+                    switchTo("Background refresh and alerts",bg);
+                    assertEquals(fallback,prefs.getBoolean("auto44",!fallback));
+                    assertEquals(bg,prefs.getBoolean("bg47",!bg));
+                    verifyJob(bg,minutes);
+                }
+            }
+        }
+        switchTo("Block screenshots",true);
+        assertTrue(ui(()->(screen.getWindow().getAttributes().flags&WindowManager.LayoutParams.FLAG_SECURE)!=0));
+        reopen();nav(3);
+        verifyJob(true,60);
+        assertTrue(ui(()->((Switch)find(root(),"Automatic source fallback",true)).isChecked()&&((Switch)find(root(),"Background refresh and alerts",true)).isChecked()&&((Switch)find(root(),"Block screenshots",true)).isChecked()));
+        switchTo("Block screenshots",false);
+        assertFalse(ui(()->(screen.getWindow().getAttributes().flags&WindowManager.LayoutParams.FLAG_SECURE)!=0));
+        switchTo("Background refresh and alerts",false);verifyJob(false,60);
+        switchTo("Automatic source fallback",false);
+        reopen();nav(3);verifyJob(false,60);
+        assertFalse(ui(()->((Switch)find(root(),"Automatic source fallback",true)).isChecked()||((Switch)find(root(),"Block screenshots",true)).isChecked()));
+    }
+    private Spot resumedSpot(){
+        AtomicReference<Spot> current=new AtomicReference<>();
+        inst.runOnMainSync(()->{for(Activity a:ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED))if(a instanceof Spot)current.set((Spot)a);});
+        return current.get();
+    }
+    private void language(String label,String code,String title){
+        Spot previous=screen;button(label);
+        waitFor("recreated activity in "+code,()->{
+            Spot current=resumedSpot();if(current==null||current==previous)return false;
+            if(!ui(()->current.nav33!=null))return false;
+            screen=current;return true;
+        });
+        nav(3);
+        assertEquals(code,language.getString("lang",""));
+        assertTrue(ui(()->find(root(),title,false)!=null));
+        assertEquals(code,screen.getResources().getConfiguration().getLocales().get(0).getLanguage());
+    }
+    @Test public void languageRoundTripAndSecuritySwitchWithoutPin(){
+        launch();nav(3);language("Română","ro","Setări");language("English","en","Settings");
+        android.app.KeyguardManager km=context.getSystemService(android.app.KeyguardManager.class);
+        assertFalse("Expected unconfigured CI emulator",km.isDeviceSecure());
+        main(()->{Switch lock=(Switch)find(root(),"Biometric or PIN authentication",true);assertNotNull(lock);assertFalse(lock.isChecked());assertTrue(lock.performClick());assertFalse("Refuse app lock without a device credential",lock.isChecked());});
+        assertFalse(prefs.getBoolean("lock40",false));
+        reopen();nav(3);assertTrue(ui(()->find(root(),"Settings",false)!=null));
+    }
+    @Test public void sevenSourceChoicesThreeQuoteCurrenciesAndApiButtons(){
+        launch();nav(0);
+        for(String currency:new String[]{"EUR","USD","RON"}){
+            String old=prefs.getString("currency","RON");button(old);dialog(currency);
+            assertEquals(currency,prefs.getString("currency",""));
+            assertEquals(currency,screen.currency);
+        }
+        // Every source selector is exercised. No real API credentials are used.
+        for(int source=0;source<Spot.providers.length;source++){
+            final int selected=source;
+            main(()->assertTrue(screen.source44.performClick()));
+            dialog(Spot.providers[source]);
+            if(source==0||source==2||source==3)dialog("Use existing key");
+            assertEquals(source,prefs.getInt("provider",-1));
+            assertTrue(ui(()->screen.provider==selected&&screen.source44.getText().toString().equals(Spot.providers[selected])));
+        }
+        // Choose source requiring an absent key to exercise probe without consuming a private quota.
+        main(()->assertTrue(screen.source44.performClick()));dialog(Spot.providers[0]);dialog("Configure API key");
+        expectDialog("API key (secure storage)");dialog("Apply");
+        assertEquals("",KeyVault.read(prefs,0));
+        nav(3);
+        main(()->assertTrue(screen.extra33.findViewWithTag("api-test-1124").performClick()));
+        waitFor("diagnostic missing-key result",()->ui(()->!screen.apiBusy1124));
+        assertTrue(ui(()->find(screen.extra33,"Missing",false)!=null));
+        for(String metal:new String[]{"Gold","Silver","Palladium","Platinum"}){
+            main(()->assertTrue(screen.extra33.findViewWithTag("api-compare-1124").performClick()));
+            dialog(metal);
+            waitFor("comparison modal",()->ui(()->screen.apiComparison1124!=null&&screen.apiComparison1124.isShowing()));
+            main(()->screen.apiComparison1124.dismiss());
+        }
+        reopen();assertEquals(0,screen.provider);assertEquals("RON",screen.currency);
+    }
+    @Test public void optionalApiKeyRemovalAndSettingsAbout(){
+        // Synthetic key belongs to a nonselected provider while fallback is disabled; never sent.
+        assertTrue(KeyVault.save(prefs,4,"audit-key-not-for-network"));
+        launch();nav(3);button("Optional GoldPrice.dev key");expectDialog("GoldPrice.dev");
+        dialog("Save");assertEquals("",KeyVault.read(prefs,4));
+        button("About");expectDialog("Metal Prices");expectDialog("11.24");dialog("Close");
+        reopen();nav(3);assertEquals("",KeyVault.read(prefs,4));
+    }
+    private void picker(String action,String mime,String label){
+        IntentFilter filter=new IntentFilter(action);filter.addCategory(Intent.CATEGORY_OPENABLE);
+        try{filter.addDataType(mime);}catch(IntentFilter.MalformedMimeTypeException e){throw new AssertionError(e);}
+        Instrumentation.ActivityMonitor monitor=inst.addMonitor(filter,new Instrumentation.ActivityResult(Activity.RESULT_CANCELED,null),true);
+        try{button(label);if(label.equals("Full CSV export"))dialog("Continue");waitFor("picker "+label,()->monitor.getHits()==1);}finally{inst.removeMonitor(monitor);}
+    }
+    @Test public void everyDataManagementButtonOpensCorrectPicker(){
+        launch();nav(3);
+        picker(Intent.ACTION_CREATE_DOCUMENT,"application/json","Local backup");
+        picker(Intent.ACTION_CREATE_DOCUMENT,"application/octet-stream","Extended encrypted backup");
+        picker(Intent.ACTION_OPEN_DOCUMENT,"*/*","Restore data");
+        picker(Intent.ACTION_OPEN_DOCUMENT,"text/*","Import CSV");
+        picker(Intent.ACTION_CREATE_DOCUMENT,"text/csv","Export CSV");
+        picker(Intent.ACTION_CREATE_DOCUMENT,"text/csv","Full CSV export");
+        picker(Intent.ACTION_CREATE_DOCUMENT,"application/pdf","Export PDF");
+        IntentFilter filter=new IntentFilter(Intent.ACTION_CREATE_DOCUMENT);
+        try{filter.addDataType("application/pdf");}catch(Exception e){throw new AssertionError(e);}
+        Instrumentation.ActivityMonitor monitor=inst.addMonitor(filter,new Instrumentation.ActivityResult(Activity.RESULT_CANCELED,null),true);
+        try{button("Annual PDF report");expectDialog("Report year");enter("2026");dialog("PDF");waitFor("annual PDF picker",()->monitor.getHits()==1);}finally{inst.removeMonitor(monitor);}
+        assertEquals(1,ledger.visible("hold33").length());
+    }
+    private void checkPdf(File file)throws Exception{
+        waitFor("PDF output "+file.getName(),()->file.isFile()&&file.length()>100);
+        for(int n=0;n<50;n++){
+            try(ParcelFileDescriptor fd=ParcelFileDescriptor.open(file,ParcelFileDescriptor.MODE_READ_ONLY);PdfRenderer pdf=new PdfRenderer(fd)){
+                assertTrue(pdf.getPageCount()>0);return;
+            }catch(java.io.IOException|IllegalArgumentException ex){SystemClock.sleep(100);}
+        }fail("Unreadable PDF");
+    }
+    @Test public void realPdfAndAnnualReportFilesAreReadable()throws Exception{
+        launch();
+        File summary=new File(context.getCacheDir(),"audit-portfolio.pdf"),annual=new File(context.getCacheDir(),"audit-annual.pdf");
+        summary.delete();annual.delete();
+        try{
+            main(()->screen.onActivityResult(381,Activity.RESULT_OK,new Intent().setData(Uri.fromFile(summary))));checkPdf(summary);
+            main(()->{screen.year45=2026;screen.onActivityResult(454,Activity.RESULT_OK,new Intent().setData(Uri.fromFile(annual)));});checkPdf(annual);
+        }finally{summary.delete();annual.delete();}
+    }
+    @Test public void actualCsvExportFilesContainFixture()throws Exception{
+        launch();
+        File legacy=new File(context.getCacheDir(),"audit-portfolio.csv"),full=new File(context.getCacheDir(),"audit-full.csv");
+        legacy.delete();full.delete();
+        try{
+            main(()->screen.onActivityResult(361,Activity.RESULT_OK,new Intent().setData(Uri.fromFile(legacy))));
+            main(()->screen.onActivityResult(365,Activity.RESULT_OK,new Intent().setData(Uri.fromFile(full))));
+            for(File f:new File[]{legacy,full}){
+                waitFor("CSV written "+f.getName(),()->{
+                    try{return f.isFile()&&new String(java.nio.file.Files.readAllBytes(f.toPath()),java.nio.charset.StandardCharsets.UTF_8).contains("AUDIT synthetic holding");}catch(java.io.IOException ex){return false;}
+                });
+                assertTrue(f.length()>30);
+            }
+        }finally{legacy.delete();full.delete();}
+    }
+    @Test public void alertCreateEditToggleDeleteViaUi()throws Exception{
+        inst.getUiAutomation().grantRuntimePermission(context.getPackageName(),"android.permission.POST_NOTIFICATIONS");
+        launch();nav(2);button("Add alert");expectDialog("New alert");enter("99999");dialog("Save");
+        waitFor("alert inserted",()->ledger.visible("alerts33").length()==1);
+        String id=ledger.visible("alerts33").getJSONObject(0).getString("id119");
+        assertEquals(99999,ledger.visible("alerts33").getJSONObject(0).getDouble("v"),0);
+        button("Edit");enter("99998");dialog("Save");
+        waitFor("alert edited",()->ledger.visible("alerts33").optJSONObject(0).optDouble("v")==99998);
+        assertEquals(id,ledger.visible("alerts33").getJSONObject(0).getString("id119"));
+        waitFor("alert active switch",()->ui(()->find(root(),"Active",true)!=null));
+        switchTo("Active",false);waitFor("alert disabled",()->!ledger.visible("alerts33").optJSONObject(0).optBoolean("on"));
+        switchTo("Active",true);waitFor("alert reenabled",()->ledger.visible("alerts33").optJSONObject(0).optBoolean("on"));
+        button("Delete");dialog("Cancel");assertEquals(1,ledger.visible("alerts33").length());
+        button("Delete");dialog("Delete");waitFor("alert deleted",()->ledger.visible("alerts33").length()==0);
+    }
+    @Test public void portfolioToolsHideAndRestoreAndQuoteExpansion(){
+        launch();nav(0);
+        for(int metal=0;metal<4;metal++){
+            final int m=metal;boolean before=prefs.getBoolean("open58:"+m,m==0);
+            main(()->assertTrue(screen.header1115[m].performClick()));
+            assertEquals(!before,prefs.getBoolean("open58:"+m,before));
+            assertTrue(ui(()->screen.details81[m].isShown()!=before));
+        }
+        nav(1);button("Inventory");expectDialog("AUDIT synthetic holding");back();
+        button("Calendar");expectDialog("2026-12");dialog("OK");
+        button("Statistics");expectDialog("Average cost/g");dialog("OK");
+        button("Sale");expectDialog("Sale simulation");enter("5");dialog("Calculate");expectDialog("Estimated result");dialog("OK");
+        button("Price scenarios");expectDialog("Scenario");enter("10");dialog("Calculate");expectDialog("Estimated result");dialog("OK");
+        button("Hide portfolio");assertTrue(prefs.getBoolean("hide45",false));
+        reopen();nav(1);assertTrue(ui(()->find(root(),"Portfolio hidden",false)!=null));
+        button("Show portfolio");assertFalse(prefs.getBoolean("hide45",true));
+        assertEquals(1,ledger.visible("hold33").length());
+    }
+}
