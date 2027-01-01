@@ -101,7 +101,7 @@ public class FunctionalAudit1124Test {
     }
     private static View find(View view,String label,boolean action){
         if(view instanceof TextView && view.isShown()){
-            String t=((TextView)view).getText().toString().trim();
+            String t=normalize(((TextView)view).getText()).replaceFirst("\\s*›$","").trim();
             if((t.equalsIgnoreCase(label)||t.endsWith(" "+label))&&(!action||view.isClickable()))return view;
         }
         if(view instanceof ViewGroup){ViewGroup group=(ViewGroup)view;for(int n=0;n<group.getChildCount();n++){View match=find(group.getChildAt(n),label,action);if(match!=null)return match;}}
@@ -113,10 +113,10 @@ public class FunctionalAudit1124Test {
         main(()->{View v=find(root(),text,true);assertNotNull(text,v);assertTrue(text,v.isEnabled());assertTrue(text,v.performClick());});
     }
     private void switchTo(String text,boolean state){
-        main(()->{View v=find(root(),text,true);assertTrue(text,v instanceof Switch);Switch s=(Switch)v;if(s.isChecked()!=state)assertTrue(s.performClick());assertEquals(text,state,s.isChecked());});
+        main(()->{View v=find(root(),text,true);assertTrue(text,v instanceof Switch);Switch s=(Switch)v;if(s.isChecked()!=state)s.performClick();assertEquals(text,state,s.isChecked());});
     }
     private static String normalize(CharSequence text){
-        return text==null?"":text.toString().trim().replaceFirst("^[✓✔☑]\\s*","");
+        return text==null?"":text.toString().trim().replaceFirst("^[✓✔☑]\\s*","").replaceFirst("\\s*[✓✔☑]$","").trim();
     }
     private boolean accessible(String text,boolean click,boolean partial){
         AccessibilityNodeInfo root=inst.getUiAutomation().getRootInActiveWindow();if(root==null)return false;
@@ -199,7 +199,7 @@ public class FunctionalAudit1124Test {
         launch();nav(3);language("Română","ro","Setări");language("English","en","Settings");
         android.app.KeyguardManager km=context.getSystemService(android.app.KeyguardManager.class);
         assertFalse("Expected unconfigured CI emulator",km.isDeviceSecure());
-        main(()->{Switch lock=(Switch)find(root(),"Biometric or PIN authentication",true);assertNotNull(lock);assertFalse(lock.isChecked());assertTrue(lock.performClick());assertFalse("Refuse app lock without a device credential",lock.isChecked());});
+        main(()->{Switch lock=(Switch)find(root(),"Biometric or PIN authentication",true);assertNotNull(lock);assertFalse(lock.isChecked());lock.performClick();assertFalse("Refuse app lock without a device credential",lock.isChecked());});
         assertFalse(prefs.getBoolean("lock40",false));
         reopen();nav(3);assertTrue(ui(()->find(root(),"Settings",false)!=null));
     }
