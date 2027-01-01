@@ -1,4 +1,4 @@
-# Metal Prices 11.16 Stable — candidate
+# Metal Prices 11.17 Stable — candidate
 Native Android FOSS application for Au, Ag, Pd and Pt quotes, precious-metal calculators, portfolio, alerts, sales and historical futures charts. GPL-3.0-only. No gemstone evaluation or AI service integrations. In-app GitHub update checks remain removed.
 
 The earlier 11.13 candidate increments versionCode to 112 and uses versionName 11.13. The source branch is dedicated to validation; the existing 11.12 Stable APK and tag remain unchanged. The application ID, encrypted ledger format, settings keys, attachment storage, backup schema and permanent signing identity remain unchanged. No signing or publication occurs in validation workflows. Reusable CI checks validate the APK package, version, target SDK, debuggable flag and unsigned state. The upgrade fixture derives its expected version from Gradle; signing/publication remain separate authorized operations.
@@ -16,7 +16,7 @@ JDK 17, Android SDK 37, Android Gradle Plugin 9.5.3, checksum-pinned Gradle wrap
 ```sh
 bash gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleRelease
 ```
-The 11.16 candidate uses versionCode 115. The release APK is unsigned unless the existing production keystore is supplied via `METAL_KEYSTORE`, `METAL_STORE_PASSWORD`, `METAL_KEY_ALIAS`, and `METAL_KEY_PASSWORD`. Never publish the CI debug APK. Existing debug-signed installs may require certificate-compatible signing or a verified export/reinstall/restore migration. Validation workflows never publish releases. Prior published tags are immutable; validation does not automatically publish. Release publication requires a new version and verified permanent key.
+The 11.17 candidate uses versionCode 116. The release APK is unsigned unless the existing production keystore is supplied via `METAL_KEYSTORE`, `METAL_STORE_PASSWORD`, `METAL_KEY_ALIAS`, and `METAL_KEY_PASSWORD`. Never publish the CI debug APK. Existing debug-signed installs may require certificate-compatible signing or a verified export/reinstall/restore migration. Validation workflows never publish releases. Prior published tags are immutable; validation does not automatically publish. Release publication requires a new version and verified permanent key.
 
 Quotes are attributed per metal; source dates and fetch dates differ. The app preserves cached values for offline use but evaluates alerts only on verified fresh data. Daily benchmark and futures prices are not live spot prices. Jobs can be delayed by Android. The ledger migrates legacy preferences to authenticated encrypted SQLite storage. Portable encrypted JSON backup is optional, and the password cannot be recovered. Backup includes holdings, sales, price alerts, portfolio history, selected non-secret settings and readable attachments (up to 24 MiB). API credentials are stored in Android Keystore-protected envelopes and never exported. Export a verified backup before testing updates and record the signing certificate.
 
@@ -81,3 +81,10 @@ The owner authorized configuration of the four private secrets in the GitHub Act
 - Portfolio summary adds gross weight, purity-adjusted market value and portfolio share by metal, with the original history, allocation chart, currency selector and all holding tools retained. The whole ledger is aggregated off the UI thread, not just its visible page.
 - All currency amounts in the summary use the same detached quote/FX snapshot. Missing quotes show unavailable amounts (never a misleading zero); available metal totals and weights remain visible. Shares are only shown when the complete portfolio can be valued. Cached quotes remain identified.
 - The new display makes no changes to holdings, database schema, backup formats or the release signing identity. CI validates the actual 11.15 Stable APK upgrade using a disposable test certificate.
+
+### 11.17 Stable — candidate
+
+- Premium AMOLED portfolio charts: gold gradient fill and glow, progressive trace reveal, precise touch scrubbing with the actual sample date, estimated value and invested capital, and an interactive allocation ring linked to the per-metal totals. Keyboard and accessibility actions support chart navigation.
+- History ranges (7, 30, 90 days and all history) are anchored to the last recorded observation. Each is filtered before bounded decimation, retaining extrema and endpoints. RON history is converted using the current selected FX rate and explicitly labeled; unavailable FX falls back to visibly labeled RON, never a fabricated conversion.
+- Animation is finite and platform vsync paced; it respects Android animator scale and power saver, stops when detached/offscreen or paused, and preserves selection and scroll position across currency changes. Physical 120 Hz / battery performance still requires device measurement.
+- Existing holdings, history, alerts, portfolio tools, encrypted ledger and backup schemas remain unchanged. Upgrade validation uses actual 11.15 Stable and the exact validated 11.16 candidate, re-signed only with an isolated transient fixture key.

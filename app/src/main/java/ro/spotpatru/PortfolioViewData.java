@@ -7,17 +7,35 @@ import org.json.*;
 final class PortfolioViewData {
     final JSONArray holdings,sales;
     final HistoryGraph historyGraph;
+    static final int[] HISTORY_DAYS={7,30,90,0};
+    final HistoryGraph[] historyRanges;
     final PortfolioMetrics metrics;
     final double realized,fx;
     final double[] currencyFx;
     private PortfolioViewData(JSONArray holdings,JSONArray sales,JSONArray history,PortfolioMetrics metrics,double realized,double fx,double[] currencyFx){
-        this.holdings=holdings;this.sales=sales;this.historyGraph=new HistoryGraph(history);this.metrics=metrics;this.realized=realized;this.fx=fx;this.currencyFx=currencyFx;
+        this.holdings=holdings;this.sales=sales;this.historyRanges=HistoryGraph.ranges(history);this.historyGraph=historyRanges[3];this.metrics=metrics;this.realized=realized;this.fx=fx;this.currencyFx=currencyFx;
     }
     static final class HistoryGraph{
         final double[] values,costs; final long[] times;
         final double min,max;
         static final int MAX_RENDER_POINTS=2048;
-        HistoryGraph(JSONArray rows){java.util.ArrayList<JSONObject> sorted=new java.util.ArrayList<>();for(int i=0;i<rows.length();i++){JSONObject x=rows.optJSONObject(i);if(x!=null)sorted.add(x);}sorted.sort(java.util.Comparator.comparingLong(x->x.optLong("time")));
+        HistoryGraph(JSONArray rows){this(sortedRows(rows));}
+        private static java.util.ArrayList<JSONObject> sortedRows(JSONArray rows){
+            java.util.ArrayList<JSONObject> sorted=new java.util.ArrayList<>();
+            for(int i=0;i<rows.length();i++){JSONObject x=rows.optJSONObject(i);if(x!=null)sorted.add(x);}
+            sorted.sort(java.util.Comparator.comparingLong(x->x.optLong("time")));return sorted;
+        }
+        static HistoryGraph[] ranges(JSONArray rows){
+            java.util.ArrayList<JSONObject> sorted=sortedRows(rows);HistoryGraph[] graphs=new HistoryGraph[HISTORY_DAYS.length];
+            long last=sorted.isEmpty()?0:sorted.get(sorted.size()-1).optLong("time");
+            for(int k=0;k<graphs.length;k++){
+                int start=0;if(HISTORY_DAYS[k]>0){long cutoff=last-HISTORY_DAYS[k]*86400000L;
+                    int lo=0,hi=sorted.size();while(lo<hi){int mid=(lo+hi)>>>1;if(sorted.get(mid).optLong("time")<cutoff)lo=mid+1;else hi=mid;}start=lo;}
+                graphs[k]=new HistoryGraph(sorted.subList(start,sorted.size()));
+            }
+            return graphs;
+        }
+        private HistoryGraph(java.util.List<JSONObject> sorted){
             int n=sorted.size();java.util.ArrayList<Integer> selected=new java.util.ArrayList<>();double lo=Double.MAX_VALUE,hi=0;
             if(n<=MAX_RENDER_POINTS){for(int i=0;i<n;i++)selected.add(i);}
             else{
@@ -36,7 +54,7 @@ final class PortfolioViewData {
             min=values.length==0?0:lo;max=hi;
         }
         private static double number(JSONObject x,String key){double v=x.optDouble(key,0);return Double.isFinite(v)?v:0;}
-        float fraction(int i){if(times.length<2)return 0;long span=times[times.length-1]-times[0];return span>0?(float)((double)(times[i]-times[0])/span):i/(float)(times.length-1);}
+        float fraction(int i){if(times.length<2)return 0;double span=(double)times[times.length-1]-times[0];return span>0?(float)(((double)times[i]-times[0])/span):i/(float)(times.length-1);}
     }
     static PortfolioViewData load(Ledger ledger,SharedPreferences prefs,String unit){
         JSONArray holding,sold,history;QuoteEngine.Snapshot snap;long at;

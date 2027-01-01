@@ -513,4 +513,79 @@ public class DeviceRegressionTest {
             assertEquals(39,ledger.visible("hold33").length());
         }finally{inst.runOnMainSync(screen::finish);inst.waitForIdleSync();context.getSystemService(JobScheduler.class).cancelAll();}
     }
+    @Test public void futuristicPortfolioChartsUseRealHistoryAndInteractiveMetals()throws Exception{
+        long now=QuoteEngine.now(),day=86400000L;
+        JSONArray holdings=new JSONArray().put(holding(0).put("g",20).put("p",1000))
+          .put(holding(1).put("g",4).put("p",1000)).put(holding(3).put("g",1).put("p",1000));
+        JSONArray history=new JSONArray();
+        for(int n=0;n<40;n++)history.put(new JSONObject().put("time",now-(39-n)*day).put("value",5000+n*120).put("cost",3500+n*25));
+        ledger.restore(new JSONObject().put("hold33",holdings).put("history37",history));
+        prefs.edit().putString("portfolio42","RON").putBoolean("bg47",false).putBoolean("auto44",false).commit();
+        setQuotes(3100,now);
+        android.app.Instrumentation inst=InstrumentationRegistry.getInstrumentation();
+        Spot screen=(Spot)inst.startActivitySync(new Intent(context,Spot.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        try{
+            waitReady(inst,screen);inst.waitForIdleSync();inst.runOnMainSync(()->screen.show33(1));
+            waitCharts1117(inst,screen,"RON");
+            PortfolioViewData model=PortfolioViewData.load(ledger,prefs,"RON");
+            java.util.concurrent.atomic.AtomicReference<android.graphics.Bitmap> screenshot=new java.util.concurrent.atomic.AtomicReference<>();
+            inst.runOnMainSync(()->{
+                PortfolioCharts.HistoryView chart=(PortfolioCharts.HistoryView)screen.extra33.findViewWithTag("portfolio-history-1117");
+                PortfolioCharts.DonutView donut=(PortfolioCharts.DonutView)screen.extra33.findViewWithTag("portfolio-donut-1117");
+                android.widget.Button period=(android.widget.Button)screen.extra33.findViewWithTag("portfolio-history-period-1117");
+                assertTrue(chart.pointCount()>=30&&chart.pointCount()<=32);
+                assertEquals(0,donut.selectedMetal());assertTrue(screen.extra33.findViewWithTag("portfolio-metal-total-XAU").isSelected());
+                assertNotNull(period);assertEquals(screen.historyRangeLabels1117()[1],period.getText().toString());
+                assertTrue(chart.getWidth()>0&&chart.getHeight()>0&&donut.getWidth()>0&&donut.ringRadius()>0);
+                chart.finishMotion();donut.finishMotion();
+                // Exact historical observation through actual touch events, never interpolation.
+                tapChart1117(chart,chart.pointX(0),chart.pointY(0));
+                assertEquals(0,chart.selectedIndex());assertEquals(model.historyRanges[1].times[0],chart.selectedTime());
+                android.widget.TextView detail=(android.widget.TextView)screen.extra33.findViewWithTag("portfolio-history-detail-1117");
+                assertTrue(detail.getText().toString().contains(PortfolioCharts.money(model.historyRanges[1].values[0],1,"RON")));
+                chart.performAccessibilityAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_FORWARD,null);assertEquals(1,chart.selectedIndex());
+                screen.selectHistoryRange1117(3,period,chart,model);assertEquals(model.historyGraph.times.length,chart.pointCount());
+                screen.selectHistoryRange1117(0,period,chart,model);assertEquals(model.historyRanges[0].times.length,chart.pointCount());
+                screen.selectHistoryRange1117(1,period,chart,model);
+                android.view.View silver=screen.extra33.findViewWithTag("portfolio-metal-total-XAG");assertTrue(silver.performClick());assertEquals(1,donut.selectedMetal());assertTrue(silver.isSelected());
+                // Tap a real segment in the donut's top-right quadrant (gold holds 80%).
+                tapChart1117(donut,donut.centerX()+donut.ringRadius(),donut.centerY());assertEquals(0,donut.selectedMetal());
+                donut.performAccessibilityAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_FORWARD,null);assertEquals(1,donut.selectedMetal());
+                donut.performAccessibilityAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_FORWARD,null);assertEquals(3,donut.selectedMetal());
+                assertNull(screen.extra33.findViewWithTag("portfolio-metal-total-XPD"));
+                assertTrue(screen.extra33.findViewWithTag("portfolio-metal-total-XPT").isSelected());
+                // Reduced motion and invisible-state behavior, and a real view-tree render for visual QA.
+                chart.setMotionAllowed(false);chart.replay();assertFalse(chart.isAnimatingForTest());assertEquals(1f,chart.progress,0);
+                donut.setMotionAllowed(false);donut.replay();assertFalse(donut.isAnimatingForTest());assertEquals(1f,donut.progress,0);
+                android.view.View summary=screen.extra33.findViewWithTag("portfolio-summary-1116");
+                android.graphics.Bitmap image=android.graphics.Bitmap.createBitmap(summary.getWidth(),summary.getHeight(),android.graphics.Bitmap.Config.ARGB_8888);
+                summary.draw(new android.graphics.Canvas(image));screenshot.set(image);
+                screen.extra33.findViewWithTag("portfolio-currency-EUR").performClick();
+            });
+            android.graphics.Bitmap image=screenshot.get();assertNotNull(image);
+            try(java.io.OutputStream out=context.openFileOutput("portfolio-futuristic.png",Context.MODE_PRIVATE)){assertTrue(image.compress(android.graphics.Bitmap.CompressFormat.PNG,100,out));}finally{image.recycle();}
+            waitCharts1117(inst,screen,"EUR");
+            inst.runOnMainSync(()->{
+                PortfolioCharts.DonutView donut=(PortfolioCharts.DonutView)screen.extra33.findViewWithTag("portfolio-donut-1117");assertEquals(3,donut.selectedMetal());
+                PortfolioCharts.HistoryView chart=(PortfolioCharts.HistoryView)screen.extra33.findViewWithTag("portfolio-history-1117");assertEquals("EUR",chart.displayUnit());
+                chart.finishMotion();donut.finishMotion();screen.show33(0);assertFalse(chart.isAnimatingForTest());assertFalse(donut.isAnimatingForTest());
+            });
+            assertEquals(3,ledger.visible("hold33").length());assertTrue(ledger.visible("history37").length()>=40);
+        }finally{inst.runOnMainSync(screen::finish);inst.waitForIdleSync();context.getSystemService(JobScheduler.class).cancelAll();}
+    }
+    private void waitCharts1117(android.app.Instrumentation inst,Spot screen,String unit)throws Exception{
+        for(int n=0;n<150;n++){
+            java.util.concurrent.atomic.AtomicBoolean loaded=new java.util.concurrent.atomic.AtomicBoolean();
+            inst.runOnMainSync(()->{
+                if(screen.extra33==null)return;android.view.View v=screen.extra33.findViewWithTag("portfolio-history-1117");
+                loaded.set(v instanceof PortfolioCharts.HistoryView&&unit.equals(((PortfolioCharts.HistoryView)v).displayUnit())&&v.getWidth()>0&&screen.extra33.findViewWithTag("portfolio-donut-1117")!=null);
+            });
+            if(loaded.get()){inst.waitForIdleSync();return;}android.os.SystemClock.sleep(100);
+        }fail("Portfolio charts did not render in "+unit);
+    }
+    private static void tapChart1117(android.view.View view,float x,float y){
+        long at=android.os.SystemClock.uptimeMillis();android.view.MotionEvent d=android.view.MotionEvent.obtain(at,at,android.view.MotionEvent.ACTION_DOWN,x,y,0);
+        android.view.MotionEvent u=android.view.MotionEvent.obtain(at,at+30,android.view.MotionEvent.ACTION_UP,x,y,0);
+        try{assertTrue(view.onTouchEvent(d));assertTrue(view.onTouchEvent(u));}finally{d.recycle();u.recycle();}
+    }
 }

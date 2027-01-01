@@ -32,7 +32,24 @@ certificate="$("$signer" verify --print-certs "$work/$asset" | awk '/^Signer #[0
 test "$certificate" = 708bbc01407206bfe5d936fb77f836a825fe1d550aedc599b4cb892409d26a0f
 echo "Previous Stable certificate verified: $certificate"
 
-# Both test APKs share a transient, disposable certificate. It is not the previous release certificate.
+# Exact 11.16 candidate from its successful validation, not a public release.
+candidate_run=53077493046
+gh api "repos/$GITHUB_REPOSITORY/actions/runs/$candidate_run" > "$work/candidate-run.json"
+python3 - "$work/candidate-run.json" <<'PY_RUN'
+import json,sys
+r=json.load(open(sys.argv[1]))
+assert r["head_sha"]=="9fe921c4062167bd68a8f6ff82a6882bdcd1b100" and r["conclusion"]=="success"
+PY_RUN
+gh run download "$candidate_run" --repo "$GITHUB_REPOSITORY" --name metal-prices-builds-not-for-distribution --dir "$work/candidate-1116"
+candidate="$(find "$work/candidate-1116" -name app-release-unsigned.apk -print -quit)"
+manifest="$(find "$work/candidate-1116" -name SHA256SUMS.txt -print -quit)"
+test -f "$candidate" && test -f "$manifest"
+candidate_sha="$(awk '$2 ~ /\/release\/app-release-unsigned.apk$/ {print $1}' "$manifest")"
+[[ "$candidate_sha" =~ ^[a-f0-9]{64}$ ]]
+echo "$candidate_sha  $candidate" | sha256sum -c -
+"$tools/aapt" dump badging "$candidate" | grep -F "package: name='ro.spotpatru' versionCode='115' versionName='11.16'"
+
+# The test APKs share a transient, disposable certificate. It is not the previous release certificate.
 export FIXTURE_PASSWORD="$(openssl rand -hex 24)"
 keytool -genkeypair -keystore "$work/fixture.p12" -storetype PKCS12 -storepass:env FIXTURE_PASSWORD -keypass:env FIXTURE_PASSWORD -alias fixture -keyalg RSA -keysize 2048 -validity 10 -dname "CN=Disposable Emulator Upgrade Fixture" >/dev/null 2>&1
 "$signer" sign --ks "$work/fixture.p12" --ks-key-alias fixture --ks-pass env:FIXTURE_PASSWORD --key-pass env:FIXTURE_PASSWORD --out "$work/old-fixture.apk" "$work/Metal-Prices-11.8.apk"
@@ -41,6 +58,8 @@ keytool -genkeypair -keystore "$work/fixture.p12" -storetype PKCS12 -storepass:e
 "$signer" verify "$work/previous-fixture.apk"
 "$signer" verify "$work/old-fixture.apk"
 "$signer" verify "$work/new-fixture.apk"
+"$signer" sign --ks "$work/fixture.p12" --ks-key-alias fixture --ks-pass env:FIXTURE_PASSWORD --key-pass env:FIXTURE_PASSWORD --out "$work/candidate-fixture.apk" "$candidate"
+"$signer" verify "$work/candidate-fixture.apk"
 unset FIXTURE_PASSWORD
 # Fresh emulator only; no human data.
 adb uninstall ro.spotpatru >/dev/null 2>&1 || true
@@ -128,6 +147,12 @@ fi
 check_migrated_portfolio
 echo "UPGRADE PASS: v11.8 -> $previous migrated the synthetic fixture."
 adb shell am force-stop ro.spotpatru
+adb install -r "$work/candidate-fixture.apk"
+adb shell am start -W -n ro.spotpatru/.Spot
+sleep 3
+check_migrated_portfolio
+echo "UPGRADE PASS: $previous -> 11.16 preserved fixture."
+adb shell am force-stop ro.spotpatru
 adb install -r "$work/new-fixture.apk"
 expected_code="$(sed -nE "s/.*versionCode ([0-9]+); versionName.*/\\1/p" app/build.gradle)"
 expected_name="$(sed -nE "s/.*versionName '([^']+)'.*/\\1/p" app/build.gradle)"
@@ -137,4 +162,4 @@ adb shell dumpsys package ro.spotpatru | grep -F "versionCode=$expected_code"
 adb shell am start -W -n ro.spotpatru/.Spot
 sleep 3
 check_migrated_portfolio
-echo "UPGRADE PASS: $previous -> $expected_name preserved the encrypted fixture using a common disposable test certificate."
+echo "UPGRADE PASS: 11.16 -> $expected_name preserved the encrypted fixture using a common disposable test certificate."
