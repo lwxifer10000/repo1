@@ -585,6 +585,33 @@ public class FunctionalAudit1125Test {
         }
         assertEquals("synthetic-private-key-1127",KeyVault.read(prefs,0));
     }
+    @Test public void alertDistanceAndUnverifiedTarget1127()throws Exception{
+        JSONObject record=new JSONObject().put("unit47","RON").put("native50",true).put("id119","test");
+        launch();
+        main(()->{
+            android.widget.LinearLayout box=new android.widget.LinearLayout(screen);
+            screen.alertProgress1127(box,0,record,4.5,9,true,MetalStyle1127.GOLD);
+            android.widget.ProgressBar bar=box.findViewWithTag("alert-progress-test");
+            assertEquals(500,bar.getProgress());
+            assertTrue(bar.getContentDescription().toString().contains("100.00%"));
+            box.removeAllViews();
+            screen.alertProgress1127(box,0,record,4.5,5,false,MetalStyle1127.GOLD);
+            bar=box.findViewWithTag("alert-progress-test");
+            assertEquals(1000,bar.getProgress());
+            assertEquals("Target reached",bar.getContentDescription().toString());
+            String saved=prefs.getString(QuoteEngine.CACHE,"{}");
+            try{
+                prefs.edit().putString(QuoteEngine.CACHE,"{}").apply();
+                box.removeAllViews();
+                screen.alertProgress1127(box,0,record,4.5,5,false,MetalStyle1127.GOLD);
+                bar=box.findViewWithTag("alert-progress-test");
+                assertTrue(bar.getContentDescription().toString().contains("Target unverified"));
+                box.removeAllViews();
+                screen.alertProgress1127(box,0,record,Double.NaN,5,false,MetalStyle1127.GOLD);
+                assertNull(box.findViewWithTag("alert-progress-test"));
+            }finally{prefs.edit().putString(QuoteEngine.CACHE,saved).apply();}
+        });
+    }
     @Test public void currenciesAndMissingFx1127()throws Exception{
         launch();nav(3);
         main(()->{
