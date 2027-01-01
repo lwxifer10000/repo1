@@ -484,12 +484,7 @@ public class DeviceRegressionTest {
                 for(int n=0;n<150;n++){
                     java.util.concurrent.atomic.AtomicBoolean loaded=new java.util.concurrent.atomic.AtomicBoolean();
                     inst.runOnMainSync(()->{
-                        for(int m=0;m<Spot.codes.length;m++){
-                    android.widget.ImageView badge=screen.extra33.findViewWithTag("portfolio-metal-badge-1120-"+Spot.codes[m]);
-                    assertNotNull(badge);assertEquals(android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO,badge.getImportantForAccessibility());
-                    assertMetalIcon1120(screen,m,badge.getDrawable());
-                }
-                android.view.View gold=screen.extra33.findViewWithTag("portfolio-metal-total-XAU");
+                        android.view.View gold=screen.extra33.findViewWithTag("portfolio-metal-total-XAU");
                         loaded.set(gold!=null&&hasText(gold,expected));
                     });
                     if(loaded.get()){done=true;break;}android.os.SystemClock.sleep(100);
@@ -500,6 +495,11 @@ public class DeviceRegressionTest {
                     assertNotNull(summary);
                     android.view.View section=summary.findViewWithTag("portfolio-metal-totals-1116");
                     assertNotNull(section);
+                    for(int m=0;m<Spot.codes.length;m++){
+                        android.widget.ImageView badge=section.findViewWithTag("portfolio-metal-badge-1120-"+Spot.codes[m]);
+                        assertNotNull(badge);assertEquals(android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO,badge.getImportantForAccessibility());
+                        assertMetalIcon1120(screen,m,badge.getDrawable());
+                    }
                     assertTrue(summary.findViewWithTag("portfolio-currency-"+unit).isSelected());
                     android.view.View gold=section.findViewWithTag("portfolio-metal-total-XAU");
                     assertTrue(hasText(gold,Spot.grossWeight1116(72,java.util.Locale.getDefault())));
