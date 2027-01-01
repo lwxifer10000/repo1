@@ -259,6 +259,7 @@ public class FunctionalAudit1124Test {
         picker(Intent.ACTION_CREATE_DOCUMENT,"text/csv","Full CSV export");
         picker(Intent.ACTION_CREATE_DOCUMENT,"application/pdf","Export PDF");
         IntentFilter filter=new IntentFilter(Intent.ACTION_CREATE_DOCUMENT);
+        filter.addCategory(Intent.CATEGORY_OPENABLE);
         try{filter.addDataType("application/pdf");}catch(Exception e){throw new AssertionError(e);}
         Instrumentation.ActivityMonitor monitor=inst.addMonitor(filter,new Instrumentation.ActivityResult(Activity.RESULT_CANCELED,null),true);
         try{button("Annual PDF report");expectDialog("Report year");enter("2026");dialog("PDF");waitFor("annual PDF picker",()->monitor.getHits()==1);}finally{inst.removeMonitor(monitor);}
