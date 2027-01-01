@@ -31,7 +31,14 @@ final class PortfolioViewData {
             for(int k=0;k<graphs.length;k++){
                 int start=0;if(HISTORY_DAYS[k]>0){long cutoff=last-HISTORY_DAYS[k]*86400000L;
                     int lo=0,hi=sorted.size();while(lo<hi){int mid=(lo+hi)>>>1;if(sorted.get(mid).optLong("time")<cutoff)lo=mid+1;else hi=mid;}start=lo;}
-                graphs[k]=new HistoryGraph(sorted.subList(start,sorted.size()));
+                // Equal ranges can share their read-only arrays, including empty portfolios.
+                for(int prior=0;prior<k;prior++){
+                    HistoryGraph previous=graphs[prior];
+                    if(sorted.isEmpty()||previous.times.length>0&&previous.times[0]==sorted.get(start).optLong("time")){
+                        graphs[k]=previous;break;
+                    }
+                }
+                if(graphs[k]==null)graphs[k]=new HistoryGraph(sorted.subList(start,sorted.size()));
             }
             return graphs;
         }

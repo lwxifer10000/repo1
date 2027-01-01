@@ -210,12 +210,15 @@ final class QuoteEngine {
         return (ro?"\nCurs valutar: ":"\nExchange rate: ")+day+" · "+(snap.fxFresh(unit,now())?(ro?"actual":"current"):(ro?"salvat / vechi":"cached / stale"));
     }
     static String status(SharedPreferences p,String code,String[] sources,boolean ro){
-        JSONObject q=entry(p,code);if(!positive(q.optDouble("usd"))){for(String unit:UNITS)if(positive(objJson(p.getString("last44:"+unit,"{}")).optDouble(unit+code)))return ro?"Date migrate · sursă necunoscută":"Migrated cache · source unknown";return ro?"Indisponibil":"Unavailable";}
+        return status(p,read(p),code,sources,ro);
+    }
+    static String status(SharedPreferences p,JSONObject root,String code,String[] sources,boolean ro){
+        JSONObject q=obj(obj(root,"metals"),code);if(!positive(q.optDouble("usd"))){for(String unit:UNITS)if(positive(objJson(p.getString("last44:"+unit,"{}")).optDouble(unit+code)))return ro?"Date migrate · sursă necunoscută":"Migrated cache · source unknown";return ro?"Indisponibil":"Unavailable";}
         int i=q.optInt("source",-1);String name=i>=0&&i<sources.length?sources[i]:(ro?"Date migrate":"Migrated");
         if(i==4)name+=" · https://goldprice.dev";else if(i==5)name+=" · https://ounceprice.com";else if(i==6)name+=" · https://xaus.com";
         if(q.optInt("delayMinutes1123")>0)name+=" · "+q.optInt("delayMinutes1123")+(ro?" min întârziere":" min delayed");
         long market=marketTime(q);String date=market==0?(ro?"oră necunoscută":"time unknown"):java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT,java.text.DateFormat.SHORT).format(new Date(market));
         long fetched=q.optLong("fetched",0);String check=fetched<=0?"":(ro?" · verificat ":" · checked ")+java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT,java.text.DateFormat.SHORT).format(new Date(fetched));
-        return name+" · "+date+check+" · "+(fresh(q,now())?(ro?"Actual":"Fresh"):(i==5?(ro?"Zilnic":"Daily"):(ro?"Salvat / vechi":"Cached / stale")));
+        return name+" · "+date+check+" · "+(fresh(q,now())?(ro?"Actual":"Fresh"):(i==DAILY_SOURCE?(Insights1127.dailyOld(market,now())?(ro?"Referință zilnică veche":"Old daily reference"):(ro?"Zilnic":"Daily")):(ro?"Salvat / vechi":"Cached / stale")));
     }
 }

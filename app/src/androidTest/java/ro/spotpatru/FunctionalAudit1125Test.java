@@ -522,4 +522,43 @@ public class FunctionalAudit1125Test {
         nav(1);waitFor("persisted tools",()->ui(()->screen.extra33.findViewWithTag("section-body-1126:tools")!=null));assertTrue(ui(()->screen.extra33.findViewWithTag("section-body-1126:tools").getVisibility()==View.VISIBLE));
         nav(3);assertTrue(ui(()->screen.extra33.findViewWithTag("section-body-1126:settings-appearance").getVisibility()==View.VISIBLE));
     }
+    @Test public void alertNotificationOpensCorrectPage1127()throws Exception{
+        JSONArray rows=new JSONArray();
+        for(int i=0;i<=Spot.PAGE1111;i++)rows.put(new JSONObject().put("id119","test-"+i).put("m",0).put("v",9000+i).put("unit47","RON").put("native50",true).put("on",false));
+        ledger.write("alerts33",rows);
+        String id=ledger.visible("alerts33").getJSONObject(Spot.PAGE1111).getString("id119");
+        screen=(Spot)inst.startActivitySync(new Intent(context,Spot.class).setData(android.net.Uri.parse("metal-prices:alert/"+id)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        waitFor("correct alert",()->ui(()->screen.tab33==2&&screen.alertPage1114==1&&screen.extra33.findViewWithTag("alert-card-1126-"+Spot.PAGE1111)!=null));
+        main(()->screen.onNewIntent(new Intent(context,Spot.class).setData(android.net.Uri.parse("metal-prices:alert/missing"))));
+        waitFor("missing alert",()->ui(()->find(screen.extra33,"This alert no longer exists.",false)!=null));
+    }
+    @Test public void salePreviewIsReadOnly1127()throws Exception{
+        launch();nav(1);openSection("analysis1127");
+        main(()->assertTrue(screen.extra33.findViewWithTag("simulate-1127-XAU").performClick()));
+        main(()->{
+            View dialog=screen.portfolioToolDialog1125.getWindow().getDecorView();
+            ((TextView)dialog.findViewWithTag("bid-1127")).setText("10,50");
+            TextView fee=dialog.findViewWithTag("fee-1127"),result=dialog.findViewWithTag("net-1127");
+            fee.setText("10");assertTrue(result.getText().toString().contains("85.05"));
+            fee.setText("100");assertTrue(result.getText().toString().contains("below 100"));
+            screen.portfolioToolDialog1125.dismiss();
+        });
+        assertEquals(0,ledger.visible("sales38").length());assertEquals(10,ledger.visible("hold33").getJSONObject(0).getDouble("g"),0);
+    }
+    @Test public void damagedBackupAndKeySeparation1127()throws Exception{
+        assertTrue(KeyVault.save(prefs,0,"synthetic-private-key-1127"));
+        String sealed=prefs.getString(KeyVault.name(0),"");
+        assertFalse(sealed.isEmpty());assertFalse(sealed.contains("synthetic-private-key-1127"));
+        prefs.edit().putString(KeyVault.name(2),sealed).commit();assertEquals("",KeyVault.read(prefs,2));
+        JSONObject backup=PortableBackup.create(context,prefs);
+        assertFalse(backup.toString().contains("synthetic-private-key-1127"));
+        JSONObject archive=new JSONObject(BackupCodec.encode(backup,"test-password".toCharArray()));
+        String payload=archive.getString("payload");
+        for(String bad:new String[]{payload.substring(0,payload.length()/2),""}){
+            archive.put("payload",bad);
+            try{BackupCodec.decode(archive,"test-password".toCharArray());fail("Accepted incomplete backup");}
+            catch(Exception expected){assertEquals(1,ledger.visible("hold33").length());}
+        }
+        assertEquals("synthetic-private-key-1127",KeyVault.read(prefs,0));
+    }
 }
