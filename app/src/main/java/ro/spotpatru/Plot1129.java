@@ -72,7 +72,7 @@ final class Plot1129 extends View{
             StringBuilder details=new StringBuilder(ui.apiDate1124(at));
             for(int i=0;i<comparison.size();i++){
                 Double v=comparison.get(i).get(at);
-                details.append("\n").append(legend[i]).append("  ").append(v==null?"—":String.format(Locale.getDefault(),"%+.2f%%",v));
+                details.append("\n").append(legend[i]).append("  ").append(v==null?"—":String.format(Locale.getDefault(),suffix.isEmpty()?"%+.2f%%":"%.2f",v)+suffix);
             }
             desc=details.toString();
         }

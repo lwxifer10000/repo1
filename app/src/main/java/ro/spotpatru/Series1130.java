@@ -35,7 +35,7 @@ final class Series1130 {
         long start=Analytics1130.common(series,tolerance);
         List<TreeMap<Long,Double>> result=new ArrayList<>();
         TreeSet<Long> all=new TreeSet<>();
-        if(start>=0)for(TreeMap<Long,Double> line:series)all.addAll(line.tailMap(start));
+        if(start>=0)for(TreeMap<Long,Double> line:series)all.addAll(line.tailMap(start).keySet());
         for(TreeMap<Long,Double> line:series){
             TreeMap<Long,Double> values=new TreeMap<>();result.add(values);
             if(start<0||line.isEmpty())continue;

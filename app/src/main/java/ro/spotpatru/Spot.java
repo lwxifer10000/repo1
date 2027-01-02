@@ -40,7 +40,7 @@ public class Spot extends Activity {
         }
     };
     final Runnable hide1130=()->{
-        if(visible&&tab33==1&&prefs.getInt("hideAfter1130",0)>0){
+        if(visible&&this.tab33==1&&prefs.getInt("hideAfter1130",0)>0){
             closePortfolioTool1125();prefs.edit().putBoolean("hide45",true).apply();recreate();
         }
     };
@@ -618,6 +618,9 @@ public class Spot extends Activity {
             }
             amount1126(label33(body,scenarios.toString(),14,API_GRAY1124));
         }
+        button33(body,tr36("Analiza investițiilor","Investment analysis"),this::review1130).setTag("investment1130");
+        button33(body,tr36("Oferte favorite","Favourite offers"),()->favourites1130(data.metrics));
+        button33(body,tr36("Anulează ultima modificare","Undo last portfolio change"),this::undo1130);
         button33(body,tr36("Compară oferte și simulează achiziția","Compare offers and simulate purchase"),()->offer1129(data.metrics)).setTag("offers1129");
         button33(body,tr36("Alocare și cost mediu","Allocation and average cost"),()->{
             LinearLayout box=box1129();
@@ -639,36 +642,181 @@ public class Spot extends Activity {
         String share=total>0?String.format(Locale.getDefault(),"   %.2f%%",100*group.cost.doubleValue()/total):"";
         amount1126(label33(box,title+share+"\n"+money50(group.average(),"RON")+"/g   ·   "+money50(group.value,"RON"),15,MetalStyle1127.GOLD));
     }
-    void offer1129(PortfolioMetrics metrics){
-        LinearLayout box=box1129();int[] m={0};
-        choice1129(box,tr36("Metal","Metal"),metalNames119(),0,i->m[0]=i);
-        String[] prompts={tr36("Greutate (g)","Weight (g)"),tr36("Puritate (‰)","Purity (‰)"),tr36("Preț (RON)","Price (RON)"),tr36("Transport (RON)","Shipping (RON)"),tr36("Alte costuri (RON)","Other costs (RON)"),tr36("Răscumpărare (RON/g fin, 0 = necunoscut)","Dealer bid (RON/fine g, 0 = unknown)"),tr36("Comision vânzare (%)","Sale fee (%)")};
-        EditText[] fields=new EditText[prompts.length];
-        for(int i=0;i<fields.length;i++)fields[i]=number1127(box,prompts[i],"offer1129-"+i,i==1?"1000":i<3?"":"0");
-        ArrayList<Finance1129.Offer> offers=new ArrayList<>();
-        Button calc=button33(box,tr36("Calculează și compară","Calculate and compare"),()->{});
-        TextView output=label33(box,"",15,MetalStyle1127.GOLD);output.setFontFeatureSettings("tnum");
-        calc.setOnClickListener(v->{
-            try{
-                double[] n=new double[fields.length];for(int i=0;i<n.length;i++)n[i]=input1127(fields[i]);
-                int k=m[0];double held=metrics.basis[k].grams();
-                double spot=QuoteEngine.price(prefs,codes[k],"RON",true);
-                Finance1129.Offer offer=new Finance1129.Offer(k,n[0],n[1],n[2],n[3],n[4],n[5],n[6],spot,held,metrics.basis[k].capital());
-                if(offers.size()>=50)offers.remove(0);offers.add(offer);
-                StringBuilder out=new StringBuilder(codes[k]+"   "+Insights1128.precise(offer.fine,Locale.getDefault())+" g   ·   "+money50(offer.total,"RON"));
-                out.append("\nSpot   ").append(money50(offer.spotValue,"RON")).append(Double.isFinite(offer.premium)?String.format(Locale.getDefault(),"   %+.2f%%",offer.premium):"");
-                out.append(tr36("\nÎncasare netă / rezultat   ","\nNet proceeds / gain   ")).append(money50(offer.net,"RON")).append(" / ").append(money50(offer.profit,"RON"));
-                out.append(tr36("\nPrag rentabilitate   ","\nBreak-even   ")).append(money50(offer.breakEven,"RON")).append("/g");
-                out.append(tr36("\nCost mediu nou   ","\nNew average cost   ")).append(money50(offer.average,"RON")).append("/g");
-                if(n[5]>0)out.append(tr36("\nDeținere curentă la dealer   ","\nCurrent holding at dealer bid   ")).append(money50(held*n[5]*(1-n[6]/100),"RON"));
-                out.append(tr36("\nOferte în sesiune · cost/g fin","\nSession offers · cost/fine g"));
-                ArrayList<Finance1129.Offer> sorted=new ArrayList<>(offers);sorted.sort(Comparator.comparingDouble(o->o.unit));
-                for(Finance1129.Offer item:sorted)if(item.metal==k)out.append("\n#").append(offers.indexOf(item)+1).append("   ").append(money50(item.unit,"RON")).append("/g");
-                output.setText(out);
-            }catch(Exception e){output.setText(tr36("Verifică valorile, puritatea și comisionul.","Check inputs, purity and fee."));}
-        });
-        dialog1129(tr36("Simulare · fără salvare","Simulation · no ledger changes"),box);
+
+    EditText text1130(LinearLayout box,String hint,String value){
+        EditText field=new EditText(this);field.setSingleLine(true);field.setTextColor(Color.WHITE);
+        field.setHint(hint);field.setText(value);field.setMinHeight(dp(48));field.setSaveEnabled(false);box.addView(field);return field;
     }
+    void offer1129(PortfolioMetrics metrics){offer1130(metrics,new JSONObject());}
+    void offer1130(PortfolioMetrics metrics,JSONObject initial){
+        LinearLayout box=box1129();int[] m={Math.max(0,Math.min(3,initial.optInt("m",0)))};
+        choice1129(box,tr36("Metal","Metal"),metalNames119(),m[0],i->m[0]=i);
+        int[] unit={Math.max(0,Arrays.asList(currencies).indexOf(initial.optString("unit",portfolio42)))};
+        choice1129(box,tr36("Monedă","Currency"),currencies,unit[0],i->unit[0]=i);
+        EditText shop=text1130(box,tr36("Magazin","Store"),initial.optString("shop"));
+        EditText url=text1130(box,tr36("Link produs (opțional)","Product URL (optional)"),initial.optString("url"));
+        String[] prompts={tr36("Greutate brută (g)","Gross weight (g)"),tr36("Puritate (‰)","Purity (‰)"),tr36("Preț","Price"),tr36("Transport","Shipping"),tr36("Alte costuri","Other costs"),tr36("Răscumpărare /g fin (0 = necunoscut)","Dealer bid /fine g (0 = unknown)"),tr36("Comision vânzare (%)","Sale fee (%)"),tr36("Pietre și alte materiale (g)","Stones and other materials (g)"),tr36("Discount dorit (%)","Target discount (%)")};
+        EditText[] fields=new EditText[prompts.length];
+        JSONArray saved=initial.optJSONArray("inputs");
+        for(int i=0;i<fields.length;i++)fields[i]=number1127(box,prompts[i],"offer1129-"+i,saved!=null&&saved.length()>i?exact1126(saved.optDouble(i)):i==1?"1000":i<3?"":"0");
+        ArrayList<JSONObject> offers=new ArrayList<>();
+        int[] sort={0};choice1129(box,tr36("Clasament","Ranking"),new String[]{tr36("Cost /g fin","Cost /fine g"),tr36("Profit net","Net gain")},0,i->sort[0]=i);
+        Button calc=button33(box,tr36("Calculează și compară","Calculate and compare"),()->{});
+        TextView output=label33(box,"",15,MetalStyle1127.GOLD);output.setFontFeatureSettings("tnum");output.setTag("results1130");
+        Button favorite=button33(box,tr36("Salvează la favorite","Save to favourites"),()->{});
+        Button transfer=button33(box,tr36("Pregătește achiziția","Prepare purchase"),()->{});
+        AlertDialog[] holder={null};
+        if(initial.has("id"))button33(box,tr36("Elimină din favorite","Remove favourite"),()->guard1130(()->worker119.execute(()->{
+            try{Archive1130.store(prefs,initial,true);runOnUiThread(()->holder[0].dismiss());}catch(Exception e){fileToast1114("Eroare","Error");}
+        })));
+        for(Button action:new Button[]{calc,favorite,transfer})action.setOnClickListener(v->{
+            try{
+                double[] n=new double[fields.length];JSONArray inputs=new JSONArray();
+                for(int i=0;i<n.length;i++){n[i]=input1127(fields[i]);if(!(n[i]>=0&&Double.isFinite(n[i])))throw new IllegalArgumentException();inputs.put(n[i]);}
+                if(n[8]>100)throw new IllegalArgumentException();
+                String u=currencies[unit[0]],store=shop.getText().toString().trim(),link=url.getText().toString().trim();
+                if(store.length()>160||link.length()>2048)throw new IllegalArgumentException();
+                int k=m[0];double held=metrics.basis[k].grams(),weight=MoneyMath.subtract(n[0],n[7]);
+                QuoteEngine.Snapshot snap=QuoteEngine.snapshot(prefs);long now=QuoteEngine.now();
+                double fx=QuoteEngine.ronFx(snap,u);
+                if(!"RON".equals(u)&&(!snap.fxFresh(u,now)||!snap.fxFresh("RON",now)))fx=Double.NaN;
+                double spot=snap.price(codes[k],u,true,now);
+                Finance1129.Offer o=new Finance1129.Offer(k,weight,n[1],n[2],n[3],n[4],n[5],n[6],spot,held,metrics.basis[k].capital()*fx);
+                JSONObject item=new JSONObject().put("m",k).put("shop",store).put("url",link).put("inputs",inputs).put("unit",u).put("cost",o.unit).put("id",initial.optString("id",UUID.randomUUID().toString()));
+                if(Double.isFinite(o.profit))item.put("net",o.profit);
+                if(action==favorite){
+                    worker119.execute(()->{try{Archive1130.store(prefs,item,false);fileToast1114("Ofertă salvată","Offer saved");}catch(Exception e){fileToast1114("Salvare eșuată · maximum 200","Save failed · maximum 200");}});return;
+                }
+                if(action==transfer){
+                    JSONObject row=new JSONObject().put("m",k).put("g",weight).put("p",n[1]).put("costUnit61",u).put("costOriginal61",o.total)
+                        .put("shop",store).put("name",link).put("date",java.time.LocalDate.now().toString());
+                    holder[0].dismiss();edit36Row(false,row);return;
+                }
+                for(int i=offers.size()-1;i>=0;i--){
+                    JSONObject prior=offers.get(i);
+                    if(prior.optInt("m")==k&&prior.optString("unit").equals(u)&&prior.optString("shop").equals(store)&&prior.optString("url").equals(link)&&prior.optString("inputs").equals(inputs.toString()))offers.remove(i);
+                }
+                if(offers.size()>=50)offers.remove(0);offers.add(item);
+                StringBuilder out=new StringBuilder(codes[k]+"   "+Insights1128.precise(o.fine,Locale.getDefault())+" g   ·   "+money50(o.total,u));
+                out.append("\nSpot   ").append(money50(o.spotValue,u)).append(Double.isFinite(o.premium)?"   "+pct1130(o.premium):"");
+                double maximum=Analytics1130.maximum(spot,o.fine,n[8],n[3],n[4]);
+                out.append(tr36("\nPreț maxim înainte de taxe   ","\nMax price before costs   ")).append(maximum<0?tr36("Imposibil","Unattainable"):money50(maximum,u));
+                out.append(tr36("\nÎncasare netă / rezultat   ","\nNet proceeds / gain   ")).append(money50(o.net,u)).append(" / ").append(money50(o.profit,u));
+                out.append(tr36("\nPrag rentabilitate   ","\nBreak-even   ")).append(money50(o.breakEven,u)).append("/g");
+                out.append(tr36("\nCost mediu nou   ","\nNew average cost   ")).append(money50(o.average,u)).append("/g");
+                if(n[5]>0)out.append(tr36("\nDeținere curentă la dealer   ","\nCurrent holding at dealer bid   ")).append(money50(held*n[5]*(1-n[6]/100),u));
+                out.append(tr36("\nOferte în sesiune · ","\nSession offers · ")).append(u);
+                ArrayList<JSONObject> sorted=new ArrayList<>(offers);sorted.sort(Comparator.comparingDouble(a->sort[0]==0?a.optDouble("cost"):-a.optDouble("net")));
+                for(JSONObject a:sorted)if(a.optInt("m")==k&&u.equals(a.optString("unit")))out.append("\n#").append(offers.indexOf(a)+1).append(" ").append(a.optString("shop")).append("   ").append(money50(a.optDouble("cost"),u)).append("/g   ·   ").append(money50(a.optDouble("net"),u));
+                output.setText(out);
+            }catch(Exception e){output.setText(tr36("Verifică valorile, puritatea, greutatea și comisionul.","Check inputs, purity, weight and fee."));}
+        });
+        holder[0]=dialog1129(tr36("Simulare achiziție","Purchase simulation"),box);
+    }
+    void favourites1130(PortfolioMetrics metrics){
+        worker119.execute(()->{try{
+            JSONArray list=Archive1130.offers(prefs);String[] labels=new String[list.length()];
+            for(int i=0;i<labels.length;i++){
+                JSONObject r=list.getJSONObject(i);
+                labels[i]=codes[r.getInt("m")]+"  "+r.optString("shop")+"  "+money50(r.optDouble("cost"),r.optString("unit"))+"/g";
+            }
+            runOnUiThread(()->{
+                if(!visible||tab33!=1||shield40!=null||prefs.getBoolean("hide45",false))return;
+                if(labels.length==0){toast45(tr36("Nicio ofertă salvată","No saved offers"));return;}
+                track1129(new ThemedBuilder(this).setTitle(tr36("Oferte favorite","Favourite offers")).setItems(labels,(d,i)->offer1130(metrics,list.optJSONObject(i))).show());
+            });
+        }catch(Exception e){fileToast1114("Oferte indisponibile","Offers unavailable");}});
+    }
+
+
+    void review1130(){
+        long view=portfolioGeneration1112;
+        portfolioWorker1112.execute(()->{
+            try{
+                Analytics1130 a=Analytics1130.load(Ledger.get(this),prefs);
+                runOnUiThread(()->{
+                    if(!visible||view!=portfolioGeneration1112||shield40!=null||tab33!=1||prefs.getBoolean("hide45",false)||portfolioToolDialog1125!=null)return;
+                    LinearLayout box=box1129();
+                    label33(box,tr36("Profit ajustat pentru achiziții și vânzări","Profit adjusted for purchases and sales"),17,MetalStyle1127.GOLD);
+                    for(int i=0;i<4;i++)amount1126(label33(box,Analytics1130.PERIODS[i]+"d   ·   "+money50(a.profit[i],"RON"),15,Color.WHITE));
+                    label33(box,tr36("— indică o evaluare lipsă la începutul perioadei sau o tranzacție fără preț.","— indicates a missing opening valuation or an unpriced trade."),13,API_GRAY1124);
+                    button33(box,tr36("Capital investit și valoare","Capital and market value"),()->{
+                        LinearLayout panel=box1129();Plot1129 chart=new Plot1129(this,panel);
+                        chart.values.putAll(a.valuation);chart.comparison.add(a.valuation);chart.comparison.add(a.capital);
+                        chart.legend=new String[]{tr36("Valoare","Value"),tr36("Capital","Capital")};chart.title=tr36("Valoare și capital · RON","Value and capital · RON");
+                        chart.render(" RON",Long.MAX_VALUE);
+                        new ThemedBuilder(this).setTitle(chart.title).setView(scroll37(panel)).setPositiveButton(android.R.string.ok,null).show();
+                    });
+                    TextView total=amount1126(label33(box,"",18,MetalStyle1127.GOLD));
+                    TextView[] labels=new TextView[4];
+                    Runnable refresh=()->{
+                        double sum=0;
+                        for(int m=0;m<4;m++){
+                            JSONObject x=a.settings[m];Insights1127.Basis basis=a.metrics.basis[m];
+                            double spread=x.optDouble("spread",0),fee=x.optDouble("fee",0);
+                            double bid=a.metrics.prices[m]*(1-spread/100);
+                            double net=a.metrics.held[m]?basis.net(bid,fee):0;
+                            sum+=net;
+                            String unit=x.optString("unit","RON");int index=Arrays.asList(currencies).indexOf(unit);
+                            double goal=x.optDouble("goal",0);
+                            String line="TWR  "+pct1130(a.returnsByMetal[m])+"   ·   XIRR  "+pct1130(a.annual[m]*100)
+                                +tr36("\nLichidare estimată   ","\nEstimated liquidation   ")+money50(net,"RON")
+                                +tr36("\nPrag net   ","\nNet break-even   ")+money50(Analytics1130.minimum(basis.capital(),basis.grams(),fee,spread),"RON")+"/g"
+                                +tr36("\nDiscount / comision   ","\nDiscount / fee   ")+exact1126(spread)+"% / "+exact1126(fee)+"%";
+                            if(goal>0&&index>=0)line+=tr36("\nObiectiv   ","\nGoal   ")+money50(goal,unit)+"   "+pct1130(net*a.rates[index]*100/goal);
+                            labels[m].setText(line);
+                        }
+                        total.setText(tr36("Lichidare totală estimată   ","Estimated total liquidation   ")+money50(sum,"RON")
+                                +(a.metrics.fresh?"":tr36("\nVerifică vechimea cotațiilor","\nCheck quote age")));
+                    };
+                    for(int m=0;m<4;m++){
+                        int k=m;button33(box,metalName54(m)+"   ⚙",()->assumptions1130(a,k,refresh));
+                        labels[m]=amount1126(label33(box,"",14,Color.WHITE));
+                    }
+                    refresh.run();
+                    label33(box,tr36("Top 10 · rezultat pe lot","Top 10 · gain per lot"),18,MetalStyle1127.GOLD);
+                    int n=1;
+                    for(JSONObject row:a.top)amount1126(label33(box,(n++)+".  "+codes[row.optInt("m")]+"  "+row.optString("name")+"  "+row.optString("date")+"\n"+money50(Analytics1130.gain(row,a.metrics),"RON"),15,Color.WHITE));
+                    dialog1129(tr36("Analiza investițiilor","Investment analysis"),box);
+                });
+            }catch(Exception e){fileToast1114("Analiză indisponibilă","Analysis unavailable");}
+        });
+    }
+    void assumptions1130(Analytics1130 a,int m,Runnable refresh){
+        JSONObject old=a.settings[m];LinearLayout form=box1129();
+        EditText spread=number1127(form,tr36("Discount dealer față de spot (%)","Dealer discount to spot (%)"),"spread1130",exact1126(old.optDouble("spread",0)));
+        EditText fee=number1127(form,tr36("Comision de vânzare (%)","Sale fee (%)"),"fee1130",exact1126(old.optDouble("fee",0)));
+        EditText goal=number1127(form,tr36("Obiectiv net (0 dezactivează)","Net goal (0 disables)"),"goal1130",exact1126(old.optDouble("goal",0)));
+        int[] unit={Math.max(0,Arrays.asList(currencies).indexOf(old.optString("unit","RON")))};
+        choice1129(form,tr36("Monedă","Currency"),currencies,unit[0],i->unit[0]=i);
+        AlertDialog d=new ThemedBuilder(this).setTitle(metalName54(m)).setView(scroll37(form)).setPositiveButton(android.R.string.ok,null).setNegativeButton(android.R.string.cancel,null).show();
+        d.getButton(-1).setOnClickListener(v->{
+            double s=input1127(spread),f=input1127(fee),g=input1127(goal);
+            if(!(s>=0&&s<100&&f>=0&&f<100&&g>=0&&Double.isFinite(g))){toast45(tr36("Valori invalide","Invalid values"));return;}
+            String key="assumptions1130:"+codes[m],currencyCode=currencies[unit[0]];v.setEnabled(false);
+            worker119.execute(()->{try{
+                JSONObject x=new JSONObject().put("spread",s).put("fee",f).put("unit",currencyCode).put("goal",g);
+                prefs.edit().putString(key,Ledger.seal(key,x.toString())).apply();
+                runOnUiThread(()->{if(d.isShowing()){a.settings[m]=x;refresh.run();d.dismiss();}});
+            }catch(Exception e){runOnUiThread(()->v.setEnabled(true));fileToast1114("Salvare eșuată","Save failed");}});
+        });
+    }
+    void history1130(JSONObject row){
+        JSONArray changes=row.optJSONArray("changes1130");if(changes==null)return;
+        ArrayList<String> entries=new ArrayList<>();
+        for(int i=changes.length()-1;i>=0;i--){
+            JSONObject old=changes.optJSONObject(i);if(old==null)continue;
+            entries.add(apiDate1124(old.optLong("changed"))+"   ·   "+old.optString("name")+"\n"+old.optString("g")+" g   ·   "+old.optString("p")+"‰   ·   "+money50(old.optDouble("cost"),"RON")
+                +"\n"+old.optString("date")+"   "+old.optString("shop")+"   "+old.optString("maker")+"   "+old.optString("serial"));
+        }
+        track1129(new ThemedBuilder(this).setTitle(tr36("Valori înainte de modificare","Previous values")).setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_list_item_1,entries),null).setNegativeButton(android.R.string.cancel,null).show());
+    }
+    void undo1130(){
+        guard1130(()->new ThemedBuilder(this).setTitle(tr36("Anulezi ultima modificare a portofoliului?","Undo the last portfolio change?"))
+          .setMessage(tr36("Se revine la deținerile, vânzările și istoricul de dinaintea operațiunii. Această revenire nu poate fi anulată.","Restore holdings, sales and history from before that change. This rollback cannot be reversed."))
+          .setNegativeButton(android.R.string.cancel,null).setPositiveButton(android.R.string.ok,(d,w)->commit1113(()->Ledger.get(this).undo1130(),()->show33(1),()->toast45(tr36("Nu există o versiune disponibilă","No rollback available")))).show());
+    }
+
     void journal1129(){
         long view=portfolioGeneration1112;
         worker119.execute(()->{
@@ -1525,6 +1673,7 @@ public class Spot extends Activity {
     toggle.setOnClickListener(v->{boolean next=body.getVisibility()!=android.view.View.VISIBLE;if(next)populate.run();body.setVisibility(next?android.view.View.VISIBLE:android.view.View.GONE);toggle.setCompoundDrawables(badge,null,chevron118(next),null);if(Build.VERSION.SDK_INT>=30)toggle.setStateDescription(getString(next?R.string.portfolio_expanded_1118:R.string.portfolio_collapsed_1118));prefs.edit().putBoolean(state,next).apply();});
   }
   void holdingDetails1118(LinearLayout body,JSONObject x,int m,String id,String name,String purchase,String breakEven,double gain,String profit){
+    if(x.optJSONArray("changes1130")!=null)button33(body,tr36("Istoricul modificărilor","Edit history"),()->history1130(x));
     if(!name.isEmpty())label33(body,name,15,rows[m].getCurrentTextColor());
     for(String key:new String[]{"maker","serial","date","shop","starsOrder1122","starsNotes1122"})if(!x.optString(key).isEmpty())label33(body,x.optString(key),14,Color.WHITE);
     if(x.optBoolean("costFxManual1122"))label33(body,tr36("Curs de achiziție introdus manual","Manually entered purchase exchange rate"),12,0xFFAAAAAA);
