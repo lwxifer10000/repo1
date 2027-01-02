@@ -18,7 +18,7 @@ public class Refresh47 extends JobService {
                 if(run==generation&&!Thread.currentThread().isInterrupted()&&p.getBoolean("bg47",false)){
                     if(result.state==RefreshCoordinator.State.COMPLETE||result.state==RefreshCoordinator.State.PARTIAL||result.state==RefreshCoordinator.State.CACHED)
                         PortfolioHistory.record(getApplicationContext(),p,QuoteEngine.now());
-                    AlertEngine.evaluate(this,p);
+                    Observations1128.record(p);AlertEngine.evaluate(this,p);
                 }
             }catch(InterruptedException e){Thread.currentThread().interrupt();}catch(Exception e){retry=true;android.util.Log.w("MetalPrices","Background refresh failed",e);}
             finally{if(run==generation)jobFinished(params,retry);}

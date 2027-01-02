@@ -564,6 +564,9 @@ public class FunctionalAudit1125Test {
             ((TextView)dialog.findViewWithTag("bid-1127")).setText("10,50");
             TextView fee=dialog.findViewWithTag("fee-1127"),result=dialog.findViewWithTag("net-1127");
             fee.setText("10");assertTrue(result.getText().toString().contains("85.05"));
+            ((TextView)dialog.findViewWithTag("grams1128")).setText("2");
+            ((TextView)dialog.findViewWithTag("fixed1128")).setText("1");
+            assertTrue(result.getText().toString().contains("17.90"));
             fee.setText("100");assertTrue(result.getText().toString().contains("below 100"));
             screen.portfolioToolDialog1125.dismiss();
         });
@@ -638,5 +641,35 @@ public class FunctionalAudit1125Test {
         assertEquals(1,full.holdings.length());assertEquals(1,light.holdingCount);
         assertEquals(0,light.holdings.length());assertEquals(0,light.sales.length());
         assertSame(full.metrics,light.metrics);assertSame(full.historyRanges,light.historyRanges);
+    }
+    @Test public void encryptedTenThousand1128()throws Exception{
+        JSONArray rows=new JSONArray();
+        for(int i=0;i<10000;i++)rows.put(new JSONObject().put("m",i%4).put("g",1).put("p",900).put("cost",2).put("date","2025-01-01"));
+        ledger.write("hold33",rows);
+        long start=android.os.SystemClock.elapsedRealtime();
+        PortfolioViewData data=PortfolioViewData.load(ledger,prefs,"RON").overview();
+        assertEquals(10000,data.holdingCount);assertEquals(0,data.holdings.length());
+        assertEquals(20000,data.metrics.cost,0);assertEquals(2250,data.metrics.basis[0].grams(),0);
+        android.util.Log.i("MetalPerf","10000 rows ms="+(android.os.SystemClock.elapsedRealtime()-start));
+        Backup1128.verifyLedger(context);
+    }
+    @Test public void restoreJournal1128()throws Exception{
+        JSONObject backup=ledger.backup();
+        ledger.restore(backup,new JSONObject().put("currency","EUR"));
+        ledger.close();Ledger.instance=null;ledger=Ledger.get(context);
+        ledger.recoverSettings(prefs);ledger.recoverSettings(prefs);
+        assertEquals("EUR",prefs.getString("currency",""));
+        assertEquals(1,ledger.visible("hold33").length());
+        Backup1128.verifyLedger(context);
+    }
+    @Test public void alertOrdering1128()throws Exception{
+        JSONArray rows=new JSONArray();
+        for(int value:new int[]{90,5})rows.put(new JSONObject().put("m",0).put("above",true).put("v",value).put("native50",true).put("unit47","RON"));
+        prefs.edit().putBoolean("nearest1128",true).apply();
+        assertEquals(5,Observations1128.ordered(rows,prefs).getJSONObject(0).getInt("v"));
+        assertEquals(90,rows.getJSONObject(0).getInt("v"));
+        Observations1128.append(prefs,rows);
+        assertFalse(prefs.getString(Observations1128.HISTORY,"").contains("native50"));
+        assertEquals(2,Observations1128.history(prefs).length());
     }
 }

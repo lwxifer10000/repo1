@@ -32,6 +32,7 @@ final class AlertEngine {
             nm.createNotificationChannel(new NotificationChannel(CHANNEL,"Metal Prices",NotificationManager.IMPORTANCE_DEFAULT));
             NotificationChannel channel=nm.getNotificationChannel(CHANNEL);if(channel==null||channel.getImportance()==NotificationManager.IMPORTANCE_NONE)return;
             QuoteEngine.Snapshot snap=QuoteEngine.snapshot(p);long at=QuoteEngine.now();JSONArray alerts=ledger.visible("alerts33");boolean changed=false;boolean romanian="ro".equals(context.getSharedPreferences("language39",0).getString("lang","ro"));
+            p.edit().putLong("lastChecked1128",at).apply();
             // One durable intent batch before any notifications; never rewrite the whole ledger per hit.
             java.util.ArrayList<Pending> pending=new java.util.ArrayList<>();
             for(int i=0;i<alerts.length();i++){JSONObject x=alerts.optJSONObject(i);if(x==null||!x.optBoolean("on"))continue;
@@ -41,7 +42,11 @@ final class AlertEngine {
                 if(!QuoteEngine.positive(q)||!QuoteEngine.positive(threshold))continue;
                 boolean met=hit(x.optBoolean("above"),q,threshold),fired=x.optBoolean("fired");
                 try{
-                    if(met&&!fired){boolean recovery=x.optBoolean("pending1112");String key=x.getString("id119");if(!recovery){x.put("pending1112",true);changed=true;}pending.add(new Pending(x,key,m,unit,q,recovery));}
+                    long sent=x.optLong("sent1128",0);
+                    int pause=p.getInt("cooldown1128",0),repeat=p.getInt("repeat1128",0);
+                    if(met&&fired&&repeat>0&&sent<=0){x.put("sent1128",at);changed=true;continue;}
+                    boolean allowed=pause<=0||sent<=0||sent>at||at-sent>=pause*60000L;
+                    if(met&&allowed&&(!fired||Insights1128.repeat(fired,sent,at,repeat))){boolean recovery=x.optBoolean("pending1112");String key=x.getString("id119");if(!recovery){x.put("pending1112",true);changed=true;}pending.add(new Pending(x,key,m,unit,q,recovery));}
                     else if(!met&&(fired||x.optBoolean("pending1112"))){x.put("fired",false);x.remove("pending1112");changed=true;}
                 }catch(JSONException e){android.util.Log.w("MetalPrices","Invalid alert record");}
             }
@@ -49,7 +54,7 @@ final class AlertEngine {
             if(pending.isEmpty())return;
             java.util.HashSet<String> active=new java.util.HashSet<>();
             if(pending.stream().anyMatch(x->x.recovery))for(android.service.notification.StatusBarNotification n:nm.getActiveNotifications())active.add(n.getTag()+":"+n.getId());
-            boolean delivered=false;
+            boolean delivered=false;JSONArray events=new JSONArray();
             for(Pending item:pending){if(Thread.currentThread().isInterrupted())break;try{
                 String tag="price:"+item.key;int id=item.key.hashCode();
                 if(!item.recovery||!active.contains(tag+":"+id)){
@@ -58,9 +63,10 @@ final class AlertEngine {
                     PendingIntent pi=PendingIntent.getActivity(context,id,intent,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
                     nm.notify(tag,id,new Notification.Builder(context,CHANNEL).setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle(title).setContentText(String.format(romanian?java.util.Locale.forLanguageTag("ro-RO"):java.util.Locale.ENGLISH,"%.2f %s/g",item.quote,item.unit)).setContentIntent(pi).setVisibility(Notification.VISIBILITY_PRIVATE).setOnlyAlertOnce(item.recovery).setAutoCancel(true).build());
                 }
-                item.row.put("fired",true);item.row.remove("pending1112");delivered=true;
+                events.put(new JSONObject().put("m",item.m).put("at",at).put("price",item.quote).put("unit",item.unit));
+                item.row.put("sent1128",at).put("fired",true);item.row.remove("pending1112");delivered=true;
             }catch(Exception e){android.util.Log.w("MetalPrices","Alert unavailable");}}
-            if(delivered)ledger.write("alerts33",alerts);
+            if(delivered){ledger.write("alerts33",alerts);Observations1128.append(p,events);}
         }
     }
     private static final class Pending{

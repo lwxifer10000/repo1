@@ -82,7 +82,7 @@ final class PortableBackup {
             if(type.equals("sales38")&&(!Double.isFinite(x.optDouble("sale"))||x.optDouble("sale")<0||x.optLong("sold")<=0))throw new JSONException("Invalid sale");
             if(type.equals("history37")){if(x.optLong("time")<=0||!Double.isFinite(x.optDouble("value"))||!Double.isFinite(x.optDouble("cost")))throw new JSONException("Invalid history");continue;}
             if(type.equals("alerts38"))continue;int m=x.optInt("m",-1);if(m<0||m>4)throw new JSONException("Invalid metal");
-            if(type.equals("alerts33")){if(!QuoteEngine.positive(x.optDouble("v")))throw new JSONException("Invalid target");x.put("fired",false);x.remove("pending1112");}
+            if(type.equals("alerts33")){if(!QuoteEngine.positive(x.optDouble("v")))throw new JSONException("Invalid target");x.put("fired",false);x.remove("pending1112");x.remove("sent1128");}
             else if(!QuoteEngine.positive(x.optDouble("g"))||!QuoteEngine.positive(x.optDouble("p"))||x.optDouble("p")>1000||!Double.isFinite(x.optDouble("cost"))||x.optDouble("cost")<0)throw new JSONException("Invalid holding");}}
     }
     static boolean safeLegacyReference(String ref){try{java.net.URI uri=new java.net.URI(ref);return "content".equals(uri.getScheme())&&uri.getRawAuthority()!=null&&uri.getRawUserInfo()==null&&uri.getRawFragment()==null;}catch(Exception e){return false;}}

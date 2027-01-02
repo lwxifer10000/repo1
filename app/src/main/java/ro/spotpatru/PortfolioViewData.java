@@ -12,16 +12,17 @@ final class PortfolioViewData {
         holdings=new JSONArray();sales=new JSONArray();
         holdingCount=source.holdingCount;saleCount=source.saleCount;
         offlineEvents=source.offlineEvents;historyRanges=source.historyRanges;historyGraph=source.historyGraph;
-        metrics=source.metrics;realized=source.realized;fx=source.fx;currencyFx=source.currencyFx;
+        annual=source.annual;metrics=source.metrics;realized=source.realized;fx=source.fx;currencyFx=source.currencyFx;
     }
     PortfolioViewData overview(){return new PortfolioViewData(this);}
     final HistoryGraph historyGraph;
     static final int[] HISTORY_DAYS={7,30,90,0};
     final HistoryGraph[] historyRanges;
     final PortfolioMetrics metrics;
-    final double realized,fx;
+    final double realized,fx,annual;
     final double[] currencyFx;
     private PortfolioViewData(JSONArray holdings,JSONArray sales,JSONArray history,JSONArray offlineEvents,PortfolioMetrics metrics,double realized,double fx,double[] currencyFx){
+        annual=metrics.known?Insights1128.xirr(holdings,sales,metrics.value,java.time.LocalDate.now()):Double.NaN;
         this.holdings=holdings;this.sales=sales;holdingCount=holdings.length();saleCount=sales.length();this.offlineEvents=offlineEvents;this.historyRanges=HistoryGraph.ranges(history);this.historyGraph=historyRanges[3];this.metrics=metrics;this.realized=realized;this.fx=fx;this.currencyFx=currencyFx;
     }
     static final class HistoryGraph{
