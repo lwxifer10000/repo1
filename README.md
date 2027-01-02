@@ -1,4 +1,4 @@
-# Metal Prices 11.28 Stable — candidate
+# Metal Prices 11.29 Stable — candidate
 Native Android FOSS application for Au, Ag, Pd and Pt quotes, precious-metal calculators, portfolio, alerts, sales and historical futures charts. GPL-3.0-only. No gemstone evaluation or AI service integrations. In-app GitHub update checks remain removed.
 
 The application ID, encrypted ledger format, settings keys, attachment storage, backup schema and permanent signing identity remain unchanged. No signing or publication occurs in validation workflows. Reusable CI checks validate the APK package, version, target SDK, debuggable flag and unsigned state. The upgrade fixture derives its expected version from Gradle; signing/publication remain separate authorized operations.
@@ -16,7 +16,7 @@ JDK 17, Android SDK 37, Android Gradle Plugin 9.5.3, checksum-pinned Gradle wrap
 ```sh
 bash gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleRelease
 ```
-The 11.28 candidate uses versionCode 127. The published Stable release is [11.27](https://github.com/lwxifer10000/repo1/releases/tag/v11.27), versionCode 126. The release APK is unsigned unless the existing production keystore is supplied via `METAL_KEYSTORE`, `METAL_STORE_PASSWORD`, `METAL_KEY_ALIAS`, and `METAL_KEY_PASSWORD`. Never publish the CI debug APK. Existing debug-signed installs may require certificate-compatible signing or a verified export/reinstall/restore migration. Validation workflows never publish releases. Prior published tags are immutable; validation does not automatically publish. Release publication requires a new version and verified permanent key.
+The 11.29 candidate uses versionCode 128. The published Stable release is [11.28](https://github.com/lwxifer10000/repo1/releases/tag/v11.28), versionCode 127. The release APK is unsigned unless the existing production keystore is supplied via `METAL_KEYSTORE`, `METAL_STORE_PASSWORD`, `METAL_KEY_ALIAS`, and `METAL_KEY_PASSWORD`. Never publish the CI debug APK. Existing debug-signed installs may require certificate-compatible signing or a verified export/reinstall/restore migration. Validation workflows never publish releases. Prior published tags are immutable; validation does not automatically publish. Release publication requires a new version and verified permanent key.
 
 Quotes are attributed per metal; source dates and fetch dates differ. The app preserves cached values for offline use but evaluates alerts only on verified fresh data. Daily benchmark and futures prices are not live spot prices. Jobs can be delayed by Android. The ledger migrates legacy preferences to authenticated encrypted SQLite storage. Portable encrypted JSON backup is optional, and the password cannot be recovered. Backup includes holdings, sales, price alerts, portfolio history, selected non-secret settings and readable attachments (up to 24 MiB). API credentials are stored in Android Keystore-protected envelopes and never exported. Export a verified backup before testing updates and record the signing certificate.
 
@@ -161,3 +161,7 @@ The sale preview uses the entire open quantity of one metal, fine grams and an o
 * Repeats and minimum notification pauses are optional per-device settings. Android schedules background checks. History stores up to 100 locally encrypted events and records posting, not notification delivery to the user.
 * Opt-in daily backups create separate encrypted extended archives in a user-selected folder. Verify free space and manage retention manually. Keep the password separately. Android Keystore protects the locally saved configuration. Device-specific settings, alert history, goals, rolling quote samples and API credentials are excluded from portable backups. The integrity check validates SQLite and reads encrypted ledger records.
 * Background locking remains immediate when enabled. The optional idle timer adds a foreground lock.
+
+### 11.29 candidate
+
+Local-only spot series, dated observations and ratio, offer comparison, portfolio stress scenarios, observed TWR, product groups, lot journal, price alert rules, rolling provider diagnostics, compact cards, encrypted goal portability and optional verified daily archive retention. Retention defaults to off and never follows a restored preference. Manual backups remain outside its scope. The valuation journal needs consecutive marked observations for TWR. Simulations use RON and do not write to the ledger.

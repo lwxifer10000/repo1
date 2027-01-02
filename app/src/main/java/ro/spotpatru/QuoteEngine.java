@@ -47,6 +47,7 @@ final class QuoteEngine {
         private final int[] sources=new int[4];
         final double ron,eur; final long fxMarket,fxFetched;
         Snapshot(JSONObject input){JSONObject metals=obj(input,"metals"),fx=obj(input,"fx");for(int i=0;i<METALS.length;i++){JSONObject q=obj(metals,METALS[i]);prices[i]=q.optDouble("usd");markets[i]=marketTime(q);fetches[i]=q.optLong("fetched");sources[i]=q.optInt("source",-1);fresh[i]=liveSource(sources[i]);}ron=fx.optDouble("RON");eur=fx.optDouble("EUR");fxMarket=fx.optLong("market");fxFetched=fx.optLong("fetched");}
+        int sourceAt(int m){return sources[m];}
         long marketAt(int m){return markets[m];}
         double fx(String unit){return "USD".equals(unit)?1:"RON".equals(unit)?ron:"EUR".equals(unit)?eur:Double.NaN;}
         boolean fxFresh(String unit,long at){return "USD".equals(unit)||positive(fx(unit))&&fxMarketFresh(fxMarket,at);}
@@ -131,6 +132,7 @@ final class QuoteEngine {
         else if(diagnostic&&at-ProviderDiagnostics1124.attempt(read(prefs),source,revision).optLong("at",0)<RefreshCoordinator.MANUAL_COOLDOWN)skip=ProviderDiagnostics1124.COOLDOWN;
         else if(source==DAILY_SOURCE&&!reserveDaily1123(prefs,at))skip=ProviderDiagnostics1124.DAILY;
         if(!ProviderDiagnostics1124.NONE.equals(skip)){updates.put(index,ProviderDiagnostics1124.observation(revision,at,authenticated,ProviderDiagnostics1124.SKIPPED,skip).put("probe",diagnostic));budget.publish(response);return;}
+        budget.limit=budget.remainingQuota=-1;
         JSONObject running=ProviderDiagnostics1124.observation(revision,at,authenticated,ProviderDiagnostics1124.RUNNING,ProviderDiagnostics1124.NONE).put("probe",diagnostic);
         updates.put(index,running);budget.publish(response);
         final JSONObject[] received={new JSONObject()};final String[] issue={ProviderDiagnostics1124.NONE};final boolean[] failed={false};
@@ -146,7 +148,7 @@ final class QuoteEngine {
             if(!failed[0])BACKOFF.succeeded(prefs,source,revision);
         }catch(Exception e){failure.accept(e);}
         if(Thread.currentThread().isInterrupted()||!budget.available())issue[0]=ProviderDiagnostics1124.stronger(issue[0],ProviderDiagnostics1124.TIMEOUT);
-        updates.put(index,ProviderDiagnostics1124.outcome(revision,now(),authenticated,monotonic()-start,received[0],issue[0]).put("probe",diagnostic));budget.publish(response);
+        updates.put(index,ProviderDiagnostics1124.outcome(revision,now(),authenticated,monotonic()-start,received[0],issue[0]).put("probe",diagnostic).put("limit1129",budget.limit).put("left1129",budget.remainingQuota));budget.publish(response);
     }
     static void prepareSources1124(SharedPreferences prefs,long[] revisions)throws Exception{
         for(int i=0;i<SOURCE_COUNT;i++)if(revisions[i]!=BACKOFF.prepare(prefs,i,monotonic(),now()))throw new java.io.IOException("Configuration changed");
@@ -196,6 +198,7 @@ final class QuoteEngine {
         if(incoming==null)return;long at=now();
         JSONObject snapshot=read(p),saved=obj(snapshot,"metals"),got=obj(incoming,"metals");
         ProviderDiagnostics1124.merge(p,snapshot,incoming,at);
+        if(got.length()>0&&p.getBoolean("best1129",false)&&p.getBoolean("auto44",true)&&p.getInt("provider",0)!=DAILY_SOURCE)Policy1129.best(snapshot,got,at,p);
         for(String code:METALS){JSONObject q=got.optJSONObject(code);if(!validQuote(q,at))continue;
             JSONObject old=saved.optJSONObject(code);
             // Earlier versions or a wall-clock correction can leave an invalid future-dated cache.

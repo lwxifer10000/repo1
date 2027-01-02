@@ -48,10 +48,14 @@ def ounceprice():
 def fx():
     r=get("https://api.frankfurter.dev/v1/latest?base=USD&symbols=RON,EUR")
     return [k for k in ("RON","EUR") if positive(r["rates"].get(k)) and r.get("date")]
+def candidate():
+    data=get("https://metalmetric.com/api/gpt?action=spot_prices")
+    prices=data.get("prices",{})
+    return [c for c in ("XPD","XPT") if isinstance(prices.get(c),dict) and positive(prices[c].get("usd_per_oz")) and prices[c].get("timestamp")]
 def main():
     parser=argparse.ArgumentParser();parser.add_argument("--output",default="provider-health.json");parser.add_argument("--require-coverage",action="store_true");args=parser.parse_args()
     checks={};coverage=set()
-    for name,method,expected in [("gold_api",gold,CODES),("goldprice_dev",goldprice,CODES),("ounceprice_daily",ounceprice,CODES),("xaus_gold",xaus,("XAU",)),("frankfurter_fx",fx,("RON","EUR"))]:
+    for name,method,expected in [("candidate_only",candidate,("XPD","XPT")),("gold_api",gold,CODES),("goldprice_dev",goldprice,CODES),("ounceprice_daily",ounceprice,CODES),("xaus_gold",xaus,("XAU",)),("frankfurter_fx",fx,("RON","EUR"))]:
         try:
             found=method();missing=sorted(set(expected)-set(found));checks[name]={"available":sorted(found),"missing":missing,"status":"ok" if not missing else "partial" if found else "unavailable"}
             if name in ("gold_api","goldprice_dev","xaus_gold"):coverage.update(found)

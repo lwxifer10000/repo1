@@ -29,7 +29,7 @@ final class ExtendedBackup1122 {
     static Snapshot snapshot(Context c,SharedPreferences p)throws Exception{
         Ledger ledger=Ledger.get(c);synchronized(ledger){
             ledger.recoverSettings(p);JSONObject root=ledger.backup();PortableBackup.validate(root);
-            JSONObject settings=new JSONObject();Map<String,?> all=p.getAll();for(String k:PortableBackup.SETTINGS)if(all.containsKey(k))settings.put(k,all.get(k));root.put("settings",settings);
+            JSONObject settings=new JSONObject();Map<String,?> all=p.getAll();for(String k:PortableBackup.SETTINGS)if(all.containsKey(k))settings.put(k,all.get(k));PortableBackup.goals1129(p,settings);root.put("settings",settings);
             LinkedHashMap<String,String> refs=new LinkedHashMap<>();Map<String,String> ids=new HashMap<>();JSONArray docs=new JSONArray();
             for(String collection:new String[]{"hold33","sales38"}){JSONArray rows=root.getJSONArray(collection);for(int i=0;i<rows.length();i++){JSONObject x=rows.getJSONObject(i);
                 for(String f:new String[]{"photo45","invoice45"}){String ref=x.optString(f);if(ref.isEmpty())continue;String id=ids.get(ref);

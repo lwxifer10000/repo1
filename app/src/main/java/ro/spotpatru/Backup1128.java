@@ -94,10 +94,40 @@ public final class Backup1128 extends JobService {
         if(file==null)throw new java.io.IOException();
         try{
             export(c,p,file,password);
+            try{retain(c,p,folder,file);}catch(Exception ignored){android.util.Log.w("MetalPrices","Retention deferred");}
         }catch(Exception e){
             try{DocumentsContract.deleteDocument(c.getContentResolver(),file);}catch(Exception ignored){}
             throw e;
         }
+    }
+    static String digest(Context c,Uri uri)throws Exception{
+        java.security.MessageDigest md=java.security.MessageDigest.getInstance("SHA-256");
+        try(java.io.InputStream in=c.getContentResolver().openInputStream(uri)){
+            byte[] buf=new byte[32768];int n;
+            while((n=in.read(buf))!=-1){if(Thread.currentThread().isInterrupted())throw new InterruptedException();md.update(buf,0,n);}
+        }
+        return android.util.Base64.encodeToString(md.digest(),android.util.Base64.NO_WRAP);
+    }
+    private static void retain(Context c,SharedPreferences p,Uri folder,Uri file)throws Exception{
+        final String key="owned1129";long now=QuoteEngine.now();
+        String sealed=p.getString(key,"");
+        org.json.JSONArray list=sealed.isEmpty()?new org.json.JSONArray():new org.json.JSONArray(Ledger.open(key,sealed));
+        org.json.JSONArray kept=new org.json.JSONArray();
+        String hash=digest(c,file);
+        int days=p.getInt("retain1129",0);
+        for(int i=0;i<list.length();i++){
+            org.json.JSONObject row=list.getJSONObject(i);
+            Uri old=Uri.parse(row.getString("uri"));
+            if(file.equals(old))continue;
+            if((days==7||days==14||days==30)&&now-row.getLong("at")>=days*DAY&&folder.toString().equals(row.getString("folder"))){
+                try{if(row.getString("sha").equals(digest(c,old))&&p.getInt("retain1129",0)==days&&DocumentsContract.deleteDocument(c.getContentResolver(),old))continue;}
+                catch(java.io.FileNotFoundException gone){continue;}catch(Exception ignored){}
+            }
+            kept.put(row);
+        }
+        while(kept.length()>=120)kept.remove(0);
+        kept.put(new org.json.JSONObject().put("uri",file.toString()).put("folder",folder.toString()).put("sha",hash).put("at",now));
+        p.edit().putString(key,Ledger.seal(key,kept.toString())).apply();
     }
     @Override public boolean onStartJob(JobParameters params){
         int id=++generation;

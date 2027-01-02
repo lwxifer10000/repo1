@@ -81,20 +81,23 @@ final class RefreshCoordinator {
             return new Result(last,delay(failures,minutes),lastReason);
         }finally{lane.unlock();}
     }
-    static void probe1124(SharedPreferences p,int[] sources,boolean online)throws Exception{INSTANCE.probeSources1124(p,sources,online);}
+    static long probe1124(SharedPreferences p,int[] sources,boolean online)throws Exception{return INSTANCE.probeSources1124(p,sources,online);}
     private String priorProbe="";
     private long priorProbeTime=-1;
-    private void probeSources1124(SharedPreferences p,int[] sources,boolean online)throws Exception{
+    private long probeSources1124(SharedPreferences p,int[] sources,boolean online)throws Exception{
         if(!online)throw new IOException("Network unavailable");
         lane.lockInterruptibly();try{
             long[] revisions=new long[QuoteEngine.SOURCE_COUNT];String[] keys=new String[QuoteEngine.SOURCE_COUNT];
             synchronized(ProviderBackoff.class){for(int i=0;i<keys.length;i++){revisions[i]=ProviderBackoff.revision(p,i);keys[i]=KeyVault.read(p,i);}}
             String signature=java.util.Arrays.toString(sources)+java.util.Arrays.toString(revisions);
             long now=clock.millis();
-            if(signature.equals(priorProbe)&&priorProbeTime>=0&&now>=priorProbeTime&&now-priorProbeTime<MANUAL_COOLDOWN)return;
+            if(signature.equals(priorProbe)&&priorProbeTime>=0&&now>=priorProbeTime&&now-priorProbeTime<MANUAL_COOLDOWN)return (MANUAL_COOLDOWN-now+priorProbeTime+999)/1000;
             JSONObject incoming=bounded(budget->QuoteEngine.probe1124(p,sources,keys,budget,revisions),sources.length==1?55_000:MAX_REQUEST);
             // Merge only diagnostic data; no changes to portfolio/alert price snapshot.
             synchronized(ProviderBackoff.class){QuoteEngine.merge(p,incoming);priorProbe=signature;priorProbeTime=clock.millis();}
+            JSONObject checks=QuoteEngine.obj(incoming,ProviderDiagnostics1124.UPDATES);
+            for(int i:sources){JSONObject check=checks.optJSONObject(String.valueOf(i));if(check!=null&&!ProviderDiagnostics1124.SKIPPED.equals(check.optString("state")))return 0;}
+            return -1;
         }finally{lane.unlock();}
     }
     static boolean refreshFx(SharedPreferences p)throws Exception{return INSTANCE.fxOnly(p);}

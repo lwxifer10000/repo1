@@ -38,16 +38,17 @@ final class AlertEngine {
             for(int i=0;i<alerts.length();i++){JSONObject x=alerts.optJSONObject(i);if(x==null||!x.optBoolean("on"))continue;
                 int m=x.optInt("m",-1);if(m<0||m>=QuoteEngine.METALS.length)continue;
                 String unit=x.optString("unit47","RON");if(!java.util.Arrays.asList(QuoteEngine.UNITS).contains(unit)||!targetFresh(x,snap,at))continue;
-                double q=QuoteEngine.price(p,snap,QuoteEngine.METALS[m],unit,true,at),threshold=target(x,snap);
+                double q=QuoteEngine.price(p,snap,QuoteEngine.METALS[m],unit,true,at),threshold=Policy1129.target(x,snap,p,at);
                 if(!QuoteEngine.positive(q)||!QuoteEngine.positive(threshold))continue;
                 boolean met=hit(x.optBoolean("above"),q,threshold),fired=x.optBoolean("fired");
                 try{
                     long sent=x.optLong("sent1128",0);
-                    int pause=p.getInt("cooldown1128",0),repeat=p.getInt("repeat1128",0);
+                    int pause=p.getInt("cooldown1128",0),repeat=x.optInt("repeat1129",p.getInt("repeat1128",0));
                     if(met&&fired&&repeat>0&&sent<=0){x.put("sent1128",at);changed=true;continue;}
                     boolean allowed=pause<=0||sent<=0||sent>at||at-sent>=pause*60000L;
+                    if(met&&Policy1129.quiet(p.getInt("quietStart1129",-1),p.getInt("quietEnd1129",-1),java.time.Instant.ofEpochMilli(at).atZone(java.time.ZoneId.systemDefault()).getHour()))continue;
                     if(met&&allowed&&(!fired||Insights1128.repeat(fired,sent,at,repeat))){boolean recovery=x.optBoolean("pending1112");String key=x.getString("id119");if(!recovery){x.put("pending1112",true);changed=true;}pending.add(new Pending(x,key,m,unit,q,recovery));}
-                    else if(!met&&(fired||x.optBoolean("pending1112"))){x.put("fired",false);x.remove("pending1112");changed=true;}
+                    else if(!met&&Policy1129.rearm(x.optBoolean("above"),q,threshold,x.optDouble("band1129",0))&&(fired||x.optBoolean("pending1112"))){x.put("fired",false);x.remove("pending1112");changed=true;}
                 }catch(JSONException e){android.util.Log.w("MetalPrices","Invalid alert record");}
             }
             if(changed){JSONArray batch=new JSONArray();for(int i=0;i<alerts.length();i++)batch.put(alerts.optJSONObject(i));ledger.write("alerts33",batch);}
@@ -61,11 +62,11 @@ final class AlertEngine {
                     String title=NAMES[item.m]+" · "+(romanian?"Prag atins":"Target reached");
                     Intent intent=new Intent(context,Spot.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP).setData(android.net.Uri.parse("metal-prices:alert/"+item.key));
                     PendingIntent pi=PendingIntent.getActivity(context,id,intent,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
-                    nm.notify(tag,id,new Notification.Builder(context,CHANNEL).setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle(title).setContentText(Insights1128.precise(item.quote,romanian?java.util.Locale.forLanguageTag("ro-RO"):java.util.Locale.ENGLISH)+" "+item.unit+"/g").setContentIntent(pi).setVisibility(Notification.VISIBILITY_PRIVATE).setOnlyAlertOnce(item.recovery).setAutoCancel(true).build());
+                    nm.notify(tag,id,new Notification.Builder(context,CHANNEL).setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle(title).setContentText(Insights1128.precise(item.quote,romanian?java.util.Locale.forLanguageTag("ro-RO"):java.util.Locale.ENGLISH)+" "+item.unit+"/g").setContentIntent(pi).setVisibility(p.getBoolean("secret1129",false)?Notification.VISIBILITY_SECRET:Notification.VISIBILITY_PRIVATE).setOnlyAlertOnce(item.recovery).setAutoCancel(true).build());
+                    events.put(new JSONObject().put("m",item.m).put("at",at).put("price",item.quote).put("unit",item.unit).put("threshold",Policy1129.target(item.row,snap,p,at)).put("source",snap.sourceAt(item.m)));
                 }
-                events.put(new JSONObject().put("m",item.m).put("at",at).put("price",item.quote).put("unit",item.unit));
                 item.row.put("sent1128",at).put("fired",true);item.row.remove("pending1112");delivered=true;
-            }catch(Exception e){android.util.Log.w("MetalPrices","Alert unavailable");}}
+            }catch(Exception e){p.edit().putLong("alertFailure1129",at).apply();android.util.Log.w("MetalPrices","Alert unavailable");}}
             if(delivered){ledger.write("alerts33",alerts);Observations1128.append(p,events);}
         }
     }

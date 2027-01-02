@@ -116,3 +116,14 @@ sleep 2
 adb shell dumpsys meminfo "$pkg" > "$out/meminfo.txt"
 adb shell dumpsys gfxinfo "$pkg" > "$out/gfxinfo.txt"
 adb shell dumpsys batterystats "$pkg" > "$out/batterystats-emulator.txt" || true
+for pass in 1 2 3 4; do
+  adb shell am force-stop "$pkg"
+  adb shell am start -W -n "$pkg/ro.spotpatru.Spot" >> "$out/startup.txt"
+  sleep 1
+done
+adb shell dumpsys gfxinfo "$pkg" reset >/dev/null
+for pass in 1 2 3; do
+  adb shell input swipe 380 900 380 280 450
+  adb shell input swipe 380 280 380 900 450
+done
+adb shell dumpsys gfxinfo "$pkg" > "$out/scroll.txt"

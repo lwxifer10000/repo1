@@ -24,7 +24,14 @@ final class Observations1128 {
                 if(p.getLong(name+":last",0)>=stamp)continue;
                 try{
                     JSONObject days=new JSONObject(p.getString(name,"{}"));
-                    Insights1128.observe(days,key,stamp,price,today-29);
+                    Insights1128.observe(days,key,stamp,price,today-365);
+                    JSONObject daily=days.getJSONObject(key);
+                    JSONArray ticks=daily.optJSONArray("ticks");
+                    if(ticks==null)ticks=new JSONArray();
+                    while(ticks.length()>=96)ticks.remove(0);
+                    daily.put("ticks",ticks.put(new JSONArray().put(stamp).put(price)));
+                    JSONObject prior=days.optJSONObject(String.valueOf(day(stamp)-1));
+                    if(prior!=null)prior.remove("ticks");
                     edit.putString(name,days.toString()).putLong(name+":last",stamp);changed=true;
                 }catch(Exception ignored){edit.remove(name);changed=true;}
             }
@@ -54,7 +61,7 @@ final class Observations1128 {
             JSONObject row=rows.optJSONObject(i);if(row==null)continue;
             int m=row.optInt("m",-1);
             double price=m<0||m>=4||!AlertEngine.targetFresh(row,snap,now)?Double.NaN:snap.price(QuoteEngine.METALS[m],row.optString("unit47","RON"),true,now);
-            keys.put(row,Insights1128.distance(price,AlertEngine.target(row,snap),row.optBoolean("above")));items.add(row);
+            keys.put(row,Insights1128.distance(price,Policy1129.target(row,snap,p,now),row.optBoolean("above")));items.add(row);
         }
         items.sort(java.util.Comparator.comparingDouble(keys::get));
         JSONArray result=new JSONArray();for(JSONObject item:items)result.put(item);

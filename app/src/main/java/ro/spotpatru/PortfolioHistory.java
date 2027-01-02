@@ -24,6 +24,7 @@ final class PortfolioHistory {
             PortfolioMetrics metrics=PortfolioMetrics.compute(holdings,marks,fresh);
             if(!metrics.fresh||!metrics.known||!Double.isFinite(metrics.value)||!Double.isFinite(metrics.cost))return false;
             JSONObject point=new JSONObject().put("time",at).put("value",metrics.value).put("cost",metrics.cost);
+            Finance1129.stamp(point,metrics,fresh);
             if(event)point.put("event1122",true);
             if(!append(points,point))return false;
             ledger.writePrepared(history,points,false);return true;

@@ -78,7 +78,7 @@ final class ProviderDiagnostics1124 {
             }
             JSONObject received=sanitizedQuotes(QuoteEngine.obj(next,"received"),source,now);
             for(String code:QuoteEngine.METALS){JSONObject q=received.optJSONObject(code);if(q!=null&&QuoteEngine.newer(q,quotes.optJSONObject(code)))quotes.put(code,q);}
-            Insights1127.record(store,next);
+            Insights1127.record(store,next);Policy1129.record(store,next);
             store.put("quotes",quotes).put("decision",next);
             if(!SKIPPED.equals(next.optString("state")))store.put("attempt",next);
             stores.put(index,store);

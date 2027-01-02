@@ -9,13 +9,20 @@ import java.util.*;
 final class PortableBackup {
     static final int MAX_BYTES=24*1024*1024;
     static final int MAX_ARCHIVE_BYTES=48*1024*1024;
-    static final String[] SETTINGS={"currency","provider","auto44","interval47","bg47","portfolio42","privacy38","hide45"};
+    static final String[] SETTINGS={"currency","provider","auto44","interval47","bg47","portfolio42","privacy38","hide45","repeat1128","cooldown1128","idle1128","quietStart1129","quietEnd1129","secret1129","nearest1128","compact1129","best1129"};
     static byte[] read(InputStream in,int max)throws Exception{try(InputStream src=in;ByteArrayOutputStream out=new ByteArrayOutputStream()){if(src==null)throw new IOException("Missing input");byte[] b=new byte[8192];int n;while((n=src.read(b))!=-1){if(out.size()+n>max)throw new IOException("Backup limit");out.write(b,0,n);}return out.toByteArray();}}
     static void verifyBytes(byte[] expected,byte[] actual)throws Exception{
         java.security.MessageDigest d=java.security.MessageDigest.getInstance("SHA-256");
         if(expected.length!=actual.length||!java.security.MessageDigest.isEqual(d.digest(expected),d.digest(actual)))throw new IOException("Backup read-back mismatch");
     }
     static void writeVerified(Context c,Uri uri,JSONObject data,char[] password)throws Exception{
+        data=rootCopy1122(data);
+        JSONObject options=data.optJSONObject("settings");
+        if(options!=null){
+            options=new JSONObject(options.toString());options.remove("goals1129");
+            if(password!=null&&password.length>0)goals1129(c.getSharedPreferences("quotes",0),options);
+            data.put("settings",options);
+        }
         validate(rootCopy1122(data));validateStructure1122(data,0,new int[]{0},false);
         java.security.MessageDigest digest=java.security.MessageDigest.getInstance("SHA-256");
         // Preflight length without generating or writing an archive-sized temporary buffer.
@@ -68,7 +75,20 @@ final class PortableBackup {
     static void verifyAttachment(JSONObject entry,byte[] data)throws Exception{
         if(entry.has("sha256")&&!java.security.MessageDigest.isEqual(entry.getString("sha256").getBytes(java.nio.charset.StandardCharsets.US_ASCII),digest(data).getBytes(java.nio.charset.StandardCharsets.US_ASCII)))throw new IOException("Attachment checksum mismatch");
     }
+    static void goals1129(SharedPreferences p,JSONObject settings)throws Exception{
+        JSONObject goals=new JSONObject();
+        for(String code:QuoteEngine.METALS){
+            String key="goal1128:"+code;
+            if(p.contains(key))goals.put(code,Double.parseDouble(Ledger.open(key,p.getString(key,""))));
+        }
+        settings.put("goals1129",goals);
+    }
     static void validate(JSONObject root)throws Exception{
+        JSONObject opt=root.optJSONObject("settings");
+        if(opt!=null&&opt.has("goals1129")){
+            JSONObject goals=opt.getJSONObject("goals1129");
+            for(String code:QuoteEngine.METALS)if(goals.has(code)&&!QuoteEngine.positive(goals.getDouble(code)))throw new IOException("Invalid goal");
+        }
         if(root.has("format"))throw new JSONException("Unsupported backup format");
         if(root.has("settings")&&root.optJSONObject("settings")==null)throw new JSONException("Invalid settings");
         if(root.has("holdings")){if(root.has("hold33")||root.has("alerts33"))throw new JSONException("Conflicting backup collections");root.put("hold33",root.getJSONArray("holdings"));root.put("alerts33",root.getJSONArray("alerts"));root.remove("holdings");root.remove("alerts");}
@@ -147,8 +167,20 @@ final class PortableBackup {
     @android.annotation.SuppressLint("ApplySharedPref")
     static void applySettings(SharedPreferences p,JSONObject settings)throws IOException{
         SharedPreferences.Editor edit=p.edit();
+        JSONObject goals=settings.optJSONObject("goals1129");
+        if(goals!=null)for(String code:QuoteEngine.METALS){
+            String key="goal1128:"+code;
+            try{if(goals.has(code))edit.putString(key,Ledger.seal(key,Double.toString(goals.getDouble(code))));else edit.remove(key);}
+            catch(Exception e){throw new IOException("Goal restore pending",e);}
+        }
         for(String k:SETTINGS){Object v=settings.opt(k);
-            if(v instanceof Boolean&&Arrays.asList("auto44","bg47","privacy38","hide45").contains(k))edit.putBoolean(k,(Boolean)v);
+            if(v instanceof Integer){
+                int n=(Integer)v;
+                if((k.equals("repeat1128")||k.equals("cooldown1128"))&&Arrays.asList(0,15,30,60,180,720,1440).contains(n)
+                    ||k.equals("idle1128")&&Arrays.asList(0,1,2,5,10,30).contains(n)
+                    ||(k.equals("quietStart1129")||k.equals("quietEnd1129"))&&n>=-1&&n<24)edit.putInt(k,n);
+            }
+            if(v instanceof Boolean&&Arrays.asList("auto44","bg47","privacy38","hide45","nearest1128","secret1129","compact1129","best1129").contains(k))edit.putBoolean(k,(Boolean)v);
             else if(v instanceof Integer&&k.equals("provider"))edit.putInt(k,Math.max(0,Math.min(QuoteEngine.SOURCE_COUNT-1,(Integer)v)));
             else if(v instanceof Integer&&k.equals("interval47")&&Arrays.asList(15,30,60).contains(v))edit.putInt(k,(Integer)v);
             else if(v instanceof String&&(Arrays.asList("currency","portfolio42").contains(k))&&Arrays.asList(QuoteEngine.UNITS).contains(v))edit.putString(k,(String)v);

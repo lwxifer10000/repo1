@@ -747,4 +747,26 @@ public class FunctionalAudit1125Test {
         assertFalse(context.getContentResolver().getPersistedUriPermissions().stream().anyMatch(x->tree.equals(x.getUri())));
         assertNull(scheduler.getPendingJob(Backup1128.JOB));
     }
+
+    @Test public void goalsAndSettings1129()throws Exception{
+        String key="goal1128:XAU";
+        prefs.edit().putString(key,Ledger.seal(key,"25.5")).commit();
+        JSONObject settings=new JSONObject().put("idle1128",10).put("repeat1128",60).put("quietStart1129",22);
+        PortableBackup.goals1129(prefs,settings);
+        prefs.edit().remove(key).commit();
+        ledger.restore(ledger.backup(),settings);ledger.recoverSettings(prefs);
+        assertEquals("25.5",Ledger.open(key,prefs.getString(key,"")));
+        assertEquals(60,prefs.getInt("repeat1128",0));assertEquals(10,prefs.getInt("idle1128",0));
+        assertEquals(22,prefs.getInt("quietStart1129",0));
+    }
+    @Test public void englishControls1129()throws Exception{
+        launch();nav(1);openSection("study1129");
+        main(()->assertNotNull(screen.extra33.findViewWithTag("offers1129")));
+        visualShot1126("study-en");
+        nav(2);openSection("alertTools1128");visualShot1126("alerts-en");
+        nav(3);main(()->{
+            View before=screen.extra33.findViewWithTag("api-test-1124");assertNotNull(before);
+            screen.ages1128();assertSame(before,screen.extra33.findViewWithTag("api-test-1124"));
+        });
+    }
 }

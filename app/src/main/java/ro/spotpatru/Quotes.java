@@ -22,6 +22,8 @@ final class Quotes {
     }
     /** Monotonic per-refresh deadline, shared across every provider and fallback. */
     static final class Budget {
+        long limit=-1,remainingQuota=-1;
+        static long count(String v){return v!=null&&v.matches("[0-9]{1,14}")?Long.parseLong(v):-1;}
         private final long deadline;
         private volatile boolean cancelled;
         private volatile String progress;
@@ -43,7 +45,9 @@ final class Quotes {
     static JSONObject request(String url,String header,String key,Budget budget)throws Exception {
         int connect=budget.remaining(10000);HttpsURLConnection c=SecureEndpoint.connect(url,header);
         try{budget.attach(c);c.setRequestProperty("User-Agent","MetalPrices/11.24 (Android)");c.setRequestProperty("Accept","application/json");c.setConnectTimeout(connect);c.setReadTimeout(budget.remaining(12000));c.setInstanceFollowRedirects(false);if(header!=null)c.setRequestProperty(header,key);
-            int status=c.getResponseCode();budget.remaining(12000);if(status<200||status>=300)throw new HttpError(status,retryAfter(c.getHeaderField("Retry-After"),QuoteEngine.now()));
+            int status=c.getResponseCode();
+            budget.limit=Budget.count(c.getHeaderField("X-RateLimit-Limit"));
+            budget.remainingQuota=Budget.count(c.getHeaderField("X-RateLimit-Remaining"));budget.remaining(12000);if(status<200||status>=300)throw new HttpError(status,retryAfter(c.getHeaderField("Retry-After"),QuoteEngine.now()));
             try(InputStream in=c.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){
                 byte[] b=new byte[4096];while(true){c.setReadTimeout(budget.remaining(12000));int n=in.read(b);if(n==-1)break;if(out.size()+n>8_000_000)throw new IOException("Response too large");out.write(b,0,n);}budget.remaining(1);return new JSONObject(out.toString("UTF-8"));
             }
