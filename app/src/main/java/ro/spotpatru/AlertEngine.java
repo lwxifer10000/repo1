@@ -61,7 +61,7 @@ final class AlertEngine {
                     String title=NAMES[item.m]+" · "+(romanian?"Prag atins":"Target reached");
                     Intent intent=new Intent(context,Spot.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP).setData(android.net.Uri.parse("metal-prices:alert/"+item.key));
                     PendingIntent pi=PendingIntent.getActivity(context,id,intent,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
-                    nm.notify(tag,id,new Notification.Builder(context,CHANNEL).setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle(title).setContentText(String.format(romanian?java.util.Locale.forLanguageTag("ro-RO"):java.util.Locale.ENGLISH,"%.2f %s/g",item.quote,item.unit)).setContentIntent(pi).setVisibility(Notification.VISIBILITY_PRIVATE).setOnlyAlertOnce(item.recovery).setAutoCancel(true).build());
+                    nm.notify(tag,id,new Notification.Builder(context,CHANNEL).setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle(title).setContentText(Insights1128.precise(item.quote,romanian?java.util.Locale.forLanguageTag("ro-RO"):java.util.Locale.ENGLISH)+" "+item.unit+"/g").setContentIntent(pi).setVisibility(Notification.VISIBILITY_PRIVATE).setOnlyAlertOnce(item.recovery).setAutoCancel(true).build());
                 }
                 events.put(new JSONObject().put("m",item.m).put("at",at).put("price",item.quote).put("unit",item.unit));
                 item.row.put("sent1128",at).put("fired",true);item.row.remove("pending1112");delivered=true;

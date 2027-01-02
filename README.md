@@ -1,7 +1,7 @@
-# Metal Prices 11.27 Stable — candidate
+# Metal Prices 11.28 Stable — candidate
 Native Android FOSS application for Au, Ag, Pd and Pt quotes, precious-metal calculators, portfolio, alerts, sales and historical futures charts. GPL-3.0-only. No gemstone evaluation or AI service integrations. In-app GitHub update checks remain removed.
 
-The earlier 11.13 candidate increments versionCode to 112 and uses versionName 11.13. The source branch is dedicated to validation; the existing 11.12 Stable APK and tag remain unchanged. The application ID, encrypted ledger format, settings keys, attachment storage, backup schema and permanent signing identity remain unchanged. No signing or publication occurs in validation workflows. Reusable CI checks validate the APK package, version, target SDK, debuggable flag and unsigned state. The upgrade fixture derives its expected version from Gradle; signing/publication remain separate authorized operations.
+The application ID, encrypted ledger format, settings keys, attachment storage, backup schema and permanent signing identity remain unchanged. No signing or publication occurs in validation workflows. Reusable CI checks validate the APK package, version, target SDK, debuggable flag and unsigned state. The upgrade fixture derives its expected version from Gradle; signing/publication remain separate authorized operations.
 
 11.11 changes: shared quote refresh lane, cooldown and capped retry backoff, monotonic deadlines, timestamp-safe merge, immutable quote snapshot, six-hour FX fetch cache, daily historical FX reuse, bounded portfolio/sales pages, one-pass totals across the full dataset, bounded detached ledger cache cleared on backgrounding, history writes off UI thread, alert permission status, atomic alert editing by ID, verified backup read-back, accessible navigation and touch targets. Current quotations and historical futures remain distinct. All data remains available through paging, totals and exports. Local plaintext backup remains opt-in with an explicit warning. Physical-device battery and biometric checks, as well as live credentialed providers, require the applicable device or authorized credentials.
 
@@ -16,7 +16,7 @@ JDK 17, Android SDK 37, Android Gradle Plugin 9.5.3, checksum-pinned Gradle wrap
 ```sh
 bash gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleRelease
 ```
-The 11.27 candidate uses versionCode 126. The release APK is unsigned unless the existing production keystore is supplied via `METAL_KEYSTORE`, `METAL_STORE_PASSWORD`, `METAL_KEY_ALIAS`, and `METAL_KEY_PASSWORD`. Never publish the CI debug APK. Existing debug-signed installs may require certificate-compatible signing or a verified export/reinstall/restore migration. Validation workflows never publish releases. Prior published tags are immutable; validation does not automatically publish. Release publication requires a new version and verified permanent key.
+The 11.28 candidate uses versionCode 127. The published Stable release is [11.27](https://github.com/lwxifer10000/repo1/releases/tag/v11.27), versionCode 126. The release APK is unsigned unless the existing production keystore is supplied via `METAL_KEYSTORE`, `METAL_STORE_PASSWORD`, `METAL_KEY_ALIAS`, and `METAL_KEY_PASSWORD`. Never publish the CI debug APK. Existing debug-signed installs may require certificate-compatible signing or a verified export/reinstall/restore migration. Validation workflows never publish releases. Prior published tags are immutable; validation does not automatically publish. Release publication requires a new version and verified permanent key.
 
 Quotes are attributed per metal; source dates and fetch dates differ. The app preserves cached values for offline use but evaluates alerts only on verified fresh data. Daily benchmark and futures prices are not live spot prices. Jobs can be delayed by Android. The ledger migrates legacy preferences to authenticated encrypted SQLite storage. Portable encrypted JSON backup is optional, and the password cannot be recovered. Backup includes holdings, sales, price alerts, portfolio history, selected non-secret settings and readable attachments (up to 24 MiB). API credentials are stored in Android Keystore-protected envelopes and never exported. Export a verified backup before testing updates and record the signing certificate.
 
@@ -146,8 +146,18 @@ The owner authorized configuration of the four private secrets in the GitHub Act
 
 AMOLED refinement: compact secondary header/navigation, summary-first portfolio, persistent collapsible tools/settings/API details, accessible page controls, shared metal badges and line actions, locale-exact fineness, nonbreaking units, responsive large-text layout, native chart selection details, contrast-aware toggles and destructive/disabled states. Haptic feedback is optional and respects Android settings. Existing ledger, providers, alerts, import/export, encryption and signing policy are unchanged. Visual tests use synthetic fixtures and emulators only.
 
-### 11.27 Stable — candidate
+### 11.27 Stable — published
 
 Opens alert notifications by stable ID after unlock. Local provider statistics count distinct completed checks with data per key revision. A comparison warning requires at least three fresh spot sources and a deviation of 5% or more from their median. Daily references older than 36 hours are marked old. These indicators do not change valuations or trigger alerts.
 
 The sale preview uses the entire open quantity of one metal, fine grams and an optional percentage fee. FX attribution revalues original purchase payments at the latest available rate. The residual includes purchase premiums. Period changes compare unrealized profit with the first recorded observation in the selected range. They are not time-weighted returns. No ledger schema change.
+
+
+### 11.28 candidate
+
+* Observed spot ranges use fresh samples since installation, by market date in local time. At least two distinct timestamps are required for intraday change. The 30-day comparison labels the number of observed days. Yahoo charts represent futures. Tap for history, or long press for a session. Breaks include weekends.
+* The read-only simulator uses fine grams, the open position's weighted average cost, a user-supplied bid, a percentage on gross proceeds and a fixed fee. Conversion of costs stays fixed while the preview is open. No automatic dealer feed or tax estimate.
+* XIRR uses dated purchases, realized proceeds and terminal value in RON with a 365-day year. Missing dates and nonconventional flows are excluded from the calculation by withholding the rate. Goals are local to this installation.
+* Repeats and minimum notification pauses are optional per-device settings. Android schedules background checks. History stores up to 100 locally encrypted events and records posting, not notification delivery to the user.
+* Opt-in daily backups create separate encrypted extended archives in a user-selected folder. Verify free space and manage retention manually. Keep the password separately. Android Keystore protects the locally saved configuration. Device-specific settings, alert history, goals, rolling quote samples and API credentials are excluded from portable backups. The integrity check validates SQLite and reads encrypted ledger records.
+* Background locking remains immediate when enabled. The optional idle timer adds a foreground lock.

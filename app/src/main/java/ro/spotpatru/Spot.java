@@ -226,7 +226,7 @@ public class Spot extends Activity {
                     text.append(tr36("Spot observat azi · min/max ","Observed spot today · low/high "))
                         .append(Insights1128.precise(d.getDouble("low"),Locale.getDefault())).append(" / ").append(money50(d.getDouble("high"),currency)).append("/g")
                         .append("\nΔ ").append(delta>0?"+":"").append(money50(delta,currency)).append("/g")
-                        .append(String.format(Locale.getDefault()," · %+.2f%%",Insights1128.difference(d.getDouble("last"),d.getDouble("first"))));
+                        .append(String.format(Locale.getDefault()," · %+.2f%%",Insights1127.difference(d.getDouble("last"),d.getDouble("first"))));
                 }
             }
             double q=QuoteEngine.snapshot(prefs).price(codes[m],currency,true,now);
@@ -1643,7 +1643,7 @@ public class Spot extends Activity {
  java.util.concurrent.Future<?> portfolioToolLoad1125;
  final java.util.concurrent.ThreadPoolExecutor portfolioToolWorker1125=new java.util.concurrent.ThreadPoolExecutor(1,1,30,java.util.concurrent.TimeUnit.SECONDS,new java.util.concurrent.ArrayBlockingQueue<>(1));
  void closePortfolioTool1125(){
-    AlertDialog old=portfolioToolDialog1125;portfolioToolDialog1125=null;
+    AlertDialog old=portfolioToolDialog1125;portfolioToolDialog1125=null;updateSale1128=null;
     if(portfolioToolLoad1125!=null){portfolioToolLoad1125.cancel(true);portfolioToolLoad1125=null;}
     portfolioToolWorker1125.purge();
     if(old!=null&&old.isShowing())old.dismiss();
