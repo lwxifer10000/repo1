@@ -66,7 +66,7 @@ public class Spot extends Activity {
         toggle1129(sec,"compact1129",tr36("Carduri compacte","Compact cards"));
         List<Integer> days=Arrays.asList(0,7,14,30);
         choice1129(data,tr36("Șterge copiile automate verificate după","Delete verified automatic backups after"),new String[]{tr36("Oprit","Off"),"7d","14d","30d"},days.indexOf(prefs.getInt("retain1129",0)),i->prefs.edit().putInt("retain1129",days.get(i)).apply());
-        long free=getFilesDir().getUsableSpace();
+        long free=new android.os.StatFs(getFilesDir().getPath()).getAvailableBytes();
         label33(data,tr36("Spațiu intern liber · ","Internal space free · ")+android.text.format.Formatter.formatFileSize(this,free),13,free<104857600L?API_AMBER1124:API_GRAY1124);
         minutes1128(sec,"idle1128",tr36("Blocare după inactivitate în aplicație","In-app idle lock"),0,1,2,5,10,30);
         label33(sec,tr36("Necesită autentificarea activă. Blocarea la ieșire rămâne imediată.",
@@ -246,14 +246,21 @@ public class Spot extends Activity {
         catch(SecurityException e){toast45(tr36("Notificări blocate","Notifications blocked"));}
     }
     final TextView[] spotInfo1128=new TextView[4];
+    final String[] rawDays1129=new String[4];
+    final JSONObject[] days1129=new JSONObject[4];
+    JSONObject series1129(int m,String unit){
+        String raw=prefs.getString(Observations1128.name(codes[m],unit),"{}");
+        if(!raw.equals(rawDays1129[m])){rawDays1129[m]=raw;days1129[m]=QuoteEngine.objJson(raw);}
+        return days1129[m];
+    }
     String spotText1128(int m,JSONObject root,long now){
         StringBuilder text=new StringBuilder();
         try{
-            JSONObject days=new JSONObject(prefs.getString(Observations1128.name(codes[m],currency),"{}"));
-            long day=Observations1128.day(now);double high=0;int count=0;
+            JSONObject days=series1129(m,currency);
+            long day=Observations1128.day(now);double high=0,low=Double.POSITIVE_INFINITY;int count=0;
             for(int i=0;i<30;i++){
                 JSONObject d=days.optJSONObject(String.valueOf(day-i));if(d==null)continue;
-                high=Math.max(high,d.optDouble("high",0));count++;
+                high=Math.max(high,d.optDouble("high",0));low=Math.min(low,d.optDouble("low",Double.POSITIVE_INFINITY));count++;
                 if(i==0&&d.optInt("n")>=2){
                     double delta=d.getDouble("last")-d.getDouble("first");
                     text.append(tr36("Spot observat azi · min/max ","Observed spot today · low/high "))
@@ -265,6 +272,7 @@ public class Spot extends Activity {
             double q=QuoteEngine.snapshot(prefs).price(codes[m],currency,true,now);
             if(count>=2&&QuoteEngine.positive(q)&&high>0)text.append(tr36("\nFață de maximul observat · ","\nFrom observed high · ")).append(count)
                 .append(tr36("/30 zile · ","/30 days · ")).append(money50(q-high,currency)).append("/g");
+            if(count>=2&&QuoteEngine.positive(q)&&Double.isFinite(low))text.append(tr36("\nFață de minimul observat · ","\nFrom observed low · ")).append(money50(q-low,currency)).append("/g");
             JSONObject market=QuoteEngine.obj(QuoteEngine.obj(root,"metals"),codes[m]);
             double difference=Insights1127.difference(market.optDouble("usd"),Insights1127.median(root,codes[m],now));
             if(QuoteEngine.fresh(market,now)&&Double.isFinite(difference)&&Math.abs(difference)>=5)
@@ -331,7 +339,7 @@ public class Spot extends Activity {
         Button b=button33(p,title+" · "+names[pos[0]]+" ▾",()->{});
         b.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);b.setSingleLine(false);
         b.setOnClickListener(v->choose90(title,names,pos[0],i->{
-            pos[0]=i;b.setText(title+" · "+names[i]+" ▾");action.accept(i);
+            pos[0]=i;b.setText(getString(R.string.dropdown_label,getString(R.string.interval_1128,title,names[i])));action.accept(i);
         }));
         return b;
     }
@@ -430,7 +438,7 @@ public class Spot extends Activity {
         int[] periods={1,7,30,90,365};
         String unit=currency;
         JSONObject[] maps=new JSONObject[4];
-        for(int i=0;i<4;i++)maps[i]=QuoteEngine.objJson(prefs.getString(Observations1128.name(codes[i],unit),"{}"));
+        for(int i=0;i<4;i++)maps[i]=series1129(i,unit);
         Runnable draw=()->{
             plot.values.clear();long today=Observations1128.day(QuoteEngine.now());int n=range[0];
             StringBuilder desc=new StringBuilder(tr36("Variație de la prima observație disponibilă","Change from first available observation"));
@@ -487,11 +495,11 @@ public class Spot extends Activity {
             for(Map.Entry<String,Finance1129.Group> e:a.purities.entrySet())group1129(box,e.getKey(),e.getValue(),data.metrics.cost);
             dialog1129(tr36("Pondere din cost · cost/g fin","Cost share · cost/fine g"),box);
         });
-        button33(body,tr36("Profit nerealizat · după cost","Unrealised gain · after cost"),()->{
+        button33(body,tr36("Profit net · inclusiv vânzări","Net gain · including sales"),()->{
             LinearLayout box=box1129();Plot1129 graph=new Plot1129(this,box);
             PortfolioViewData.HistoryGraph h=data.historyGraph;
-            for(int i=0;i<h.times.length;i++)if(Double.isFinite(h.values[i]-h.costs[i]))graph.values.put(h.times[i],h.values[i]-h.costs[i]);
-            graph.render(" RON",Long.MAX_VALUE);dialog1129(tr36("Valoare minus cost","Value less cost"),box);
+            for(int i=0;i<h.times.length;i++)if(Double.isFinite(h.values[i]-h.costs[i]+a.realized[i]))graph.values.put(h.times[i],h.values[i]-h.costs[i]+a.realized[i]);
+            graph.render(" RON",Long.MAX_VALUE);dialog1129(tr36("Valoare − cost + profit realizat","Value − cost + realised gain"),box);
         });
         button33(body,tr36("Jurnal tranzacții","Transaction log"),this::journal1129);
     }
@@ -804,6 +812,7 @@ public class Spot extends Activity {
                 QuoteEngine.positive(lastPrice1127[m])?tr36("Date migrate · sursă necunoscută","Migrated · unknown source"):tr36("Cotație indisponibilă","Quote unavailable");
         if(quote.optInt("delayMinutes1123")>0)text+=tr36(" · întârziere "," · delay ")+quote.optInt("delayMinutes1123")+" min";
         if(!fx)text+=tr36(" · verifică cursul"," · check FX");
+        if(index>=0&&index!=provider&&fresh)text+=quote.optBoolean("ranked1129")?tr36(" · selecție automată după calitate"," · automatic quality selection"):tr36(" · sursă de rezervă"," · fallback");
         if(!text.contentEquals(toggle.getText()))toggle.setText(text);
         TextView info=spotInfo1128[m];
         if(info!=null){
@@ -850,13 +859,14 @@ public class Spot extends Activity {
     public void onCreate(Bundle b){super.onCreate(b);if(b==null)readAlert1127(getIntent());else alertTarget1127=b.getString("alertTarget1127","");prefs=getSharedPreferences("quotes",MODE_PRIVATE);if(b!=null){portfolioFilterMetal1122=Math.max(-1,Math.min(3,b.getInt("portfolioFilterMetal1122",-1)));portfolioSearch1122=b.getString("portfolioSearch1122","");attachmentHolding119=b.getString("attachment1114","");year45=b.getInt("year1114",year45);restoreTab1114=Math.max(0,Math.min(3,b.getInt("tab1114",0)));holdingPage1111=Math.max(0,b.getInt("holdingPage1114"));salesPage1111=Math.max(0,b.getInt("salesPage1114"));alertPage1114=Math.max(0,b.getInt("alertPage1114"));historyRange1117=Math.max(0,Math.min(3,b.getInt("historyRange1117",1)));selectedMetal1117=b.getInt("selectedMetal1117",-1);expandedMetal1119=Math.max(-1,Math.min(3,b.getInt("expandedMetal1119",-1)));purityPage1119=Math.max(0,b.getInt("purityPage1119"));portfolioPanel1118=restoreTab1114==1?Math.max(0,Math.min(2,b.getInt("portfolioPanel1118"))):0;portfolioOverviewScroll1118=Math.max(0,b.getInt("portfolioOverviewScroll1118"));portfolioDetailScroll1118=Math.max(0,b.getInt("portfolioDetailScroll1118"));}
         privacy38();TextView loading=new TextView(this);loading.setText(tr36("Se încarcă…","Loading…"));loading.setTextColor(0xFFE8D6B5);loading.setGravity(android.view.Gravity.CENTER);loading.setBackgroundColor(Color.BLACK);setContentView(loading);
         worker119.execute(()->{
-            try{Ledger.get(this).migrate();QuoteEngine.migrate(prefs);cleanup119();AttachmentProvider.sweep(this,QuoteEngine.now());
+            try{Ledger.get(this).migrate();QuoteEngine.migrate(prefs);
                 String initialUnit=prefs.getString("currency","RON");
                 for(String code:codes)Trend.load(prefs,initialUnit+code);
                 QuoteEngine.snapshot(prefs);
                 for(int i=0;i<keys.length;i++)keys[i]=KeyVault.read(prefs,i);}
             catch(Exception e){android.util.Log.e("MetalPrices","Migration unavailable",e);runOnUiThread(()->{if(!isFinishing()&&!isDestroyed())new AlertDialog.Builder(this).setTitle("Metal Prices").setMessage(tr36("Datele nu pot fi deblocate. Datele originale nu au fost șterse.","Data could not be unlocked. Original data was not deleted.")).setPositiveButton("OK",(d,w)->finish()).setOnCancelListener(d->finish()).show();});return;}
             runOnUiThread(()->{if(isFinishing()||isDestroyed())return;initialize1112();if(started1112){privacy38();schedule47();gate40();}if(resumed1112)resumeReady1112();else if(prefs.getBoolean("lock40",false))ensureShield40();});
+            cleanup119();AttachmentProvider.sweep(getApplicationContext(),QuoteEngine.now());
         });
     }
     private void initialize1112(){
@@ -1222,6 +1232,8 @@ public class Spot extends Activity {
    LinearLayout c=section1126(card,"alert51:"+m+":"+x.optDouble("v")+":"+unit50(x)+":"+i,metalName54(m)+" · "+money50(target50(x),unit50(x))+"/g",true);
    Button toggle=(Button)card.getChildAt(0);toggle.setCompoundDrawables(metalBadge1120(m,30),null,chevron118(c.getVisibility()==View.VISIBLE),null);toggle.setCompoundDrawablePadding(dp(8));toggle.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);toggle.setTag("alert-metal-1126-"+codes[m]);
    if(i==wanted)focusAlert1127(card,toggle,c);
+   if(x.has("percent1129"))label33(c,(x.optBoolean("above")?"+":"−")+exact1126(x.optDouble("percent1129"))+"%  ·  "+money50(x.optDouble("base1129"),unit50(x))+"/g",13,API_GRAY1124);
+   if(x.has("range1129"))label33(c,(x.optBoolean("above")?"Max · ":"Min · ")+x.optInt("range1129")+"d",13,API_GRAY1124);
    LinearLayout details=new LinearLayout(this);details.setOrientation(LinearLayout.VERTICAL);c.addView(details);
    TextView age=label33(c,"",12,API_GRAY1124);
    age.setPadding(dp(6),0,dp(6),0);

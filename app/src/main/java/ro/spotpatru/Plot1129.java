@@ -5,6 +5,8 @@ import android.view.*;
 import android.widget.*;
 import java.util.*;
 
+// Constructed dynamically with a host and an external readout, never inflated.
+@android.annotation.SuppressLint("ViewConstructor")
 final class Plot1129 extends View{
     final TreeMap<Long,Double> values=new TreeMap<>();
     final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);

@@ -102,6 +102,12 @@ visual1126() {
     test -s "$out/visual-1126-$name-$suffix.png"
   done
 }
+adb shell am instrument -w -e class 'ro.spotpatru.FunctionalAudit1125Test#englishControls1129' "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee "$out/english.txt"
+grep -Eq 'OK \(1 test\)' "$out/english.txt"
+for name in study-en alerts-en; do
+  adb exec-out run-as "$pkg" cat "files/visual-1126-$name.png" > "$out/$name.png"
+  test -s "$out/$name.png"
+done
 visual1126 1.0 standard
 visual1126 1.5 large
 visual1126 2.0 maximum

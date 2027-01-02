@@ -19,11 +19,13 @@ final class PortfolioViewData {
     static final int[] HISTORY_DAYS={7,30,90,0};
     final HistoryGraph[] historyRanges;
     final PortfolioMetrics metrics;
+
     final Finance1129 analysis; final double realized,fx,annual;
     final double[] currencyFx;
     private PortfolioViewData(JSONArray holdings,JSONArray sales,JSONArray history,JSONArray offlineEvents,PortfolioMetrics metrics,double realized,double fx,double[] currencyFx,boolean overview){
-        analysis=overview?new Finance1129(holdings,history,metrics):null;annual=overview&&metrics.known?Insights1128.xirr(holdings,sales,metrics.value,java.time.LocalDate.now()):Double.NaN;
-        this.holdings=holdings;this.sales=sales;holdingCount=holdings.length();saleCount=sales.length();this.offlineEvents=offlineEvents;this.historyRanges=HistoryGraph.ranges(history);this.historyGraph=historyRanges[3];this.metrics=metrics;this.realized=realized;this.fx=fx;this.currencyFx=currencyFx;
+        this.historyRanges=HistoryGraph.ranges(history);this.historyGraph=historyRanges[3];
+        analysis=overview?new Finance1129(holdings,history,metrics,offlineEvents,sales,historyGraph.times):null;annual=overview&&metrics.known?Insights1128.xirr(holdings,sales,metrics.value,java.time.LocalDate.now()):Double.NaN;
+        this.holdings=holdings;this.sales=sales;holdingCount=holdings.length();saleCount=sales.length();this.offlineEvents=offlineEvents;this.metrics=metrics;this.realized=realized;this.fx=fx;this.currencyFx=currencyFx;
     }
     static final class HistoryGraph{
         final double[] values,costs; final long[] times;

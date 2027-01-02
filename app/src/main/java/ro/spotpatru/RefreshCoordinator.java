@@ -84,7 +84,7 @@ final class RefreshCoordinator {
     static long probe1124(SharedPreferences p,int[] sources,boolean online)throws Exception{return INSTANCE.probeSources1124(p,sources,online);}
     private String priorProbe="";
     private long priorProbeTime=-1;
-    private long probeSources1124(SharedPreferences p,int[] sources,boolean online)throws Exception{
+    long probeSources1124(SharedPreferences p,int[] sources,boolean online)throws Exception{
         if(!online)throw new IOException("Network unavailable");
         lane.lockInterruptibly();try{
             long[] revisions=new long[QuoteEngine.SOURCE_COUNT];String[] keys=new String[QuoteEngine.SOURCE_COUNT];

@@ -52,4 +52,37 @@ public class Stable1129Test {
             System.out.println("Scale "+size+" rows in "+(System.nanoTime()-start)/1000000+" ms");
         }
     }
+
+    @Test public void skippedProbeAndRevisionChange()throws Exception{
+        android.content.SharedPreferences prefs=new EngineTest().prefs();
+        java.util.concurrent.atomic.AtomicLong clock=new java.util.concurrent.atomic.AtomicLong(1000);
+        RefreshCoordinator lane=new RefreshCoordinator(clock::get);
+        int[] sources={0};
+        assertEquals(-1,lane.probeSources1124(prefs,sources,true));
+        assertEquals(10,lane.probeSources1124(prefs,sources,true));
+        clock.addAndGet(9500);
+        assertEquals(1,lane.probeSources1124(prefs,sources,true));
+        prefs.edit().putLong(ProviderBackoff.revisionName(0),1).apply();
+        assertEquals(-1,lane.probeSources1124(prefs,sources,true));
+    }
+    @Test public void observedReturnStopsAtMissingValuation()throws Exception{
+        JSONObject a=new JSONObject().put("time",100).put("value",50).put("fine1129",new JSONArray("[5,0,0,0]"));
+        JSONObject b=new JSONObject().put("time",200).put("value",240).put("marks1129",new JSONArray("[12,0,0,0]")).put("event1122",true);
+        JSONArray history=new JSONArray().put(a).put(b),empty=new JSONArray();
+        PortfolioMetrics metrics=PortfolioMetrics.compute(empty,new double[4],new boolean[4]);
+        assertEquals(20,new Finance1129(empty,history,metrics).twr,1e-8);
+        JSONArray offline=new JSONArray().put(new JSONObject().put("time",150));
+        JSONArray sales=new JSONArray().put(new JSONObject().put("sold",150).put("sale",101).put("cost",38));
+        Finance1129 analysis=new Finance1129(empty,history,metrics,offline,sales,new long[]{100,200});
+        assertTrue(Double.isNaN(analysis.twr));assertArrayEquals(new double[]{0,63},analysis.realized,0);
+    }
+    @Test public void dailyQuoteExcludedFromRanking()throws Exception{
+        android.content.SharedPreferences prefs=new EngineTest().prefs();
+        long t=QuoteEngine.now();
+        JSONObject prices=new JSONObject().put("XAU",new JSONObject().put("usd",100).put("source",1).put("market",t-1000).put("fetched",t));
+        JSONObject root=new JSONObject().put("metals",prices);
+        JSONObject out=new JSONObject().put("XAU",new JSONObject().put("usd",110).put("source",5).put("market",t).put("fetched",t));
+        Policy1129.best(root,out,t,prefs);
+        assertEquals(1,out.getJSONObject("XAU").getInt("source"));
+    }
 }

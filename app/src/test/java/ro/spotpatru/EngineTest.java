@@ -41,8 +41,8 @@ public class EngineTest {
 
     android.content.SharedPreferences prefs(){
         java.util.Map<String,Object> data=new java.util.HashMap<>();
-        java.lang.reflect.InvocationHandler editor=(proxy,m,args)->{switch(m.getName()){case "putLong":case "putString":data.put((String)args[0],args[1]);return proxy;case "apply":return null;case "commit":return true;default:throw new UnsupportedOperationException(m.getName());}};
-        return (android.content.SharedPreferences)java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),new Class[]{android.content.SharedPreferences.class},(proxy,m,args)->{switch(m.getName()){case "getLong":case "getString":return data.getOrDefault(args[0],args[1]);case "edit":return java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),new Class[]{android.content.SharedPreferences.Editor.class},editor);default:throw new UnsupportedOperationException(m.getName());}});
+        java.lang.reflect.InvocationHandler editor=(proxy,m,args)->{switch(m.getName()){case "putBoolean":case "putInt":case "putLong":case "putString":data.put((String)args[0],args[1]);return proxy;case "apply":return null;case "commit":return true;default:throw new UnsupportedOperationException(m.getName());}};
+        return (android.content.SharedPreferences)java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),new Class[]{android.content.SharedPreferences.class},(proxy,m,args)->{switch(m.getName()){case "getInt":case "getBoolean":case "getLong":case "getString":return data.getOrDefault(args[0],args[1]);case "edit":return java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),new Class[]{android.content.SharedPreferences.Editor.class},editor);default:throw new UnsupportedOperationException(m.getName());}});
     }
     @Test public void partialRefreshDoesNotChangeOtherMetalTime()throws Exception{
         android.content.SharedPreferences p=prefs();long n=QuoteEngine.now();

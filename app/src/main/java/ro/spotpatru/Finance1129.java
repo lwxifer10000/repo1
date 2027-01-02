@@ -46,7 +46,23 @@ final class Finance1129 {
     final Group[] kinds={new Group(),new Group(),new Group(),new Group()};
     final double twr;
     final long since;
+    final double[] realized;
     Finance1129(JSONArray rows,JSONArray history,PortfolioMetrics metrics){
+        this(rows,history,metrics,new JSONArray(),new JSONArray(),new long[0]);
+    }
+    Finance1129(JSONArray rows,JSONArray history,PortfolioMetrics metrics,JSONArray offline,JSONArray sales,long[] times){
+        realized=new double[times.length];
+        for(int i=0;i<sales.length();i++){
+            JSONObject row=sales.optJSONObject(i);if(row==null||row.optLong("sold")<=0)continue;
+            int k=Arrays.binarySearch(times,row.optLong("sold"));if(k<0)k=-1-k;
+            if(k<times.length)realized[k]+=row.optDouble("sale")-row.optDouble("cost");
+        }
+        for(int i=1;i<realized.length;i++)realized[i]+=realized[i-1];
+        long cutoff=0;
+        for(int i=0;i<offline.length();i++){
+            JSONObject event=offline.optJSONObject(i);
+            if(event!=null)cutoff=Math.max(cutoff,event.optLong("time"));
+        }
         for(int i=0;i<rows.length();i++){
             JSONObject row=rows.optJSONObject(i);if(row==null)continue;
             int m=row.optInt("m",-1),type=row.optInt("product1129",0);
@@ -61,7 +77,8 @@ final class Finance1129 {
         double factor=1;long first=0;int periods=0;
         for(int i=history.length()-1;i>0;i--){
             JSONObject a=history.optJSONObject(i-1),b=history.optJSONObject(i);
-            if(a==null||b==null||b.optLong("time")<=a.optLong("time")||a.optLong("time")<=0)break;
+            if(a==null||b==null||b.optLong("time")<=a.optLong("time")||a.optLong("time")<=cutoff)break;
+            if(!b.optBoolean("event1122")&&!a.optString("fine1129").equals(b.optString("fine1129")))break;
             double change=link(a,b);if(!Double.isFinite(change))break;
             factor*=change;first=a.optLong("time");periods++;
         }

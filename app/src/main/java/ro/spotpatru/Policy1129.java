@@ -76,10 +76,13 @@ final class Policy1129 {
             for(int i=0;i<QuoteEngine.SOURCE_COUNT;i++){
                 JSONObject store=ProviderDiagnostics1124.state(root,i),q=ProviderDiagnostics1124.quote(root,i,code);
                 if(!QuoteEngine.fresh(q,now)||!QuoteEngine.positive(q.optDouble("usd")))continue;
-                if(ProviderDiagnostics1124.supportsKey(i)&&ProviderDiagnostics1124.attempt(root,i,ProviderBackoff.revision(prefs,i)).length()==0)continue;
+                if(ProviderDiagnostics1124.supportsKey(i)){
+                    JSONObject attempt=ProviderDiagnostics1124.attempt(root,i,ProviderBackoff.revision(prefs,i));
+                    if(!QuoteEngine.obj(attempt,"received").has(code)||ProviderDiagnostics1124.AUTH.equals(attempt.optString("reason")))continue;
+                }
                 if(chosen!=null&&QuoteEngine.fresh(chosen,now)&&QuoteEngine.marketTime(q)<QuoteEngine.marketTime(chosen))continue;
                 double score=score(store,q,now);
-                if(score>highest){highest=score;results.put(code,q);}
+                if(score>highest){highest=score;results.put(code,new JSONObject(q.toString()).put("ranked1129",true));}
             }
         }
     }
