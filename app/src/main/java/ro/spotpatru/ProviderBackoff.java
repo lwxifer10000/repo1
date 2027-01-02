@@ -4,9 +4,9 @@ import android.content.SharedPreferences;
 
 /** Per-provider cooldown, monotonic and credential/configuration scoped. Never stores tokens. */
 final class ProviderBackoff {
-    private final long[] until=new long[8]; // seven metals providers and FX
-    private final int[] failures=new int[8];
-    private final String[] config=new String[8];
+    private final long[] until=new long[QuoteEngine.SOURCE_COUNT+1]; // eight metals providers and FX
+    private final int[] failures=new int[QuoteEngine.SOURCE_COUNT+1];
+    private final String[] config=new String[QuoteEngine.SOURCE_COUNT+1];
     synchronized void configuration(int provider,String value){
         if(!value.equals(config[provider])){config[provider]=value;until[provider]=0;failures[provider]=0;}
     }
@@ -23,15 +23,16 @@ final class ProviderBackoff {
     }
     synchronized void succeeded(int provider){until[provider]=0;failures[provider]=0;}
     static final long MAX_DELAY=7*24*60*60_000L;
-    static String prefix(int provider){return "retry1113:"+(provider==QuoteEngine.FX_SOURCE?6:provider==6?7:provider)+":";}
+    static String prefix(int provider){return "retry1113:"+(provider==QuoteEngine.FX_SOURCE?6:provider>=6?provider+1:provider)+":";}
     static String revisionName(int provider){return prefix(provider)+"revision";}
     static long revision(SharedPreferences p,int provider){return p.getLong(revisionName(provider),0);}
     // Credential revision is an opaque counter, never a token or hash on disk.
     static void reset(SharedPreferences.Editor editor,int provider,long revision){
         String k=prefix(provider);editor.putLong(revisionName(provider),revision).remove(k+"until").remove(k+"delay").remove(k+"failures");
     }
-    private final long[] revisions={-1,-1,-1,-1,-1,-1,-1,-1};
-    private final SharedPreferences[] stores=new SharedPreferences[8];
+    private final long[] revisions=new long[QuoteEngine.SOURCE_COUNT+1];
+    {java.util.Arrays.fill(revisions,-1);}
+    private final SharedPreferences[] stores=new SharedPreferences[QuoteEngine.SOURCE_COUNT+1];
     synchronized long prepare(SharedPreferences p,int provider,long mono,long wall){
         synchronized(ProviderBackoff.class){
             long rev=revision(p,provider);String k=prefix(provider);

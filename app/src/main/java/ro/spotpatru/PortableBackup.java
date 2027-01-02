@@ -19,7 +19,7 @@ final class PortableBackup {
         data=rootCopy1122(data);
         JSONObject options=data.optJSONObject("settings");
         if(options!=null){
-            options=new JSONObject(options.toString());options.remove("goals1129");
+            options=new JSONObject(options.toString());options.remove("goals1129");options.remove(Archive1130.DATA);
             if(password!=null&&password.length>0)goals1129(c.getSharedPreferences("quotes",0),options);
             data.put("settings",options);
         }
@@ -82,10 +82,10 @@ final class PortableBackup {
             String key="goal1128:"+code;
             if(p.contains(key))goals.put(code,Double.parseDouble(Ledger.open(key,p.getString(key,""))));
         }
-        settings.put("goals1129",goals);
+        settings.put("goals1129",goals);Archive1130.export(p,settings);
     }
     static void validate(JSONObject root)throws Exception{
-        JSONObject opt=root.optJSONObject("settings");
+        JSONObject opt=root.optJSONObject("settings");Archive1130.transfer(opt,null);
         if(opt!=null&&opt.has("goals1129")){
             JSONObject goals=opt.getJSONObject("goals1129");
             for(String code:QuoteEngine.METALS)if(goals.has(code)&&!QuoteEngine.positive(goals.getDouble(code)))throw new IOException("Invalid goal");
@@ -168,7 +168,7 @@ final class PortableBackup {
     @android.annotation.SuppressLint("ApplySharedPref")
     static void applySettings(SharedPreferences p,JSONObject settings)throws IOException{
         SharedPreferences.Editor edit=p.edit();
-        JSONObject goals=settings.optJSONObject("goals1129");
+        Archive1130.transfer(settings,edit);JSONObject goals=settings.optJSONObject("goals1129");
         if(goals!=null)for(String code:QuoteEngine.METALS){
             String key="goal1128:"+code;
             try{if(goals.has(code))edit.putString(key,Ledger.seal(key,Double.toString(goals.getDouble(code))));else edit.remove(key);}

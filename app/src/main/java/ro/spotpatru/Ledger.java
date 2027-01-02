@@ -54,14 +54,15 @@ final class Ledger extends SQLiteOpenHelper {
     }
     // CursorWindow has a per-row size limit. Read authenticated ciphertext in bounded ASCII slices,
     // preserving the existing schema, key, and envelope even for very large legacy collections.
-    String raw(SQLiteDatabase db,String name){
+    String raw(SQLiteDatabase db,String name){return raw(db,name,"state");}
+    private String raw(SQLiteDatabase db,String name,String table){
         final int chunk=256*1024;int length;
-        try(Cursor cur=db.rawQuery("SELECT length(payload), substr(payload,1,?) FROM state WHERE name=?",new String[]{String.valueOf(chunk),name})){
+        try(Cursor cur=db.rawQuery("SELECT length(payload), substr(payload,1,?) FROM "+table+" WHERE name=?",new String[]{String.valueOf(chunk),name})){
             if(!cur.moveToFirst())return null;length=cur.getInt(0);String first=cur.getString(1);
             if(length<=chunk)return first;
             StringBuilder result=new StringBuilder(length);result.append(first);
             while(result.length()<length){
-                try(Cursor part=db.rawQuery("SELECT substr(payload,?,?) FROM state WHERE name=?",new String[]{String.valueOf(result.length()+1),String.valueOf(chunk),name})){
+                try(Cursor part=db.rawQuery("SELECT substr(payload,?,?) FROM "+table+" WHERE name=?",new String[]{String.valueOf(result.length()+1),String.valueOf(chunk),name})){
                     if(!part.moveToFirst())throw new SQLiteException("Ledger row missing");
                     String next=part.getString(0);if(next==null||next.isEmpty())throw new SQLiteException("Ledger row truncated");result.append(next);
                 }
@@ -99,18 +100,38 @@ final class Ledger extends SQLiteOpenHelper {
     }
     synchronized CollectionSnapshot collectionSnapshot(String name){return new CollectionSnapshot(name,read(name));}
     synchronized void write(String name,JSONArray a){writePrepared(collectionSnapshot(name),a,false);}
+    // One encrypted rollback point. SQL copies opaque ciphertext in the same transaction.
+    private static final String LOTS1130="('hold33','sales38','history37','offlineEvents1123')";
+    private void checkpoint1130(SQLiteDatabase db){
+        db.execSQL("CREATE TABLE IF NOT EXISTS rollback1130 (name TEXT PRIMARY KEY, payload TEXT NOT NULL)");
+        db.execSQL("DELETE FROM rollback1130");
+        db.execSQL("INSERT INTO rollback1130 SELECT name,payload FROM state WHERE name IN "+LOTS1130);
+    }
+    synchronized void undo1130()throws Exception{
+        SQLiteDatabase db=getWritableDatabase();db.beginTransaction();
+        try{
+            try(Cursor c=db.rawQuery("SELECT name FROM rollback1130 WHERE name='hold33'",null)){
+                if(!c.moveToFirst())throw new java.io.IOException("No previous purchase state");
+            }
+            db.execSQL("DELETE FROM state WHERE name IN "+LOTS1130);
+            db.execSQL("INSERT INTO state SELECT name,payload FROM rollback1130 WHERE name IN "+LOTS1130);
+            invalidate();
+            for(String key:new String[]{"hold33","sales38","history37",EVENTS1123})read(key);
+            db.execSQL("DELETE FROM rollback1130");db.setTransactionSuccessful();
+        }finally{db.endTransaction();invalidate();}
+    }
     synchronized void writePrepared(CollectionSnapshot before,JSONArray a,boolean mutation){
         SQLiteDatabase db=getWritableDatabase();JSONArray next=preserve(before.all,a);
         try{
             checkGrowth(before.name,before.all.length(),next.length());
-            if(mutation&&"hold33".equals(before.name)){db.beginTransaction();try{put(db,before.name,next);recordOfflineEvent1123(db,a);db.setTransactionSuccessful();}finally{db.endTransaction();invalidate(before.name,EVENTS1123);}}
+            if(mutation&&"hold33".equals(before.name)){db.beginTransaction();try{checkpoint1130(db);put(db,before.name,next);recordOfflineEvent1123(db,a);db.setTransactionSuccessful();}finally{db.endTransaction();invalidate(before.name,EVENTS1123);}}
             else{put(db,before.name,next);remember(before.name,next.toString());}
         }catch(Exception e){throw new IllegalStateException("Ledger write failed",e);}
     }
     synchronized void pair(String first,JSONArray a,String second,JSONArray b){pairPrepared(collectionSnapshot(first),a,collectionSnapshot(second),b,false);}
     synchronized void pairPrepared(CollectionSnapshot first,JSONArray a,CollectionSnapshot second,JSONArray b,boolean mutation){
         SQLiteDatabase db=getWritableDatabase();JSONArray aa=preserve(first.all,a),bb=preserve(second.all,b);db.beginTransaction();
-        try{checkGrowth(first.name,first.all.length(),aa.length());checkGrowth(second.name,second.all.length(),bb.length());put(db,first.name,aa);put(db,second.name,bb);
+        try{checkGrowth(first.name,first.all.length(),aa.length());checkGrowth(second.name,second.all.length(),bb.length());if(mutation&&"hold33".equals(first.name))checkpoint1130(db);put(db,first.name,aa);put(db,second.name,bb);
             if(mutation&&"hold33".equals(first.name))recordOfflineEvent1123(db,a);
             db.setTransactionSuccessful();
         }catch(Exception e){throw new IllegalStateException("Ledger write failed",e);}finally{db.endTransaction();invalidate(first.name,second.name,EVENTS1123);}
@@ -135,6 +156,7 @@ final class Ledger extends SQLiteOpenHelper {
     // A settings journal is encrypted and committed in the SAME transaction as restored records.
     synchronized void restore(JSONObject root,JSONObject settings)throws Exception{
         SQLiteDatabase db=getWritableDatabase();db.beginTransaction();try{
+            if(root.has("hold33")||root.has("sales38"))db.execSQL("DROP TABLE IF EXISTS rollback1130");
             for(String collection:COLLECTIONS)if(root.has(collection))put(db,collection,root.getJSONArray(collection));
             if(root.has(EVENTS1123))put(db,EVENTS1123,root.getJSONArray(EVENTS1123));
             if(settings!=null){ContentValues v=new ContentValues();v.put("name",RESTORE_SETTINGS);v.put("payload",seal(RESTORE_SETTINGS,settings.toString()));
@@ -153,6 +175,16 @@ final class Ledger extends SQLiteOpenHelper {
         java.util.Set<String> references=new java.util.HashSet<>();
         for(String name:new String[]{"hold33","sales38"}){JSONArray rows=read(name);for(int i=0;i<rows.length();i++){JSONObject x=rows.getJSONObject(i);
             for(String field:new String[]{"photo45","invoice45"}){String uri=x.optString(field);if(!uri.isEmpty())references.add(uri);}}}
+        SQLiteDatabase db=getReadableDatabase();
+        try(Cursor t=db.rawQuery("SELECT name FROM sqlite_master WHERE name='rollback1130'",null)){
+            if(t.moveToFirst())for(String name:new String[]{"hold33","sales38"}){
+                String cipher=raw(db,name,"rollback1130");if(cipher==null)continue;
+                JSONArray previous=new JSONArray(open(name,cipher));
+                for(int i=0;i<previous.length();i++)for(String field:new String[]{"photo45","invoice45"}){
+                    String uri=previous.getJSONObject(i).optString(field);if(!uri.isEmpty())references.add(uri);
+                }
+            }
+        }
         return references;
     }
     static boolean sensitive(String name){for(String c:COLLECTIONS)if(c.equals(name))return true;return EVENTS1123.equals(name);}

@@ -67,6 +67,7 @@ final class Policy1129 {
         bucket.put("n",bucket.optInt("n")+1).put("ok",bucket.optInt("ok")+(ok?1:0));
         long elapsed=result.optLong("elapsed",-1);
         if(elapsed>=0)bucket.put("ms",bucket.optLong("ms")+elapsed).put("t",bucket.optInt("t")+1);
+        bucket.put("requests",bucket.optLong("requests")+result.optInt("calls1130",0));
         stats.put("fail",ok?0:stats.optInt("fail")+1).put("last",at).put("hours",list);
         store.put("window1129",stats);
     }
@@ -78,6 +79,11 @@ final class Policy1129 {
             sum[0]+=b.optInt("n");sum[1]+=b.optInt("ok");sum[2]+=b.optLong("ms");sum[3]+=b.optInt("t");
         }
         return sum;
+    }
+    static long requests(JSONObject window,long since){
+        long n=0;JSONArray hours=window.optJSONArray("hours");if(hours==null)return n;
+        for(int i=0;i<hours.length();i++){JSONObject h=hours.optJSONObject(i);if(h!=null&&h.optLong("h")>=since/3600000)n+=h.optLong("requests");}
+        return n;
     }
     static double score(JSONObject store,JSONObject quote,long now){
         long[] totals=stats(QuoteEngine.obj(store,"window1129"),168,now);

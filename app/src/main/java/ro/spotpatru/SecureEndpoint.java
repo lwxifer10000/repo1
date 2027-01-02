@@ -8,7 +8,7 @@ import javax.net.ssl.HttpsURLConnection;
 
 /** Enforce exact HTTPS destinations; credentials never follow redirects to a different host. */
 final class SecureEndpoint {
-    private static final Set<String> HOSTS=new java.util.HashSet<>(java.util.Arrays.asList("api.metalpriceapi.com","api.gold-api.com","api.metals.dev","www.goldapi.io","api.goldprice.dev","ounceprice.com","xaus.com","api.frankfurter.dev","query1.finance.yahoo.com","query2.finance.yahoo.com"));
+    private static final Set<String> HOSTS=new java.util.HashSet<>(java.util.Arrays.asList("api.metalpriceapi.com","api.gold-api.com","api.metals.dev","www.goldapi.io","api.goldprice.dev","ounceprice.com","xaus.com","ouncehawk.com","api.frankfurter.dev","query1.finance.yahoo.com","query2.finance.yahoo.com"));
     static URL url(String raw,String header)throws IOException{
         try{
             URI uri=new URI(raw);String host=uri.getHost();

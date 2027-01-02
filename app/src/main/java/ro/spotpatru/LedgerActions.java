@@ -32,11 +32,19 @@ final class LedgerActions {
         }
     }
     static void appendHoldings(Ledger ledger,JSONArray incoming)throws Exception{synchronized(ledger){Ledger.CollectionSnapshot snapshot=ledger.collectionSnapshot("hold33");JSONArray rows=snapshot.visible;for(int i=0;i<incoming.length();i++)rows.put(incoming.getJSONObject(i));ledger.writePrepared(snapshot,rows,true);PortfolioHistory.recordMutation(ledger);}}
+    static void remember1130(JSONObject old,JSONObject next)throws JSONException{
+        JSONArray history=old.optJSONArray("changes1130");if(history==null)history=new JSONArray();
+        JSONObject previous=new JSONObject();
+        for(String key:new String[]{"m","name","maker","date","shop","serial","cost","g","p","product1129","costOriginal61","costUnit61"})
+            if(old.has(key))previous.put(key,old.get(key));
+        previous.put("changed",QuoteEngine.now());history.put(previous);
+        next.put("changes1130",history);
+    }
     static void edit(Ledger ledger,String name,String id,JSONObject next)throws Exception{
         synchronized(ledger){
             Ledger.CollectionSnapshot snapshot=ledger.collectionSnapshot(name);JSONArray rows=snapshot.visible;
             if(id.isEmpty())rows.put(next);
-            else{int index=find(rows,id);JSONObject old=rows.getJSONObject(index);
+            else{int index=find(rows,id);JSONObject old=rows.getJSONObject(index);if("hold33".equals(name))remember1130(old,next);
                 for(String k:new String[]{"id119","photo45","invoice45"})if(old.has(k))next.put(k,old.get(k));
                 java.util.Iterator<String> keys=old.keys();while(keys.hasNext()){String k=keys.next();if(k.startsWith("stars")&&(k.endsWith("1122")||k.endsWith("1123")))next.put(k,old.get(k));}
                 rows.put(index,next);}
@@ -58,7 +66,7 @@ final class LedgerActions {
             sold.put("id119",java.util.UUID.randomUUID().toString()).put("g",grams).put("cost",soldCost).put("sale",MoneyMath.divide(money,fx)).put("saleOriginal119",money).put("saleUnit119",unit).put("saleFx119",fx).put("sold",at);
             if(old.has("costOriginal61"))sold.put("costOriginal61",MoneyMath.portion(old.getDouble("costOriginal61"),grams,all));
             if(grams==all)holdings.remove(index);
-            else{old.put("g",MoneyMath.subtract(all,grams)).put("cost",MoneyMath.subtract(originalCost,soldCost));
+            else{remember1130(old,old);old.put("g",MoneyMath.subtract(all,grams)).put("cost",MoneyMath.subtract(originalCost,soldCost));
                 if(old.has("costOriginal61"))old.put("costOriginal61",MoneyMath.subtract(old.getDouble("costOriginal61"),sold.getDouble("costOriginal61")));}
             sales.put(sold);ledger.pairPrepared(h,holdings,s,sales,true);PortfolioHistory.recordMutation(ledger);
         }

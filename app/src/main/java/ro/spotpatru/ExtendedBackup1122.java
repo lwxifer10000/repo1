@@ -127,17 +127,20 @@ final class ExtendedBackup1122 {
         try(DataInputStream in=new DataInputStream(new BufferedInputStream(c.getContentResolver().openInputStream(uri)))){byte[] key=key(in,password);try{return readManifest(in,key);}finally{Arrays.fill(key,(byte)0);}}
     }
     static void restore(Context c,SharedPreferences p,Uri uri,char[] password,String expectedFingerprint)throws Exception{
+        restore(c,p,uri,password,expectedFingerprint,Archive1130.ALL);
+    }
+    static void restore(Context c,SharedPreferences p,Uri uri,char[] password,String expectedFingerprint,int mask)throws Exception{
         Map<String,String> mapped=new HashMap<>();boolean committed=false;
         try(DataInputStream in=new DataInputStream(new BufferedInputStream(c.getContentResolver().openInputStream(uri)))){
             byte[] key=key(in,password);
             try{
                 Preview preview=readManifest(in,key);if(!MessageDigest.isEqual(preview.fingerprint.getBytes(StandardCharsets.US_ASCII),expectedFingerprint.getBytes(StandardCharsets.US_ASCII)))throw new IOException("Backup changed after preview");
                 long total=0;for(int i=0;i<preview.docs.length();i++){JSONObject d=preview.docs.getJSONObject(i);String id=d.getString("id");byte[] bytes=readFrame(in,key,id,PortableBackup.MAX_BYTES);
-                    try{total+=bytes.length;if(total>MAX_TOTAL)throw new IOException("Extended attachment budget exceeded");mapped.put(id,AttachmentProvider.store(c,bytes,d.getString("mime")));}finally{Arrays.fill(bytes,(byte)0);}}
+                    try{total+=bytes.length;if(total>MAX_TOTAL)throw new IOException("Extended attachment budget exceeded");if((mask&1)!=0)mapped.put(id,AttachmentProvider.store(c,bytes,d.getString("mime")));}finally{Arrays.fill(bytes,(byte)0);}}
                 byte[] end=readFrame(in,key,"end",0);if(end.length!=0||in.read()!=-1)throw new IOException("Trailing backup data");
                 JSONObject root=preview.root;root.remove("documents1122");
                 for(String collection:new String[]{"hold33","sales38"}){JSONArray rows=root.getJSONArray(collection);for(int i=0;i<rows.length();i++)for(String f:new String[]{"photo45","invoice45"}){JSONObject row=rows.getJSONObject(i);String ref=row.optString(f);if(ref.startsWith(PREFIX))row.put(f,mapped.get(ref.substring(PREFIX.length())));}}
-                Ledger ledger=Ledger.get(c);synchronized(ledger){ledger.recoverSettings(p);ledger.restore(root,root.optJSONObject("settings"));committed=true;ledger.recoverSettings(p);}
+                Archive1130.select(root,mask);Ledger ledger=Ledger.get(c);synchronized(ledger){ledger.recoverSettings(p);ledger.restore(root,root.optJSONObject("settings"));committed=true;ledger.recoverSettings(p);}
             }finally{Arrays.fill(key,(byte)0);}
         }finally{if(!committed)for(String ref:mapped.values())AttachmentProvider.discardStaged(c,ref);}
         AttachmentProvider.sweep(c,QuoteEngine.now());

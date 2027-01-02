@@ -22,7 +22,7 @@ final class Quotes {
     }
     /** Monotonic per-refresh deadline, shared across every provider and fallback. */
     static final class Budget {
-        long limit=-1,remainingQuota=-1;
+        long limit=-1,remainingQuota=-1;int calls;
         static long count(String v){return v!=null&&v.matches("[0-9]{1,14}")?Long.parseLong(v):-1;}
         private final long deadline;
         private volatile boolean cancelled;
@@ -44,14 +44,32 @@ final class Quotes {
     static JSONObject request(String url,String header,String key)throws Exception{return request(url,header,key,new Budget(24000));}
     static JSONObject request(String url,String header,String key,Budget budget)throws Exception {
         int connect=budget.remaining(10000);HttpsURLConnection c=SecureEndpoint.connect(url,header);
-        try{budget.attach(c);c.setRequestProperty("User-Agent","MetalPrices/11.24 (Android)");c.setRequestProperty("Accept","application/json");c.setConnectTimeout(connect);c.setReadTimeout(budget.remaining(12000));c.setInstanceFollowRedirects(false);if(header!=null)c.setRequestProperty(header,key);
-            int status=c.getResponseCode();
+        try{budget.attach(c);c.setRequestProperty("User-Agent","MetalPrices/11.24 (Android)");c.setRequestProperty("Accept",url.equals(HAWK)?"text/csv":"application/json");c.setConnectTimeout(connect);c.setReadTimeout(budget.remaining(12000));c.setInstanceFollowRedirects(false);if(header!=null)c.setRequestProperty(header,key);
+            budget.calls++;int status=c.getResponseCode();
             budget.limit=Budget.count(c.getHeaderField("X-RateLimit-Limit"));
             budget.remainingQuota=Budget.count(c.getHeaderField("X-RateLimit-Remaining"));budget.remaining(12000);if(status<200||status>=300)throw new HttpError(status,retryAfter(c.getHeaderField("Retry-After"),QuoteEngine.now()));
             try(InputStream in=c.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){
-                byte[] b=new byte[4096];while(true){c.setReadTimeout(budget.remaining(12000));int n=in.read(b);if(n==-1)break;if(out.size()+n>8_000_000)throw new IOException("Response too large");out.write(b,0,n);}budget.remaining(1);return new JSONObject(out.toString("UTF-8"));
+                byte[] b=new byte[4096];while(true){c.setReadTimeout(budget.remaining(12000));int n=in.read(b);if(n==-1)break;if(out.size()+n>(url.equals(HAWK)?65536:8_000_000))throw new IOException("Response too large");out.write(b,0,n);}budget.remaining(1);return url.equals(HAWK)?hawk(out.toString("UTF-8")):new JSONObject(out.toString("UTF-8"));
             }
         }catch(HttpError e){throw e;}catch(IOException e){throw new IOException("Quote network request failed");}finally{budget.detach(c);c.disconnect();}
+    }
+    static final String HAWK="https://ouncehawk.com/csv/precious-metals-spot.csv";
+    static JSONObject hawk(String csv)throws IOException,JSONException{
+        String[] lines=csv.replace("\ufeff","").replace("\"","").split("\\r?\\n");
+        if(lines.length<2||!lines[0].trim().equals("symbol,metal,spot_usd_oz,price_per_gram_usd,price_per_kg_usd,best_dealer_premium_pct,updated_utc,source_url"))throw new IOException("Unexpected CSV");
+        JSONObject result=new JSONObject();
+        for(int i=1;i<lines.length;i++){
+            String[] fields=lines[i].split(",",-1);
+            if(fields.length!=8||!java.util.Arrays.asList(QuoteEngine.METALS).contains(fields[0])||!fields[7].startsWith("https://ouncehawk.com/"))continue;
+            if(result.has(fields[0]))throw new IOException("Duplicate quote");
+            if(QuoteEngine.parseTime(fields[6])<=0)continue;
+            try{
+                double oz=Double.parseDouble(fields[2]),grams=Double.parseDouble(fields[3]);
+                if(!QuoteEngine.positive(grams)||Math.abs(oz/31.1034768-grams)>Math.max(.011,.001*grams))continue;
+                put(result,fields[0],oz,fields[6],7);
+            }catch(NumberFormatException ignored){}
+        }
+        return result;
     }
     static void put(JSONObject out,String code,double value,Object timestamp,int source)throws JSONException{
         long market=QuoteEngine.parseTime(timestamp),now=QuoteEngine.now();
@@ -102,6 +120,9 @@ final class Quotes {
                 long at=QuoteEngine.parseTime(root.opt("price_as_of"));if(at>0)put(out,"XAU",root.optDouble("spot_usd_oz"),at,source);
             }
             // Silver has no independently documented quote timestamp; do not call it fresh spot.
+        }else if(source==7){
+            JSONObject values=transport.request(HAWK,null,"");
+            for(String code:codes)if(values.has(code))out.put(code,values.getJSONObject(code));
         }else throw new IOException("Unknown provider");
         if(out.length()==0)throw new IOException("No valid quotes");progress.accept(out);return out;
     }
