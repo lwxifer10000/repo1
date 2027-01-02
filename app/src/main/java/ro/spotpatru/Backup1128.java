@@ -83,9 +83,9 @@ public final class Backup1128 extends JobService {
             }catch(Exception e){release(c,folder,acquired);throw e;}
         }
     }
-    static void export(Context c,SharedPreferences p,Uri file,char[] password)throws Exception{
-        ExtendedBackup1122.write(c,p,file,password);
-        verified(p);
+    static String export(Context c,SharedPreferences p,Uri file,char[] password)throws Exception{
+        String sha=ExtendedBackup1122.write(c,p,file,password);
+        verified(p);return sha;
     }
     private static void write(Context c,SharedPreferences p,Uri folder,char[] password)throws Exception{
         Uri parent=DocumentsContract.buildDocumentUriUsingTree(folder,DocumentsContract.getTreeDocumentId(folder));
@@ -93,8 +93,8 @@ public final class Backup1128 extends JobService {
                 "Metal-Prices-"+java.time.LocalDate.now()+"-"+QuoteEngine.now()+".mpbackup");
         if(file==null)throw new java.io.IOException();
         try{
-            export(c,p,file,password);
-            try{retain(c,p,folder,file);}catch(Exception ignored){android.util.Log.w("MetalPrices","Retention deferred");}
+            String sha=export(c,p,file,password);
+            try{retain(c,p,folder,file,sha);}catch(Exception ignored){android.util.Log.w("MetalPrices","Retention deferred");}
         }catch(Exception e){
             try{DocumentsContract.deleteDocument(c.getContentResolver(),file);}catch(Exception ignored){}
             throw e;
@@ -108,12 +108,12 @@ public final class Backup1128 extends JobService {
         }
         return android.util.Base64.encodeToString(md.digest(),android.util.Base64.NO_WRAP);
     }
-    private static void retain(Context c,SharedPreferences p,Uri folder,Uri file)throws Exception{
+    static void retain(Context c,SharedPreferences p,Uri folder,Uri file,String hash)throws Exception{
         final String key="owned1129";long now=QuoteEngine.now();
         String sealed=p.getString(key,"");
         org.json.JSONArray list=sealed.isEmpty()?new org.json.JSONArray():new org.json.JSONArray(Ledger.open(key,sealed));
         org.json.JSONArray kept=new org.json.JSONArray();
-        String hash=digest(c,file);
+        if(hash==null||hash.isEmpty())return;
         int days=p.getInt("retain1129",0);
         for(int i=0;i<list.length();i++){
             org.json.JSONObject row=list.getJSONObject(i);

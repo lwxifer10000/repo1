@@ -297,6 +297,9 @@ public class DeviceRegressionTest {
         JSONArray pending=ledger.visible("alerts33");pending.getJSONObject(0).put("fired",false).put("pending1112",true);ledger.write("alerts33",pending);
         ledger.close();AlertEngine.evaluate(context,prefs);
         assertEquals(1,nm.getActiveNotifications().length);assertEquals(tag,nm.getActiveNotifications()[0].getTag());
+        JSONArray sent=Observations1128.history(prefs);
+        assertEquals(1,sent.length());assertEquals(50,sent.getJSONObject(0).getDouble("threshold"),0);
+        assertTrue(sent.getJSONObject(0).has("source"));
         assertTrue(ledger.visible("alerts33").getJSONObject(0).optBoolean("fired"));assertFalse(ledger.visible("alerts33").getJSONObject(0).optBoolean("pending1112"));
         nm.cancelAll();
     }
@@ -356,9 +359,16 @@ public class DeviceRegressionTest {
         JSONObject archive=PortableBackup.create(context,prefs);java.io.File output=new java.io.File(context.getCacheDir(),"fixture-1113.json");
         char[] password="fixture-only".toCharArray();
         try{
+            String goalKey="goal1128:XPT";
+            prefs.edit().putString(goalKey,Ledger.seal(goalKey,"88.5")).commit();
+            PortableBackup.writeVerified(context,Uri.fromFile(output),archive,new char[0]);
+            JSONObject plain=new JSONObject(new String(PortableBackup.read(new java.io.FileInputStream(output),PortableBackup.MAX_ARCHIVE_BYTES),java.nio.charset.StandardCharsets.UTF_8));
+            assertFalse(plain.getJSONObject("settings").has("goals1129"));
             PortableBackup.writeVerified(context,Uri.fromFile(output),archive,password);
+            prefs.edit().remove(goalKey).commit();
             JSONObject root=BackupCodec.decode(new JSONObject(new String(PortableBackup.read(new java.io.FileInputStream(output),PortableBackup.MAX_ARCHIVE_BYTES),java.nio.charset.StandardCharsets.UTF_8)),password);
             PortableBackup.restore(context,prefs,root);
+            assertEquals("88.5",Ledger.open("goal1128:XPT",prefs.getString("goal1128:XPT","")));
             assertArrayEquals(image,AttachmentProvider.readVerified(context,Uri.parse(ledger.visible("hold33").getJSONObject(0).getString("photo45")),image.length));
         }finally{output.delete();java.util.Arrays.fill(password,'\0');}
     }

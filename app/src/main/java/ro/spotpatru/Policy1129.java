@@ -27,13 +27,29 @@ final class Policy1129 {
         }
         return best;
     }
+    private static final Map<String,Range> ranges=new HashMap<>();
+    private static final class Range{
+        final String raw;
+        final long day;
+        final double value;
+        Range(String raw,long day,double value){this.raw=raw;this.day=day;this.value=value;}
+    }
+    static synchronized double cachedExtreme(String code,String unit,String raw,long day,int window,boolean high){
+        String key=code+unit+window+high;
+        Range previous=ranges.get(key);
+        if(previous!=null&&previous.day==day&&raw.equals(previous.raw))return previous.value;
+        double value=extreme(QuoteEngine.objJson(raw),day,window,high);
+        if(ranges.size()>=96&&!ranges.containsKey(key))ranges.clear();
+        ranges.put(key,new Range(raw,day,value));
+        return value;
+    }
     static double target(JSONObject row,QuoteEngine.Snapshot snap,SharedPreferences prefs,long now){
         int window=row.optInt("range1129",0),m=row.optInt("m",-1);
         if(window!=7&&window!=30&&window!=90&&window!=365)return threshold(row,AlertEngine.target(row,snap));
         if(m<0||m>3)return Double.NaN;
         String unit=row.optString("unit47","RON");
         String raw=prefs.getString(Observations1128.name(QuoteEngine.METALS[m],unit),"{}");
-        return extreme(QuoteEngine.objJson(raw),Observations1128.day(now),window,row.optBoolean("above"));
+        return cachedExtreme(QuoteEngine.METALS[m],unit,raw,Observations1128.day(now),window,row.optBoolean("above"));
     }
     static void record(JSONObject store,JSONObject result)throws JSONException{
         if(ProviderDiagnostics1124.SKIPPED.equals(result.optString("state")))return;

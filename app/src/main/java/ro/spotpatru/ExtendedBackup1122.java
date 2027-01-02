@@ -83,7 +83,7 @@ final class ExtendedBackup1122 {
         }
         // Unknown external sizes are still bounded by authenticated reads during staging.
     }
-    static void write(Context c,SharedPreferences p,Uri uri,char[] password)throws Exception{
+    static String write(Context c,SharedPreferences p,Uri uri,char[] password)throws Exception{
         if(password.length==0)throw new IOException("Password required");Snapshot snapshot=snapshot(c,p);byte[] salt=new byte[16];RNG.nextBytes(salt);byte[] key=null;
         try{
             preflightTotal1123(c,snapshot.refs.values());
@@ -105,6 +105,8 @@ final class ExtendedBackup1122 {
                     if(out==null)throw new IOException("Backup destination unavailable");byte[] b=new byte[65536];int n;while((n=in.read(b))!=-1){out.write(b,0,n);written+=n;}out.flush();digest=in.getMessageDigest().digest();
                 }
                 try(InputStream in=c.getContentResolver().openInputStream(uri)){if(in==null)throw new IOException("Backup read-back unavailable");MessageDigest check=MessageDigest.getInstance("SHA-256");byte[] b=new byte[65536];long nbytes=0;int n;while((n=in.read(b))!=-1){nbytes+=n;if(nbytes>written)throw new IOException("Backup length mismatch");check.update(b,0,n);}if(nbytes!=written||!MessageDigest.isEqual(digest,check.digest()))throw new IOException("Backup read-back mismatch");}
+                p.edit().putLong("archiveSize1129",written).apply();
+                return android.util.Base64.encodeToString(digest,android.util.Base64.NO_WRAP);
             }finally{if(!tmp.delete())tmp.deleteOnExit();}
         }finally{AttachmentProvider.unpin(snapshot.pinned);if(key!=null)Arrays.fill(key,(byte)0);}
     }

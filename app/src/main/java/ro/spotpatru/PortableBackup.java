@@ -14,6 +14,7 @@ final class PortableBackup {
     static void verifyBytes(byte[] expected,byte[] actual)throws Exception{
         java.security.MessageDigest d=java.security.MessageDigest.getInstance("SHA-256");
         if(expected.length!=actual.length||!java.security.MessageDigest.isEqual(d.digest(expected),d.digest(actual)))throw new IOException("Backup read-back mismatch");
+            c.getSharedPreferences("quotes",0).edit().putLong("archiveSize1129",count).apply();
     }
     static void writeVerified(Context c,Uri uri,JSONObject data,char[] password)throws Exception{
         data=rootCopy1122(data);
@@ -46,6 +47,7 @@ final class PortableBackup {
             if(in==null)throw new IOException("Backup read-back unavailable");long count=0;int n;
             while((n=in.read(buffer))!=-1){count+=n;if(count>MAX_ARCHIVE_BYTES)throw new IOException("Backup read-back limit");digest.update(buffer,0,n);}
             if(count!=written[0]||!java.security.MessageDigest.isEqual(checksum,digest.digest()))throw new IOException("Backup read-back mismatch");
+            c.getSharedPreferences("quotes",0).edit().putLong("archiveSize1129",count).apply();
         }finally{Arrays.fill(buffer,(byte)0);}
     }
     static JSONObject rootCopy1122(JSONObject data)throws Exception{

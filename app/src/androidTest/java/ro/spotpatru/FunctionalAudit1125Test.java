@@ -738,7 +738,23 @@ public class FunctionalAudit1125Test {
                 ExtendedBackup1122.Preview read=ExtendedBackup1122.preview(context,file,password);
                 assertEquals("AUDIT synthetic holding",read.root.getJSONArray("hold33").getJSONObject(0).getString("name"));
             }
-            for(Uri file:files)assertTrue(android.provider.DocumentsContract.deleteDocument(context.getContentResolver(),file));
+            // Exercise the retention policy only inside this disposable validation tree.
+            String registry="owned1129";
+            JSONArray owned=new JSONArray(Ledger.open(registry,prefs.getString(registry,"")));
+            assertEquals(2,owned.length());
+            Uri old=Uri.parse(owned.getJSONObject(0).getString("uri"));
+            Uri latest=Uri.parse(owned.getJSONObject(1).getString("uri"));
+            String hash=owned.getJSONObject(0).getString("sha");
+            owned.getJSONObject(0).put("at",QuoteEngine.now()-8*Backup1128.DAY).put("sha","changed");
+            prefs.edit().putInt("retain1129",7).putString(registry,Ledger.seal(registry,owned.toString())).commit();
+            Backup1128.retain(context,prefs,tree,latest,Backup1128.digest(context,latest));
+            assertEquals(2,archives1128(tree).size());
+            owned.getJSONObject(0).put("sha",hash);
+            prefs.edit().putString(registry,Ledger.seal(registry,owned.toString())).commit();
+            Backup1128.retain(context,prefs,tree,latest,Backup1128.digest(context,latest));
+            assertEquals(1,archives1128(tree).size());
+            assertFalse(archives1128(tree).contains(old));
+            assertTrue(android.provider.DocumentsContract.deleteDocument(context.getContentResolver(),latest));
         }finally{
             Backup1128.disable(context,prefs);
             java.util.Arrays.fill(password,(char)0);
