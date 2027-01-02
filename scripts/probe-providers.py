@@ -48,18 +48,24 @@ def ounceprice():
 def fx():
     r=get("https://api.frankfurter.dev/v1/latest?base=USD&symbols=RON,EUR")
     return [k for k in ("RON","EUR") if positive(r["rates"].get(k)) and r.get("date")]
+def hawk():
+    import csv
+    with opener.open(urllib.request.Request("https://ouncehawk.com/csv/precious-metals-spot.csv",headers={"User-Agent":"MetalPrices/11.30 (health check)","Accept":"text/csv"}),timeout=15) as f:
+        rows=list(csv.DictReader(f.read(65536).decode("utf-8-sig").splitlines()))
+    print("OunceHawk CC BY 4.0",[(r.get("symbol"),r.get("updated_utc"),r.get("source_url")) for r in rows[:4]])
+    return [r["symbol"] for r in rows if r.get("symbol") in CODES and positive(r.get("spot_usd_oz")) and r.get("updated_utc") and r.get("source_url")]
 def candidate():
-    data=get("https://metalmetric.com/api/gpt?action=spot_prices")
+    data=get("https://metalmetric.com/api/gpt?action=spot_prices&metal=all")
     prices=data.get("prices",{})
     return [c for c in ("XPD","XPT") if isinstance(prices.get(c),dict) and positive(prices[c].get("usd_per_oz")) and prices[c].get("timestamp")]
 def main():
     parser=argparse.ArgumentParser();parser.add_argument("--output",default="provider-health.json");parser.add_argument("--require-coverage",action="store_true");args=parser.parse_args()
     checks={};coverage=set()
-    for name,method,expected in [("candidate_only",candidate,("XPD","XPT")),("gold_api",gold,CODES),("goldprice_dev",goldprice,CODES),("ounceprice_daily",ounceprice,CODES),("xaus_gold",xaus,("XAU",)),("frankfurter_fx",fx,("RON","EUR"))]:
+    for name,method,expected in [("ouncehawk_probe",hawk,CODES),("candidate_only",candidate,("XPD","XPT")),("gold_api",gold,CODES),("goldprice_dev",goldprice,CODES),("ounceprice_daily",ounceprice,CODES),("xaus_gold",xaus,("XAU",)),("frankfurter_fx",fx,("RON","EUR"))]:
         try:
             found=method();missing=sorted(set(expected)-set(found));checks[name]={"available":sorted(found),"missing":missing,"status":"ok" if not missing else "partial" if found else "unavailable"}
             if name in ("gold_api","goldprice_dev","xaus_gold"):coverage.update(found)
-        except Exception as e:checks[name]={"available":[],"missing":list(expected),"status":"unavailable","error":type(e).__name__}
+        except Exception as e:checks[name]={"available":[],"missing":list(expected),"status":"unavailable","error":type(e).__name__+str(getattr(e,"code",""))}
     redundancy={c:sum(c in checks[name]["available"] for name in ("gold_api","goldprice_dev","xaus_gold")) for c in CODES}
     report={"spot_source_count":redundancy,"utc":datetime.datetime.now(datetime.timezone.utc).isoformat(),"sources":checks,"spot_coverage":sorted(coverage),"missing_spot":sorted(set(CODES)-coverage),"fx_complete":checks["frankfurter_fx"]["status"]=="ok"}
     pathlib.Path(args.output).write_text(json.dumps(report,indent=2)+"\n")

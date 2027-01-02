@@ -1071,4 +1071,23 @@ public class DeviceRegressionTest {
             assertEquals(1,days.getJSONObject(String.valueOf(Observations1128.day(now))).getInt("n"));
         }finally{nm.cancelAll();}
     }
+
+    private void seedScale1130(int count)throws Exception{
+        JSONArray rows=new JSONArray();
+        for(int i=0;i<count;i++)rows.put(new JSONObject().put("id119","lot"+i).put("m",i%4).put("g",1).put("p",750).put("cost",50));
+        ledger.restore(new JSONObject().put("hold33",rows));
+    }
+    private void readScale1130(int count){
+        ledger.close();
+        long start=android.os.SystemClock.elapsedRealtime();
+        JSONArray rows=ledger.visible("hold33");
+        assertEquals(count,rows.length());
+        PortfolioMetrics metrics=PortfolioMetrics.compute(rows,new double[]{100,100,100,100},new boolean[]{true,true,true,true});
+        assertEquals(count*75d,metrics.value,0);
+        assertEquals(count*50d,metrics.cost,0);
+        android.util.Log.i("MetalPerf",count+" encrypted lots read and valued in "+(android.os.SystemClock.elapsedRealtime()-start)+" ms");
+    }
+    @Test public void scaleEncrypted1130()throws Exception{
+        for(int count:new int[]{50000,100000}){seedScale1130(count);readScale1130(count);}
+    }
 }
