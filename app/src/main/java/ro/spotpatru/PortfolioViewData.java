@@ -21,8 +21,8 @@ final class PortfolioViewData {
     final PortfolioMetrics metrics;
     final double realized,fx,annual;
     final double[] currencyFx;
-    private PortfolioViewData(JSONArray holdings,JSONArray sales,JSONArray history,JSONArray offlineEvents,PortfolioMetrics metrics,double realized,double fx,double[] currencyFx){
-        annual=metrics.known?Insights1128.xirr(holdings,sales,metrics.value,java.time.LocalDate.now()):Double.NaN;
+    private PortfolioViewData(JSONArray holdings,JSONArray sales,JSONArray history,JSONArray offlineEvents,PortfolioMetrics metrics,double realized,double fx,double[] currencyFx,boolean overview){
+        annual=overview&&metrics.known?Insights1128.xirr(holdings,sales,metrics.value,java.time.LocalDate.now()):Double.NaN;
         this.holdings=holdings;this.sales=sales;holdingCount=holdings.length();saleCount=sales.length();this.offlineEvents=offlineEvents;this.historyRanges=HistoryGraph.ranges(history);this.historyGraph=historyRanges[3];this.metrics=metrics;this.realized=realized;this.fx=fx;this.currencyFx=currencyFx;
     }
     static final class HistoryGraph{
@@ -96,6 +96,6 @@ final class PortfolioViewData {
         double realized=MoneyMath.realized(sold);
         double[] marks=new double[4];boolean[] fresh=new boolean[4];
         for(int i=0;i<marks.length;i++){marks[i]=QuoteEngine.price(prefs,snap,QuoteEngine.METALS[i],"RON",false,at);fresh[i]=QuoteEngine.positive(QuoteEngine.price(prefs,snap,QuoteEngine.METALS[i],"RON",true,at));}
-        return new PortfolioViewData(holding,sold,history,offlineEvents,PortfolioMetrics.compute(holding,marks,fresh),realized,QuoteEngine.ronFx(snap,unit),new double[]{QuoteEngine.ronFx(snap,"RON"),QuoteEngine.ronFx(snap,"EUR"),QuoteEngine.ronFx(snap,"USD")});
+        return new PortfolioViewData(holding,sold,history,offlineEvents,PortfolioMetrics.compute(holding,marks,fresh),realized,QuoteEngine.ronFx(snap,unit),new double[]{QuoteEngine.ronFx(snap,"RON"),QuoteEngine.ronFx(snap,"EUR"),QuoteEngine.ronFx(snap,"USD")},panel==0);
     }
 }

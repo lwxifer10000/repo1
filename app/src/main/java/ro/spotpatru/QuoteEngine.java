@@ -47,6 +47,7 @@ final class QuoteEngine {
         private final int[] sources=new int[4];
         final double ron,eur; final long fxMarket,fxFetched;
         Snapshot(JSONObject input){JSONObject metals=obj(input,"metals"),fx=obj(input,"fx");for(int i=0;i<METALS.length;i++){JSONObject q=obj(metals,METALS[i]);prices[i]=q.optDouble("usd");markets[i]=marketTime(q);fetches[i]=q.optLong("fetched");sources[i]=q.optInt("source",-1);fresh[i]=liveSource(sources[i]);}ron=fx.optDouble("RON");eur=fx.optDouble("EUR");fxMarket=fx.optLong("market");fxFetched=fx.optLong("fetched");}
+        long marketAt(int m){return markets[m];}
         double fx(String unit){return "USD".equals(unit)?1:"RON".equals(unit)?ron:"EUR".equals(unit)?eur:Double.NaN;}
         boolean fxFresh(String unit,long at){return "USD".equals(unit)||positive(fx(unit))&&fxMarketFresh(fxMarket,at);}
         double price(String code,String unit,boolean mustFresh,long at){int i=Arrays.asList(METALS).indexOf(code);if(i<0)return Double.NaN;double rate=fx(unit);if(mustFresh&&(!fresh[i]||markets[i]<=0||markets[i]>at+300000||at-markets[i]>2*HOUR||fetches[i]<=0||fetches[i]>at+300000||at-fetches[i]>2*HOUR||!fxFresh(unit,at)))return Double.NaN;return positive(prices[i])&&positive(rate)&&positive(prices[i]*rate)?prices[i]*rate/OZ:Double.NaN;}

@@ -56,14 +56,17 @@ public final class Backup1128 extends JobService {
             p.edit().putString(CONFIG,sealed).putLong("autoDate1128",QuoteEngine.now()).remove("autoFailed1128").apply();
         }
     }
+    static void export(Context c,SharedPreferences p,Uri file,char[] password)throws Exception{
+        ExtendedBackup1122.write(c,p,file,password);
+        verified(p);
+    }
     private static void write(Context c,SharedPreferences p,Uri folder,char[] password)throws Exception{
         Uri parent=DocumentsContract.buildDocumentUriUsingTree(folder,DocumentsContract.getTreeDocumentId(folder));
         Uri file=DocumentsContract.createDocument(c.getContentResolver(),parent,"application/octet-stream",
                 "Metal-Prices-"+java.time.LocalDate.now()+"-"+QuoteEngine.now()+".mpbackup");
         if(file==null)throw new java.io.IOException();
         try{
-            ExtendedBackup1122.write(c,p,file,password);
-            verified(p);
+            export(c,p,file,password);
         }catch(Exception e){
             try{DocumentsContract.deleteDocument(c.getContentResolver(),file);}catch(Exception ignored){}
             throw e;

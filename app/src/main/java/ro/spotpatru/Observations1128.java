@@ -11,11 +11,10 @@ final class Observations1128 {
     static synchronized void record(SharedPreferences p){
         long now=QuoteEngine.now(),today=day(now);
         QuoteEngine.Snapshot snap=QuoteEngine.snapshot(p);
-        JSONObject root=QuoteEngine.read(p);
         SharedPreferences.Editor edit=p.edit();
         boolean changed=false;
-        for(String code:QuoteEngine.METALS){
-            long stamp=QuoteEngine.marketTime(QuoteEngine.obj(QuoteEngine.obj(root,"metals"),code));
+        for(int i=0;i<QuoteEngine.METALS.length;i++){
+            String code=QuoteEngine.METALS[i];long stamp=snap.marketAt(i);
             if(stamp<=0||stamp>now)continue;
             String key=String.valueOf(day(stamp));
             for(String unit:QuoteEngine.UNITS){

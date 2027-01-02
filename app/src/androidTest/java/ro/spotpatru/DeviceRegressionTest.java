@@ -1017,4 +1017,48 @@ public class DeviceRegressionTest {
             savePortfolioShot1118(shot.get(),"api-diagnostic-1124.png");
         }finally{inst.runOnMainSync(screen::finish);inst.waitForIdleSync();}
     }
+    @Test public void verifiedBackupAndSchedule1128()throws Exception{
+        android.app.job.JobScheduler scheduler=context.getSystemService(android.app.job.JobScheduler.class);
+        Backup1128.disable(context,prefs);
+        java.io.File file=new java.io.File(context.getCacheDir(),"scheduled1128.mpbackup");
+        char[] password="test-1128-long-password".toCharArray();
+        try{
+            assertTrue(Backup1128.schedule(context));
+            android.app.job.JobInfo info=scheduler.getPendingJob(Backup1128.JOB);
+            assertNotNull(info);assertTrue(info.isPersisted());assertEquals(Backup1128.DAY,info.getIntervalMillis());
+            assertTrue(info.isRequireBatteryNotLow());assertTrue(info.isRequireStorageNotLow());
+            ledger.write("hold33",new JSONArray().put(holding(0)));
+            Uri uri=Uri.fromFile(file);
+            Backup1128.export(context,prefs,uri,password);
+            assertTrue(prefs.getLong("backupVerified1128",0)>0);
+            assertEquals(1,ExtendedBackup1122.preview(context,uri,password).root.getJSONArray("hold33").length());
+            Backup1128.verifyLedger(context);
+        }finally{
+            Backup1128.disable(context,prefs);java.util.Arrays.fill(password,(char)0);
+            if(file.exists())assertTrue(file.delete());
+        }
+        assertNull(scheduler.getPendingJob(Backup1128.JOB));assertFalse(prefs.contains(Backup1128.CONFIG));
+    }
+    @Test public void repeatPauseAndNotificationHistory1128()throws Exception{
+        if(android.os.Build.VERSION.SDK_INT>=33)InstrumentationRegistry.getInstrumentation().getUiAutomation()
+            .grantRuntimePermission(context.getPackageName(),"android.permission.POST_NOTIFICATIONS");
+        android.app.NotificationManager nm=context.getSystemService(android.app.NotificationManager.class);
+        nm.cancelAll();
+        try{
+            long now=QuoteEngine.now();
+            setQuotes(3100,now);
+            JSONObject alert=new JSONObject().put("m",0).put("v",50).put("unit47","USD").put("native50",true)
+                .put("on",true).put("above",true).put("fired",true).put("sent1128",now-20*60000L);
+            ledger.write("alerts33",new JSONArray().put(alert));
+            prefs.edit().putInt("repeat1128",15).putInt("cooldown1128",30).apply();
+            AlertEngine.evaluate(context,prefs);assertEquals(0,Observations1128.history(prefs).length());
+            prefs.edit().putInt("cooldown1128",15).apply();
+            AlertEngine.evaluate(context,prefs);AlertEngine.evaluate(context,prefs);
+            assertEquals(1,Observations1128.history(prefs).length());
+            assertTrue(ledger.visible("alerts33").getJSONObject(0).getLong("sent1128")>=now);
+            Observations1128.record(prefs);Observations1128.record(prefs);
+            JSONObject days=new JSONObject(prefs.getString(Observations1128.name("XAU","USD"),"{}"));
+            assertEquals(1,days.getJSONObject(String.valueOf(Observations1128.day(now))).getInt("n"));
+        }finally{nm.cancelAll();}
+    }
 }
