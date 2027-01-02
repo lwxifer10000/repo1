@@ -571,7 +571,7 @@ public class Spot extends Activity {
         dialog1129(tr36("Simulare · fără salvare","Simulation · no ledger changes"),box);
     }
     void journal1129(){
-        int view=portfolioGeneration1112;
+        long view=portfolioGeneration1112;
         worker119.execute(()->{
             try{
                 ArrayList<String> entries=new ArrayList<>();

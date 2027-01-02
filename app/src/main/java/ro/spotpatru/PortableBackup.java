@@ -14,7 +14,6 @@ final class PortableBackup {
     static void verifyBytes(byte[] expected,byte[] actual)throws Exception{
         java.security.MessageDigest d=java.security.MessageDigest.getInstance("SHA-256");
         if(expected.length!=actual.length||!java.security.MessageDigest.isEqual(d.digest(expected),d.digest(actual)))throw new IOException("Backup read-back mismatch");
-            c.getSharedPreferences("quotes",0).edit().putLong("archiveSize1129",count).apply();
     }
     static void writeVerified(Context c,Uri uri,JSONObject data,char[] password)throws Exception{
         data=rootCopy1122(data);
