@@ -41,19 +41,46 @@ public final class Backup1128 extends JobService {
             .setPersisted(true).setRequiresBatteryNotLow(true).setRequiresStorageNotLow(true).setPeriodic(DAY).build();
         return js.schedule(info)==JobScheduler.RESULT_SUCCESS;
     }
+    private static final int ACCESS=Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
+    private static int held(Context c,Uri folder){
+        for(UriPermission permission:c.getContentResolver().getPersistedUriPermissions()){
+            if(folder.equals(permission.getUri()))return (permission.isReadPermission()?Intent.FLAG_GRANT_READ_URI_PERMISSION:0)
+                |(permission.isWritePermission()?Intent.FLAG_GRANT_WRITE_URI_PERMISSION:0);
+        }
+        return 0;
+    }
+    private static void release(Context c,Uri folder,int flags){
+        if(flags==0)return;
+        try{c.getContentResolver().releasePersistableUriPermission(folder,flags&ACCESS);}
+        catch(SecurityException ignored){/* Already revoked by the storage provider. */}
+    }
     static void disable(Context c,SharedPreferences p){
-        p.edit().remove(CONFIG).remove("autoFailed1128").remove("autoDate1128").apply();
         JobScheduler js=c.getSystemService(JobScheduler.class);
         if(js!=null)js.cancel(JOB);
+        synchronized(LOCK){
+            String sealed=p.getString(CONFIG,"");
+            int acquired=p.getInt("backupAccess1128",0);
+            p.edit().remove(CONFIG).remove("backupAccess1128").remove("autoFailed1128").remove("autoDate1128").apply();
+            if(!sealed.isEmpty()&&acquired!=0){
+                try{release(c,Uri.parse(Ledger.open(CONFIG,sealed).split("\n",2)[0]),acquired);}
+                catch(Exception e){android.util.Log.w("MetalPrices","Check stored folder permissions");}
+            }
+        }
     }
     static void configure(Context c,SharedPreferences p,Uri folder,char[] password)throws Exception{
-        if(password.length<12)throw new java.io.IOException();
+        if(password.length<12||!DocumentsContract.isTreeUri(folder))throw new java.io.IOException();
         synchronized(LOCK){
+            if(p.contains(CONFIG))throw new java.io.IOException("Already configured");
             String sealed=Ledger.seal(CONFIG,folder.toString()+"\n"+new String(password));
-            c.getContentResolver().takePersistableUriPermission(folder,Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
-            write(c,p,folder,password);
-            if(!schedule(c))throw new java.io.IOException();
-            p.edit().putString(CONFIG,sealed).putLong("autoDate1128",QuoteEngine.now()).remove("autoFailed1128").apply();
+            int acquired=ACCESS&~held(c,folder);
+            c.getContentResolver().takePersistableUriPermission(folder,ACCESS);
+            try{
+                if(held(c,folder)!=ACCESS)throw new java.io.IOException("No persistent folder access");
+                write(c,p,folder,password);
+                if(!schedule(c))throw new java.io.IOException();
+                p.edit().putString(CONFIG,sealed).putInt("backupAccess1128",acquired)
+                    .putLong("autoDate1128",QuoteEngine.now()).remove("autoFailed1128").apply();
+            }catch(Exception e){release(c,folder,acquired);throw e;}
         }
     }
     static void export(Context c,SharedPreferences p,Uri file,char[] password)throws Exception{

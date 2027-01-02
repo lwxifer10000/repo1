@@ -672,4 +672,79 @@ public class FunctionalAudit1125Test {
         assertFalse(prefs.getString(Observations1128.HISTORY,"").contains("native50"));
         assertEquals(2,Observations1128.history(prefs).length());
     }
+    @Test public void expandCalculatorOnDemand1128(){
+        launch();nav(0);
+        main(()->{
+            assertNotNull(screen.calcWeight83[0]);
+            for(int m=1;m<4;m++){
+                assertNull(screen.calcWeight83[m]);
+                assertTrue(screen.header1115[m].performClick());
+                assertNotNull(screen.calcWeight83[m]);
+                screen.calcWeight83[m].setText("12");
+                assertTrue(screen.header1115[m].performClick());
+                assertTrue(screen.header1115[m].performClick());
+                assertEquals("12",screen.calcWeight83[m].getText().toString());
+            }
+        });
+    }
+
+    private String shell1128(String command)throws Exception{
+        try(java.io.InputStream in=new ParcelFileDescriptor.AutoCloseInputStream(inst.getUiAutomation().executeShellCommand(command));
+            java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream()){
+            byte[] buf=new byte[4096];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);
+            return out.toString("UTF-8").trim();
+        }
+    }
+    private java.util.List<Uri> archives1128(Uri tree)throws Exception{
+        java.util.ArrayList<Uri> files=new java.util.ArrayList<>();
+        String id=android.provider.DocumentsContract.getTreeDocumentId(tree);
+        Uri children=android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(tree,id);
+        try(android.database.Cursor cursor=context.getContentResolver().query(children,new String[]{"document_id","_display_name"},null,null,null)){
+            assertNotNull(cursor);
+            while(cursor.moveToNext())if(cursor.getString(1).endsWith(".mpbackup"))
+                files.add(android.provider.DocumentsContract.buildDocumentUriUsingTree(tree,cursor.getString(0)));
+        }
+        return files;
+    }
+    @Test public void systemFolderDailyBackup1128()throws Exception{
+        // Only in the isolated validation package on disposable Android emulators.
+        org.junit.Assume.assumeTrue(context.getPackageName().endsWith(".validation")&&("1".equals(shell1128("getprop ro.kernel.qemu"))||"1".equals(shell1128("getprop ro.boot.qemu"))));
+        String dir="MPTest"+SystemClock.elapsedRealtime();
+        String path="/sdcard/Documents/"+dir;
+        assertEquals("",shell1128("mkdir -p "+path));
+        String authority="com.android.externalstorage.documents",id="primary:Documents/"+dir;
+        Uri document=android.provider.DocumentsContract.buildDocumentUri(authority,id);
+        Uri tree=android.provider.DocumentsContract.buildTreeDocumentUri(authority,id);
+        char[] password="isolated-test-only-1128".toCharArray();
+        try{
+            launch();awaitActivityFocus();
+            main(()->screen.startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+                .putExtra(android.provider.DocumentsContract.EXTRA_INITIAL_URI,document)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION),529));
+            waitFor("specific emulator folder "+dir,()->accessible(dir,false,false));
+            dialog("Use this folder");
+            dialog("Allow");
+            awaitActivityFocus();
+            Backup1128.configure(context,prefs,tree,password);
+            assertEquals(1,archives1128(tree).size());
+            assertTrue(context.getContentResolver().getPersistedUriPermissions().stream().anyMatch(x->tree.equals(x.getUri())&&x.isWritePermission()&&x.isReadPermission()));
+            assertFalse(prefs.getString(Backup1128.CONFIG,"").contains(dir));
+            assertTrue(prefs.edit().putLong("autoDate1128",0L).commit());
+            assertTrue(shell1128("cmd jobscheduler run -f "+context.getPackageName()+" "+Backup1128.JOB).contains("Running job"));
+            waitFor("scheduled archive verified",()->prefs.getLong("autoDate1128",0)>0||prefs.getBoolean("autoFailed1128",false));
+            assertFalse(prefs.getBoolean("autoFailed1128",false));
+            java.util.List<Uri> files=archives1128(tree);assertEquals(2,files.size());
+            for(Uri file:files){
+                ExtendedBackup1122.Preview read=ExtendedBackup1122.preview(context,file,password);
+                assertEquals("AUDIT synthetic holding",read.root.getJSONArray("hold33").getJSONObject(0).getString("name"));
+            }
+            for(Uri file:files)assertTrue(android.provider.DocumentsContract.deleteDocument(context.getContentResolver(),file));
+        }finally{
+            Backup1128.disable(context,prefs);
+            java.util.Arrays.fill(password,(char)0);
+            shell1128("rmdir "+path);
+        }
+        assertFalse(context.getContentResolver().getPersistedUriPermissions().stream().anyMatch(x->tree.equals(x.getUri())));
+        assertNull(scheduler.getPendingJob(Backup1128.JOB));
+    }
 }
